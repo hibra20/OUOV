@@ -4,9 +4,10 @@ All planning rules live here. The browser only draws the result.
 
 * A measure is in a time window if the two overlap; ABN and IBN without an end are a point
   in time. Without a window everything is in view.
-* Mode ``massnahmen`` highlights. Mode ``netzstand`` also removes what does not exist at the
-  end of the window: decommissioned (last ABN/IBN up to then is an ABN) or not yet
-  commissioned (no such event yet and the next one is an IBN).
+* Equipment does not exist at the end of the window if it is decommissioned (last ABN/IBN up
+  to then is an ABN) or not yet commissioned (no such event yet and the next one is an IBN).
+  Mode ``netzstand`` removes it. Mode ``massnahmen`` lists it as ``absent``, to be drawn grey,
+  and what is decommissioned keeps its ABN highlight in every later window until an IBN.
 * Hints are derived from the connections drawn on the map. They are no grid calculation.
 """
 
@@ -62,7 +63,8 @@ class Hint(BaseModel):
 
 class Scene(BaseModel):
     highlights: list[Highlight]
-    hidden: list[Hidden]
+    hidden: list[Hidden]  # removed from the picture (netzstand)
+    absent: list[Hidden] = Field(default_factory=list)  # does not exist, but stays drawn (massnahmen)
     active: list[int]  # positions in plan.measures that are in view
     active_projects: list[str]
     hints: list[Hint]
@@ -115,7 +117,12 @@ def compute(index: MapIndex, plan: Plan, view: ViewFilter) -> Scene:
             in_view.append((position, measure, targets))
 
     projects = [p for p in plan.projects if _project_in_view(p, view, first, last)]
-    hidden = _lifecycle(index, plan, view, last) if view.mode == "netzstand" else []
+    lifecycle = _lifecycle(index, plan, view, last)
+    hidden, absent = [], []
+    if view.mode == "netzstand":
+        hidden = [state for state, _ in lifecycle]
+    else:
+        absent = [state for state, _ in lifecycle]
     gone = {h.element_id for h in hidden}
 
     def visible(element_id: str) -> bool:
@@ -134,6 +141,10 @@ def compute(index: MapIndex, plan: Plan, view: ViewFilter) -> Scene:
     for _, measure, targets in in_view:
         for element_id in targets:
             mark(element_id, measure.type, COLOURS[measure.type], "", measure.id)
+    if "ABN" in view.kinds:  # an ABN stays marked, also long after its own window
+        for state, measure in lifecycle:
+            if state.reason == "decommissioned" and scope.allows(state.element_id, measure.tso):
+                mark(state.element_id, "ABN", COLOURS["ABN"], "", measure.id)
     shown_projects = []
     for project in projects:
         targets = [e for e in project.element_ids if e in index.elements and scope.allows(e)]
@@ -145,7 +156,7 @@ def compute(index: MapIndex, plan: Plan, view: ViewFilter) -> Scene:
     highlights = [Highlight(element_id=e, rings=[found[k] for k in sorted(found)])
                   for e, found in sorted(rings.items())]
     hints = _overlap_hints(index, in_view) + _network_hints(index, in_view) + _dangling(index, gone)
-    return Scene(highlights=highlights, hidden=hidden, active=[p for p, _, _ in in_view],
+    return Scene(highlights=highlights, hidden=hidden, absent=absent, active=[p for p, _, _ in in_view],
                  active_projects=shown_projects, hints=hints)
 
 
@@ -155,31 +166,36 @@ def _project_in_view(project: Project, view: ViewFilter, first, last) -> bool:
             and _overlaps(project.start, project.end, first, last))
 
 
-def _lifecycle(index: MapIndex, plan: Plan, view: ViewFilter, last: Optional[datetime]) -> list[Hidden]:
-    """Equipment that does not exist at the end of the window (without one: today). The
-    status filter applies; the filters for kinds shown as highlight do not."""
+def _lifecycle(index: MapIndex, plan: Plan, view: ViewFilter,
+               last: Optional[datetime]) -> list[tuple[Hidden, Measure]]:
+    """Equipment that does not exist at the end of the window (without one: today), with the
+    measure that says so. The status and project filters apply; the filters for kinds shown
+    as highlight do not."""
     moment = last or datetime.combine(datetime.now(TIMEZONE).date(), time(23, 59, 59), TIMEZONE)
-    events: dict[str, list[tuple[datetime, str, str]]] = {}
-    for measure in plan.measures:
+    events: dict[str, list[tuple[datetime, str, str, int]]] = {}
+    for position, measure in enumerate(plan.measures):
         if measure.type == "FS" or measure.status not in view.statuses:
             continue
         if view.projects is not None and measure.project_id not in view.projects:
             continue
         for target in measure.targets:
             if target.element_id in index.elements:
-                events.setdefault(target.element_id, []).append((measure.start, measure.type, measure.id))
-    hidden = []
+                events.setdefault(target.element_id, []).append(
+                    (measure.start, measure.type, measure.id, position))
+    states = []
     for element_id, found in sorted(events.items()):
         found.sort()
         past = [e for e in found if e[0] <= moment]
         if past:
-            when, kind, source = past[-1]
-            if kind == "ABN":
-                hidden.append(Hidden(element_id=element_id, reason="decommissioned", measure_id=source, since=when))
-        elif found[0][1] == "IBN":
-            when, _, source = found[0]
-            hidden.append(Hidden(element_id=element_id, reason="not_yet_commissioned", measure_id=source, since=when))
-    return hidden
+            when, kind, source, position = past[-1]
+            reason = "decommissioned" if kind == "ABN" else None
+        else:
+            when, kind, source, position = found[0]
+            reason = "not_yet_commissioned" if kind == "IBN" else None
+        if reason:
+            state = Hidden(element_id=element_id, reason=reason, measure_id=source, since=when)
+            states.append((state, plan.measures[position]))
+    return states
 
 
 def _together(a: Measure, b: Measure) -> bool:

@@ -148,9 +148,18 @@ export interface Ring {
   sources: string[];
 }
 
+/** Equipment that does not exist at the end of the window; `since` is the ABN, or the IBN still to come. */
+export interface Gone {
+  element_id: string;
+  reason: 'decommissioned' | 'not_yet_commissioned';
+  measure_id: string;
+  since: string;
+}
+
 export interface Scene {
   highlights: { element_id: string; rings: Ring[] }[];
-  hidden: { element_id: string; reason: 'decommissioned' | 'not_yet_commissioned'; measure_id: string; since: string }[];
+  hidden: Gone[]; // removed from the picture
+  absent: Gone[]; // stays drawn, in grey
   active: number[];
   active_projects: string[];
   hints: { kind: string; message: string; measure_ids: string[]; element_ids: string[] }[];

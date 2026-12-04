@@ -103,6 +103,24 @@ Beispielnetz an.
 
 Nach dem Import zeigt der Zeitplan 30 Tage: ab heute, wenn der Plan gerade läuft, sonst ab der ersten Maßnahme.
 
+Außerbetriebnahmen (ABN) erhalten in der Maßnahmenansicht eine kräftig gepunktete Kontur in der
+ABN-Farbe und ein rotes × auf weißem Grund am betroffenen Betriebsmittel. Das Zeichen lässt sich
+wie das Betriebsmittel auswählen; beim Überfahren erscheint dessen Name. Die Markierung wird
+auch als SVG oder PNG exportiert. In der Netzstandansicht gilt weiterhin der Zustand am Stichtag:
+außer Betrieb genommene Betriebsmittel werden entfernt oder auf Wunsch blass angezeigt.
+
+Maßgeblich ist in beiden Ansichten der Zustand am letzten Tag des Zeitraums (ohne Zeitraum: heute),
+auch während der Zeitsimulation. In der Maßnahmenansicht gilt:
+
+- **Nach einer ABN** ist das Betriebsmittel dauerhaft nicht mehr vorhanden: Es ist grau und behält in
+  jedem späteren Zeitraum die ABN-Markierung, bis eine neue IBN folgt.
+- **Vor seiner IBN** (ohne frühere ABN) gibt es das Betriebsmittel noch nicht: Es ist grau markiert
+  und wird ab dem IBN-Datum in seinen Farben gezeichnet; auch die Projektfarbe erscheint erst dann.
+  Eine Freischaltung in diesem Zeitraum bleibt sichtbar.
+
+Der Status- und der Projektfilter wirken auf diesen Zustand. Wird „Außerbetriebnahme“ unter
+„Hervorheben“ abgewählt, entfällt nur die ABN-Markierung; das Grau bleibt.
+
 ### Bereiche anpassen
 
 - Die grauen Griffe zwischen den Bereichen lassen sich ziehen: Filter, Details, Zeitplan, die Namensspalte im

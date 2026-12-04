@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { Scene } from '../types';
+import type { Kind, Scene } from '../types';
 import { applyScene, blend, boundsOf, byId, createMap, drawSelection, equipmentAt, exportSvg } from './mapScene';
 import { around, toMap, zoomAt } from './viewbox';
 
@@ -17,8 +17,8 @@ const MAP = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 200" width
 </svg>`;
 
 const scene = (over: Partial<Scene>): Scene =>
-  ({ highlights: [], hidden: [], active: [], active_projects: [], hints: [], ...over });
-const ring = (kind: 'FS' | 'PROJECT', color: string) => ({ kind, color, sources: ['x'] });
+  ({ highlights: [], hidden: [], absent: [], active: [], active_projects: [], hints: [], ...over });
+const ring = (kind: Kind, color: string) => ({ kind, color, sources: ['x'] });
 const options = { ghost: false, manuallyHidden: [], filtered: [], stationNames: true, lineNames: true };
 
 describe('map drawing', () => {
@@ -98,7 +98,133 @@ describe('map drawing', () => {
       expect(new Set(ids).size).toBe(ids.length);
       expect(map.querySelectorAll('#outage-visualisation-defs')).toHaveLength(1);
       expect(map.querySelectorAll('#outage-visualisation-selection')).toHaveLength(1);
+      expect(map.querySelectorAll('#outage-visualisation-abn')).toHaveLength(1);
+      expect(map.querySelectorAll('#outage-visualisation-abn-markers')).toHaveLength(1);
     }
+  });
+});
+
+describe('ABN emphasis', () => {
+  const abn = scene({ highlights: [{ element_id: 'line', rings: [ring('ABN', '#D6249F'), ring('PROJECT', '#7C3AED')] }] });
+  const drawing = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 200" data-line-width="3">
+    <g transform="translate(10 20)"><g id="line" data-code="SK-1" data-type="SK"><line x1="20" y1="30" x2="180" y2="30" stroke="#008A45" stroke-width="3"/></g></g>
+  </svg>`;
+
+  it('draws crisp dots below equipment and a selectable red X above it, without changing its voltage colour', () => {
+    const svg = createMap(drawing);
+    applyScene(svg, abn, options);
+    const dots = byId(svg, 'outage-visualisation-abn')!;
+    const outline = dots.querySelector('line')!;
+    expect(dots.hasAttribute('filter')).toBe(false);
+    expect(outline.getAttribute('stroke-dasharray')).toBe('0 14');
+    expect(outline.getAttribute('stroke-width')).toBe('9');
+    expect(outline.getAttribute('stroke')).toBe('#D6249F');
+    expect(dots.compareDocumentPosition(byId(svg, 'line')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const marker = svg.querySelector('[data-outage-visualisation-abn-marker]')!;
+    expect(marker.getAttribute('transform')).toBe('translate(10 20) translate(100 30) scale(1)');
+    expect(marker.querySelector('path')!.getAttribute('stroke')).toBe('#D62027');
+    expect(marker.querySelector('circle')!.getAttribute('fill')).toBe('#FFFFFF');
+    expect(equipmentAt(svg, marker.querySelector('path'))).toBe('line');
+    expect(svg.lastElementChild!.id).toBe('outage-visualisation-abn-markers');
+    expect(byId(svg, 'line')!.querySelector('line')!.getAttribute('stroke')).toBe('#008A45');
+  });
+
+  it('anchors an X on the actual curved path and preserves its transforms', () => {
+    const svg = createMap(drawing.replace('<line x1="20" y1="30" x2="180" y2="30"', '<path d="M20 30 C40 90 120 90 180 30"'));
+    const path = byId(svg, 'line')!.querySelector('path')! as SVGGeometryElement;
+    path.getTotalLength = () => 240;
+    path.getPointAtLength = (length) => ({ x: length - 20, y: 75 }) as DOMPoint;
+    applyScene(svg, abn, options);
+    expect(svg.querySelector('[data-outage-visualisation-abn-marker]')!.getAttribute('transform'))
+      .toBe('translate(10 20) translate(100 75) scale(1)');
+  });
+
+  it('removes all ABN annotations on a new scene or when the equipment is hidden, including ghost mode', () => {
+    const svg = createMap(drawing);
+    applyScene(svg, abn, options);
+    expect(svg.querySelector('[data-outage-visualisation-abn-marker]')).not.toBeNull();
+    for (const hidden of [{ filtered: ['line'] }, { manuallyHidden: ['line'], ghost: true }]) {
+      applyScene(svg, abn, { ...options, ...hidden });
+      expect(byId(svg, 'outage-visualisation-abn')!.children).toHaveLength(0);
+      expect(svg.querySelector('[data-outage-visualisation-abn-marker]')).toBeNull();
+    }
+    applyScene(svg, abn, options);
+    expect(svg.querySelectorAll('[data-outage-visualisation-abn-marker]')).toHaveLength(1);
+    applyScene(svg, null, options);
+    expect(byId(svg, 'outage-visualisation-abn')!.children).toHaveLength(0);
+    expect(svg.querySelector('[data-outage-visualisation-abn-marker]')).toBeNull();
+  });
+
+  it('exports dots and the red X and clears them when the exported map is opened with another scene', () => {
+    const svg = createMap(drawing);
+    applyScene(svg, abn, options);
+    const exported = exportSvg(svg).text;
+    expect(exported).toContain('stroke-dasharray="0 14"');
+    expect(exported).toContain('ABN · Außerbetriebnahme · x');
+    const reopened = createMap(exported);
+    applyScene(reopened, null, options);
+    expect(reopened.querySelector('[data-outage-visualisation-abn-marker]')).toBeNull();
+    expect(byId(reopened, 'outage-visualisation-abn')!.children).toHaveLength(0);
+  });
+});
+
+describe('equipment that does not exist yet or any more', () => {
+  const drawing = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 200" data-line-width="3">
+    <g stroke="#008A45" fill="none"><g id="line" data-code="SK-1" data-type="SK">
+      <line x1="20" y1="30" x2="180" y2="30"/><circle cx="20" cy="30" r="8" fill="#FFFFFF" stroke="#D62027"/></g></g>
+    <g id="other" data-code="SK-2" data-type="SK"><line x1="20" y1="90" x2="180" y2="90" stroke="#008A45"/></g>
+    <text data-for="SK-1" fill="#1A1F27">Leitung</text>
+    <g class="crossing" data-over="line" data-under="other"><path d="M0 0 L5 5" fill="none" stroke="#008A45"/></g>
+  </svg>`;
+  const gone = scene({ absent: [{ element_id: 'line', reason: 'not_yet_commissioned', measure_id: 'IBN-1', since: '2027-07-01T07:00:00+02:00' }] });
+  const paint = (svg: Element, selector: string, name: string) => svg.querySelector(selector)!.getAttribute(name);
+
+  it('paints it grey with its name and hop, and gives the colours back from the next view', () => {
+    const svg = createMap(drawing);
+    const before = svg.innerHTML;
+    applyScene(svg, gone, options);
+    expect(paint(svg, '#line line', 'stroke')).toBe('#9AA0A8'); // inherited from a group
+    expect(paint(svg, '#line circle', 'stroke')).toBe('#9AA0A8');
+    expect(paint(svg, '#line circle', 'fill')).toBe('#FFFFFF');
+    expect(paint(svg, '#line line', 'fill')).toBeNull();
+    expect(paint(svg, 'text', 'fill')).toBe('#9AA0A8');
+    expect(paint(svg, '.crossing path', 'stroke')).toBe('#9AA0A8');
+    expect(paint(svg, '#other line', 'stroke')).toBe('#008A45');
+    expect(equipmentAt(svg, svg.querySelector('#line line'))).toBe('line'); // still there to be selected
+    applyScene(svg, gone, options);
+    applyScene(svg, scene({}), options);
+    expect(svg.innerHTML).toBe(before);
+  });
+
+  it('marks what is still to be commissioned in grey, in its project colour only from the IBN on', () => {
+    const svg = createMap(drawing);
+    const highlights = [{ element_id: 'line', rings: [ring('FS', '#F59E0B'), ring('PROJECT', '#7C3AED')] }];
+    const kinds = () => Array.from(byId(svg, 'highlights')!.children, (g) => g.getAttribute('data-kind'));
+    applyScene(svg, scene({ absent: gone.absent, highlights }), options);
+    expect(kinds()).toEqual(['FS', 'ABSENT']); // the outage stays visible around the grey
+    expect(byId(svg, 'highlights')!.querySelector('[data-kind="ABSENT"] line')!.getAttribute('stroke')).toBe('#D5D8DD');
+    applyScene(svg, scene({ highlights }), options);
+    expect(kinds()).toEqual(['PROJECT', 'FS']);
+  });
+
+  it('keeps the ABN marking on the grey equipment', () => {
+    const svg = createMap(drawing);
+    applyScene(svg, scene({ absent: [{ ...gone.absent[0], reason: 'decommissioned' }],
+      highlights: [{ element_id: 'line', rings: [ring('ABN', '#D6249F')] }] }), options);
+    expect(paint(svg, '#line line', 'stroke')).toBe('#9AA0A8');
+    expect(byId(svg, 'outage-visualisation-abn')!.querySelector('line')!.getAttribute('stroke')).toBe('#D6249F');
+    expect(svg.querySelector('[data-outage-visualisation-abn-marker]')).not.toBeNull();
+  });
+
+  it('can restore an exported map, but takes over no address from a data attribute', () => {
+    const svg = createMap(drawing);
+    applyScene(svg, gone, options);
+    const reopened = createMap(exportSvg(svg).text);
+    applyScene(reopened, null, options);
+    expect(paint(reopened, 'text', 'fill')).toBe('#1A1F27');
+    const forged = createMap(drawing.replace('<line x1="20" y1="90"', '<line data-outage-visualisation-grey-stroke="url(https://example.invalid/x)" x1="20" y1="90"'));
+    applyScene(forged, null, options);
+    expect(paint(forged, '#other line', 'stroke')).toBeNull();
   });
 });
 

@@ -17,6 +17,7 @@ describe('persistent loaded data overview', () => {
     expect(host.textContent).toContain('Nordnetz.svg'); expect(host.textContent).toContain('MYOP.xlsx');
     expect(host.textContent).toContain('Hauptseite · Schritt 3 von 3');
     expect(host.textContent).toContain('/daten/GridHorizon/map.svg'); expect(host.textContent).toContain('/daten/GridHorizon/plan.xlsx');
+    expect(host.textContent).toContain('0 Betriebsmittel'); expect(host.textContent).toContain('0 Maßnahmen');
   });
   it('distinguishes a missing plan from an uploaded plan needing correction', () => {
     act(() => root.render(<LoadedData map={map} plan={null} location="Schritt 2" />));

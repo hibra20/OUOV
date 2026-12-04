@@ -1,6 +1,7 @@
 /**
  * Drawing a view onto a map: shadows in the highlight layer behind the equipment, removal
- * through `display`. The equipment groups themselves are never changed otherwise.
+ * through `display`, grey paint for what does not exist at the time shown. All of it is
+ * undone before the next view is drawn.
  */
 import type { Scene } from '../types';
 import type { Box } from './viewbox';
@@ -11,6 +12,12 @@ const SPREAD = 5; // how far a shadow reaches beyond the equipment, at line widt
 const RING = 3; // every further shadow reaches this much further
 const STRENGTH = 0.45;
 const SELECTION = '#9CC3E6';
+const ABSENT = '#9AA0A8';
+const ABSENT_SHADOW = '#D5D8DD';
+const PAINTS = ['stroke', 'fill'] as const;
+const WHITE = /^(white|#fff|#ffffff)$/i;
+// what a remembered colour may look like; a map file could carry anything in a data attribute
+const PLAIN_PAINT = /^(#[0-9a-f]{3,8}|[a-z]+|(rgb|hsl)a?\([\d\s.,%]+\)|url\(#[\w.-]+\))$/i;
 
 export function blend(colour: string): string {
   const channel = (i: number) => Math.round(255 + (parseInt(colour.slice(i, i + 2), 16) - 255) * STRENGTH);
@@ -96,6 +103,8 @@ export function createMap(text: string): SVGSVGElement {
   // An exported map may already contain the renderer's definitions.
   byId(svg, 'outage-visualisation-selection')?.remove();
   byId(svg, 'outage-visualisation-defs')?.remove();
+  byId(svg, 'outage-visualisation-abn')?.remove();
+  byId(svg, 'outage-visualisation-abn-markers')?.remove();
   let layer = byId(svg, 'highlights');
   if (!layer) {
     layer = make('g', { id: 'highlights' });
@@ -104,6 +113,8 @@ export function createMap(text: string): SVGSVGElement {
   }
   layer.setAttribute('pointer-events', 'none');
   layer.parentNode!.insertBefore(make('g', { id: 'outage-visualisation-selection', 'pointer-events': 'none' }), layer);
+  layer.parentNode!.insertBefore(make('g', { id: 'outage-visualisation-abn', 'pointer-events': 'none' }), layer.nextSibling);
+  svg.appendChild(make('g', { id: 'outage-visualisation-abn-markers', 'pointer-events': 'none' }));
   const scale = lineScale(svg);
   const filter = make('filter', {
     id: 'outage-visualisation-soft', filterUnits: 'userSpaceOnUse',
@@ -145,10 +156,70 @@ function band(shape: Element, spread: number, colour: string, root: Element): SV
   return wrapper;
 }
 
-function bands(svg: Element, id: string, spread: number, colour: string): SVGElement[] {
+function visibleShapes(svg: Element, id: string): Element[] {
   return drawingRoots(svg, id).flatMap((element) => Array.from(element.querySelectorAll(DRAWABLE)))
-    .filter((shape) => !shape.closest('[data-outage-visualisation-hidden]'))
-    .map((shape) => band(shape, spread, colour, svg));
+    .filter((shape) => !shape.closest('[data-outage-visualisation-hidden]'));
+}
+
+function bands(svg: Element, id: string, spread: number, colour: string): SVGElement[] {
+  return visibleShapes(svg, id).map((shape) => band(shape, spread, colour, svg));
+}
+
+/** Use the actual path midpoint, including curves, rather than the centre of its bounding box. */
+function abnAnchor(shape: Element): { x: number; y: number; length: number } | null {
+  const geometry = shape as SVGGeometryElement;
+  const n = (name: string) => Number(shape.getAttribute(name) || 0);
+  if (shape.localName === 'line') {
+    return { x: (n('x1') + n('x2')) / 2, y: (n('y1') + n('y2')) / 2,
+      length: Math.hypot(n('x2') - n('x1'), n('y2') - n('y1')) };
+  }
+  if (['path', 'polyline', 'polygon'].includes(shape.localName) && typeof geometry.getTotalLength === 'function') {
+    try {
+      const length = geometry.getTotalLength();
+      if (length > 0) {
+        const point = geometry.getPointAtLength(length / 2);
+        return { x: point.x, y: point.y, length };
+      }
+    } catch { return null; }
+  }
+  if (shape.localName === 'circle' || shape.localName === 'ellipse') {
+    return { x: n('cx'), y: n('cy'), length: 0 };
+  }
+  if (shape.localName === 'rect') return { x: n('x') + n('width') / 2, y: n('y') + n('height') / 2, length: 0 };
+  return null;
+}
+
+function drawAbn(svg: Element, id: string, colour: string, sources: string[], scale: number) {
+  const shapes = visibleShapes(svg, id);
+  if (!shapes.length) return;
+  const attributes = { 'data-target': id, 'data-kind': 'ABN', 'data-sources': sources.join(' ') };
+  const dots = make('g', attributes);
+  for (const shape of shapes) {
+    const copy = band(shape, 0, colour, svg);
+    const outline = copy.matches(DRAWABLE) ? copy : copy.querySelector(DRAWABLE)!;
+    outline.setAttribute('fill', 'none');
+    outline.removeAttribute('stroke-opacity');
+    outline.setAttribute('stroke-width', String(9 * scale));
+    outline.setAttribute('stroke-dasharray', `0 ${14 * scale}`);
+    dots.appendChild(copy);
+  }
+  byId(svg, 'outage-visualisation-abn')!.appendChild(dots);
+  const anchors = shapes.flatMap((shape) => {
+    const at = abnAnchor(shape);
+    return at ? [{ shape, ...at }] : [];
+  }).sort((a, b) => b.length - a.length);
+  const anchor = anchors[0];
+  if (!anchor) return;
+  const marker = make('g', { ...attributes, 'data-outage-visualisation-abn-marker': '',
+    transform: `${transformsAbove(anchor.shape, svg)} translate(${anchor.x} ${anchor.y}) scale(${scale})`,
+    'pointer-events': 'all', role: 'img', 'aria-label': `ABN · Außerbetriebnahme · ${sources.join(', ')}` });
+  const title = make('title', {});
+  title.textContent = `ABN · Außerbetriebnahme · ${sources.join(', ')}`;
+  marker.append(title,
+    make('circle', { r: '12', fill: '#FFFFFF', stroke: '#D62027', 'stroke-width': '1.8' }),
+    make('path', { d: 'M-4.5 -4.5 L4.5 4.5 M-4.5 4.5 L4.5 -4.5', fill: 'none', stroke: '#D62027',
+      'stroke-width': '3.2', 'stroke-linecap': 'round' }));
+  byId(svg, 'outage-visualisation-abn-markers')!.appendChild(marker);
 }
 
 function restore(svg: Element) {
@@ -157,6 +228,15 @@ function restore(svg: Element) {
     if (before) node.setAttribute('opacity', before);
     else node.removeAttribute('opacity');
     for (const name of ['display', 'data-outage-visualisation-hidden', 'data-outage-visualisation-opacity']) node.removeAttribute(name);
+  }
+  for (const paint of PAINTS) {
+    const memory = `data-outage-visualisation-grey-${paint}`;
+    for (const node of Array.from(svg.querySelectorAll(`[${memory}]`))) {
+      const before = node.getAttribute(memory)!;
+      if (PLAIN_PAINT.test(before)) node.setAttribute(paint, before);
+      else node.removeAttribute(paint);
+      node.removeAttribute(memory);
+    }
   }
 }
 
@@ -172,8 +252,9 @@ function conceal(node: Element, ghost: boolean) {
   node.setAttribute('opacity', '0.15');
 }
 
-/** Remove equipment from the picture, together with its names and crossing symbols. */
-function hide(svg: Element, ids: Iterable<string>, ghost: boolean) {
+/** The groups that draw the equipment, with its names and the crossing symbols on it. */
+function belonging(svg: Element, ids: Iterable<string>) {
+  const roots: Element[] = [];
   const codes = new Set<string>();
   const inside = new Set<string>();
   for (const id of ids) {
@@ -184,17 +265,50 @@ function hide(svg: Element, ids: Iterable<string>, ghost: boolean) {
         const uuid = group.getAttribute('data-uuid');
         if (uuid) codes.add(uuid);
       }
-      conceal(element, ghost);
+      roots.push(element);
     }
   }
-  if (!inside.size) return;
-  for (const label of Array.from(svg.querySelectorAll('[data-for]'))) {
-    if (codes.has(label.getAttribute('data-for')!) || inside.has(label.getAttribute('data-for')!)) conceal(label, ghost);
+  if (!inside.size) return { roots, labels: [], over: [], under: [] };
+  const labels = Array.from(svg.querySelectorAll('[data-for]'))
+    .filter((label) => codes.has(label.getAttribute('data-for')!) || inside.has(label.getAttribute('data-for')!));
+  const crossings = Array.from(svg.querySelectorAll('g.crossing'));
+  const over = crossings.filter((crossing) => inside.has(crossing.getAttribute('data-over') ?? ''));
+  const under = crossings.filter((crossing) => inside.has(crossing.getAttribute('data-under') ?? ''));
+  return { roots, labels, over, under };
+}
+
+/** Remove equipment from the picture, together with its names and crossing symbols. */
+function hide(svg: Element, ids: Iterable<string>, ghost: boolean) {
+  const { roots, labels, over, under } = belonging(svg, ids);
+  for (const node of [...roots, ...labels]) conceal(node, ghost);
+  // a hop over or under a removed line would leave a hole; never faded, always removed
+  for (const crossing of [...over, ...under]) conceal(crossing, false);
+}
+
+/** The colour a node is painted with, taking what it inherits into account. */
+function paintOf(node: Element, paint: 'stroke' | 'fill'): string {
+  for (let current: Element | null = node; current; current = current.parentElement) {
+    const value = current.getAttribute(paint);
+    if (value) return value;
   }
-  for (const crossing of Array.from(svg.querySelectorAll('g.crossing'))) {
-    // a hop over or under a removed line would leave a hole; never faded, always removed
-    if (inside.has(crossing.getAttribute('data-over') ?? '') || inside.has(crossing.getAttribute('data-under') ?? '')) {
-      conceal(crossing, false);
+  return paint === 'fill' ? '#000000' : 'none';
+}
+
+/** Draw equipment that does not exist at the time shown in grey, with its names. */
+function grey(svg: Element, ids: Iterable<string>) {
+  // a crossing symbol is painted like the line that hops, so only that one turns it grey
+  const { roots, labels, over } = belonging(svg, ids);
+  const painted = `${DRAWABLE},text,tspan`;
+  for (const node of [...roots, ...labels, ...over]) {
+    for (const shape of [node, ...node.querySelectorAll(painted)].filter((e) => e.matches(painted))) {
+      for (const paint of PAINTS) {
+        const memory = `data-outage-visualisation-grey-${paint}`;
+        const colour = paintOf(shape, paint);
+        // white keeps symbols hollow
+        if (shape.hasAttribute(memory) || colour === 'none' || WHITE.test(colour)) continue;
+        shape.setAttribute(memory, shape.getAttribute(paint) ?? '');
+        shape.setAttribute(paint, ABSENT);
+      }
     }
   }
 }
@@ -219,24 +333,42 @@ function switchNames(svg: Element, options: DrawOptions) {
 export function applyScene(svg: Element, scene: Scene | null, options: DrawOptions) {
   const layer = byId(svg, 'highlights')!;
   layer.replaceChildren();
+  byId(svg, 'outage-visualisation-abn')!.replaceChildren();
+  byId(svg, 'outage-visualisation-abn-markers')!.replaceChildren();
   layer.removeAttribute('filter');
   restore(svg);
   hide(svg, options.filtered, false); // first: switched off wins over faded
   switchNames(svg, options);
   hide(svg, [...(scene?.hidden.map((h) => h.element_id) ?? []), ...options.manuallyHidden], options.ghost);
+  grey(svg, scene?.absent.map((a) => a.element_id) ?? []);
   const scale = lineScale(svg);
   const drawn: { spread: number; node: SVGElement }[] = [];
+  // what is still to be commissioned is marked grey; its project colour only comes with the IBN
+  const unbuilt = scene?.absent.filter((a) => a.reason === 'not_yet_commissioned').map((a) => a.element_id) ?? [];
+  const unbuiltRoots = belonging(svg, unbuilt).roots;
+  const isUnbuilt = (element: Element) => unbuiltRoots.some((root) => root.contains(element));
+  for (const id of unbuilt) {
+    const shadows = bands(svg, id, SPREAD * scale, ABSENT_SHADOW);
+    if (!shadows.length) continue;
+    const group = make('g', { 'data-target': id, 'data-kind': 'ABSENT' });
+    group.append(...shadows);
+    drawn.push({ spread: SPREAD * scale, node: group });
+  }
   for (const highlight of scene?.highlights ?? []) {
     const element = byId(svg, highlight.element_id);
     if (!element || element.closest('[data-outage-visualisation-hidden]')) continue;
-    highlight.rings.forEach((ring, position) => {
-      const spread = (SPREAD + RING * position) * scale;
+    const grey = isUnbuilt(element);
+    const rings = grey ? highlight.rings.filter((ring) => ring.kind !== 'PROJECT') : highlight.rings;
+    rings.forEach((ring, position) => {
+      const spread = (SPREAD + RING * (position + (grey ? 1 : 0))) * scale;
       const group = make('g', {
         'data-target': highlight.element_id, 'data-kind': ring.kind, 'data-sources': ring.sources.join(' '),
       });
       group.append(...bands(svg, highlight.element_id, spread, blend(ring.color)));
       drawn.push({ spread, node: group });
     });
+    const abn = highlight.rings.find((ring) => ring.kind === 'ABN');
+    if (abn) drawAbn(svg, highlight.element_id, abn.color, abn.sources, scale);
   }
   // widest first, so that no outer ring covers the inner ring of a neighbouring line
   drawn.sort((a, b) => b.spread - a.spread);
@@ -285,6 +417,8 @@ export function boundsOf(svg: Element, ids: string[]): Box | null {
 export function equipmentAt(svg: Element, node: Element | null): string | null {
   if (!node || !svg.contains(node)) return null;
   if (node.closest('[data-outage-visualisation-hidden]')) return null;
+  const marker = node.closest('[data-outage-visualisation-abn-marker]');
+  if (marker) return referenced(svg, marker.getAttribute('data-target') ?? '')?.id ?? null;
   const label = node.closest('[data-for]');
   if (label) return referenced(svg, label.getAttribute('data-for')!)?.id ?? null;
   const crossing = node.closest('g.crossing');

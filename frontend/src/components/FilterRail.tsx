@@ -96,11 +96,13 @@ export function FilterRail({ meta, plan, elements, filter, planStart, ghost, onC
         {KINDS.map((kind) => (
           <label key={kind} className="check">
             <input type="checkbox" checked={filter.kinds.includes(kind)} onChange={() => onChange({ kinds: toggle(filter.kinds, kind) })} />
-            <i className="swatch" style={{ background: meta.colours[kind] }} />
+            <i className={`swatch${kind === 'ABN' ? ' abn-swatch' : ''}`} aria-hidden="true"
+              style={{ background: kind === 'ABN' ? undefined : meta.colours[kind], color: meta.colours[kind] }}>{kind === 'ABN' ? <span>×</span> : null}</i>
             {KIND_DE[kind]}
             <span className="count">{count(kind)}</span>
           </label>
         ))}
+        <p className="note">ABN in der Maßnahmenansicht: kräftig gepunktete Kontur mit rotem ×, bis eine neue IBN folgt. Grau: zum Stichtag nicht vorhanden (nach ABN oder vor IBN).</p>
       </Section>
 
       <Section id="status" title="Maßnahmenstatus" closed badge={`${filter.statuses.length}/${meta.statuses.length}`}>

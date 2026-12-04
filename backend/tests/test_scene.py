@@ -91,6 +91,50 @@ def test_network_state_removes_decommissioned_and_not_yet_built_equipment(index,
     assert compute(index, plan, view(date(2027, 3, 1), date(2027, 3, 1))).hidden == []
 
 
+def test_the_measure_view_keeps_the_equipment_but_lists_what_does_not_exist(index, plan):
+    def absent(day):
+        scene = compute(index, plan, view(day, day))
+        assert scene.hidden == []
+        return {h.element_id: h.reason for h in scene.absent}
+
+    assert absent(date(2027, 3, 1)) == {"SK-380-DEMO0004": "not_yet_commissioned"}
+    assert absent(date(2027, 6, 30)) == {"SK-380-DEMO0004": "not_yet_commissioned",
+                                         "SK-220-DEMO0003": "decommissioned"}
+    assert absent(date(2027, 7, 1)) == {"SK-220-DEMO0003": "decommissioned"}  # exists from the IBN date
+    assert compute(index, plan, view(date(2027, 7, 1), date(2027, 7, 1), mode="netzstand")).absent == []
+
+
+def test_an_abn_stays_highlighted_in_every_later_window(index, plan):
+    def marked(day, **extra):
+        scene = compute(index, plan, view(day, day, **extra))
+        return {h.element_id: [(r.kind, r.sources) for r in h.rings] for h in scene.highlights}
+
+    assert [kind for kind, _ in marked(date(2027, 5, 31))["SK-220-DEMO0003"]] == ["PROJECT"]
+    on_the_day = marked(date(2027, 6, 1))["SK-220-DEMO0003"]
+    assert ("ABN", ["ABN-2027-001"]) in on_the_day
+    years_later = compute(index, plan, view(date(2035, 1, 1), date(2035, 1, 31)))
+    assert years_later.active == []  # the measure itself is long over
+    assert [(r.kind, r.sources) for h in years_later.highlights if h.element_id == "SK-220-DEMO0003"
+            for r in h.rings] == [("ABN", ["ABN-2027-001"])]
+    assert "SK-220-DEMO0003" not in marked(date(2035, 1, 1), kinds=["FS"])
+    assert "SK-220-DEMO0003" not in marked(date(2035, 1, 1), operators=["Andere"])
+
+
+def test_a_new_ibn_ends_the_abn_highlight(index):
+    rows = [fs("AUS", circuit="SK-380-DEMO0001", kind="ABN", start=datetime(2027, 2, 1), end=None),
+            fs("EIN", circuit="SK-380-DEMO0001", kind="IBN", start=datetime(2027, 9, 1), end=None)]
+    plan = read_plan(workbook(rows), "p.xlsx", index)
+
+    def state(day):
+        scene = compute(index, plan, view(day, day))
+        return [h.reason for h in scene.absent], rings(scene).get("SK-380-DEMO0001")
+
+    assert state(date(2027, 1, 31)) == ([], None)
+    assert state(date(2027, 8, 31)) == (["decommissioned"], ["ABN"])
+    assert state(date(2027, 9, 1)) == ([], ["IBN"])
+    assert state(date(2027, 10, 1)) == ([], None)
+
+
 def test_removed_equipment_carries_no_highlight(index, plan):
     scene = compute(index, plan, view(date(2027, 6, 10), date(2027, 6, 10), mode="netzstand"))
     assert "SK-220-DEMO0003" not in rings(scene) and "SK-380-DEMO0004" not in rings(scene)

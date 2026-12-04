@@ -58,7 +58,7 @@ describe('walking through a span of days', () => {
 const plan = { measures: [{ start: '2027-03-01T00:00', end: '2027-03-10T00:00' }], projects: [] } as unknown as Plan;
 const map = {} as MapData;
 const filter: ViewFilter = { start: '2027-03-01', end: '2027-03-03', mode: 'massnahmen', kinds: ['FS'], statuses: [], projects: null, operators: null };
-const empty: Scene = { highlights: [], hidden: [], active: [], active_projects: [], hints: [] };
+const empty: Scene = { highlights: [], hidden: [], absent: [], active: [], active_projects: [], hints: [] };
 
 describe('the buttons', () => {
   let host: HTMLDivElement;

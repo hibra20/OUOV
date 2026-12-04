@@ -1,7 +1,7 @@
-import { useMemo } from 'react';
-import { STATUS_DE, TYPE_DE, showPeriod } from '../format';
+import { Fragment, useMemo } from 'react';
+import { STATUS_DE, TYPE_DE, showDay, showPeriod } from '../format';
 import { LIMITS } from '../layout';
-import type { DiscussionRequest, Equipment, Measure, Meta, Plan, Scene } from '../types';
+import type { DiscussionRequest, Equipment, Gone, Measure, Meta, Plan, Scene } from '../types';
 import { DiscussionPanel } from './Myop';
 import { PaneToggle } from './PaneToggle';
 import { Icon } from './Brand';
@@ -39,6 +39,10 @@ function chain(elements: Map<string, Equipment>, id: string): Equipment[] {
   for (let e = elements.get(id); e; e = e.parent ? elements.get(e.parent) : undefined) found.unshift(e);
   return found;
 }
+
+const goneText = (gone: Gone) => gone.reason === 'decommissioned'
+  ? `außer Betrieb seit ${showDay(gone.since)}`
+  : `noch nicht in Betrieb, IBN am ${showDay(gone.since)}`;
 
 function MeasureCard({ measure, meta, elements, project, onFocus, dim, off, missing }: {
   measure: Measure; meta: Meta; elements: Map<string, Equipment>; project?: string; onFocus: () => void; dim?: boolean; off: Set<string>; missing: string[];
@@ -86,7 +90,10 @@ export function SidePanel({ meta, plan, scene, elements, selected, manuallyHidde
   }, [plan]);
   const missingOf = (id: string) => missing.get(id) ?? [];
   const entries = useMemo(() => new Set(plan?.measures.map((m) => m.id)).size, [plan]);
-  const removed = [...hidden.values()];
+  const absent = new Map(scene?.absent.map((a) => [a.element_id, a]) ?? []);
+  // the state of the selection, which may come from what contains it
+  const state = [...path].reverse().map((p) => hidden.get(p.id) ?? absent.get(p.id)).find(Boolean);
+  const gone: [string, Gone[]][] = [['Entfernt zum Stichtag', [...hidden.values()]], ['Nicht vorhanden zum Stichtag', [...absent.values()]]];
   const view = scene ?? plan; // a new answer of the server starts the lists from their beginning
   const card = (m: Measure, i: number, dim?: boolean) => (
     <MeasureCard key={i} measure={m} meta={meta} elements={elements} project={projectName(m.project_id)}
@@ -113,6 +120,7 @@ export function SidePanel({ meta, plan, scene, elements, selected, manuallyHidde
             {element.voltage && <><dt>Spannung</dt><dd>{element.voltage} kV</dd></>}
             {element.operator && <><dt>Betreiber</dt><dd>{element.operator}</dd></>}
             {element.uuid && <><dt>UUID</dt><dd><code>{element.uuid}</code></dd></>}
+            {state && <><dt>Zustand</dt><dd>{goneText(state)} · {state.measure_id}</dd></>}
           </dl>
           <div className="chips">
             <button onClick={() => onFocus([element.id])}>Heranzoomen</button>
@@ -177,21 +185,21 @@ export function SidePanel({ meta, plan, scene, elements, selected, manuallyHidde
                 </ul>
               </>
             )}
-            {hidden.size > 0 && (
-              <>
-                <h2>Entfernt zum Stichtag</h2>
+            {gone.filter(([, list]) => list.length > 0).map(([title, list]) => (
+              <Fragment key={title}>
+                <h2>{title}</h2>
                 <ul className="cards">
-                  <Growing items={removed} resetKey={view} render={(h) => (
-                    <li className="card" style={{ borderLeftColor: meta.colours[h.reason === 'decommissioned' ? 'ABN' : 'IBN'] }}>
+                  <Growing items={list} resetKey={view} render={(h) => (
+                    <li className="card" style={{ borderLeftColor: h.reason === 'decommissioned' ? meta.colours.ABN : 'var(--absent)' }}>
                       <button onClick={() => { onSelect(h.element_id); onFocus([h.element_id]); }}>
                         <span>{elements.get(h.element_id)?.name ?? h.element_id}</span>
-                        <small>{h.reason === 'decommissioned' ? 'außer Betrieb genommen' : 'noch nicht in Betrieb'} · {h.measure_id}</small>
+                        <small>{goneText(h)} · {h.measure_id}</small>
                       </button>
                     </li>
                   )} />
                 </ul>
-              </>
-            )}
+              </Fragment>
+            ))}
             <h2>Im Zeitfenster</h2>
             {inView.length === 0 && <p className="note">Keine Maßnahme passt zu Zeitfenster und Filtern.</p>}
             <ul className="cards">

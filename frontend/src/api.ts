@@ -63,7 +63,16 @@ export const api = {
   uploadMap: (file: File) => upload<MapData>('/map', file),
   uploadPlan: (file: File) => upload<Plan>('/plan', file),
   closePlan: () => request<void>('/plan', { method: 'DELETE' }),
-  resetWorkspace: () => request<void>('/workspace', { method: 'DELETE' }),
+  resetWorkspace: async () => {
+    try {
+      await request<void>('/workspace', { method: 'DELETE' });
+    } catch (error) {
+      if (error instanceof ApiError && (error.status === 404 || error.status === 405)) {
+        throw new ApiError(error.status, 'Der laufende Server unterstützt den Neustart der Dateiauswahl noch nicht. Bitte GridHorizon vollständig beenden und über das Startprogramm neu öffnen. Ein Neuladen der Browserseite reicht nicht aus. Deine geladenen Daten bleiben erhalten.');
+      }
+      throw error;
+    }
+  },
   demo: () => request<MapData>('/demo', { method: 'POST' }),
   template: () => send('/template.xlsx').then((response) => response.blob()),
   save: (name: string, content: Blob) =>

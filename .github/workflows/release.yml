@@ -29,7 +29,7 @@ jobs:
       kind: ${{ steps.plan.outputs.kind }}
       previous: ${{ steps.plan.outputs.previous }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0 # with all tags
           persist-credentials: false

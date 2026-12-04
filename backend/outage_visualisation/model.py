@@ -5,7 +5,7 @@ Planning status only. Nothing here states or implies the electrical switching st
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal, Optional
 from zoneinfo import ZoneInfo
 
@@ -60,6 +60,11 @@ class Measure(BaseModel):
     responsible: Optional[str] = None
     comment: Optional[str] = None
     targets: list[Target] = Field(default_factory=list)
+    fs_id: str = ""
+    myop_start: Optional[datetime] = None
+    myop_end: Optional[datetime] = None
+    myop_status: str = ""
+    revision: int = 0
 
 
 class Project(BaseModel):
@@ -78,3 +83,44 @@ class Plan(BaseModel):
     measures: list[Measure] = Field(default_factory=list)
     projects: list[Project] = Field(default_factory=list)
     issues: list[Issue] = Field(default_factory=list)
+    discussion_history: list[DiscussionEntry] = Field(default_factory=list)
+    meetings: list[Meeting] = Field(default_factory=list)
+    row_order: list[str] = Field(default_factory=list)
+
+
+class DiscussionEntry(BaseModel):
+    id: str
+    fs_id: Optional[str] = None
+    project_id: Optional[str] = None
+    meeting_id: Optional[str] = None
+    meeting_date: date
+    recorded_at: datetime
+    modified_by: str
+    kind: Literal["original", "proposal", "confirmed", "open", "comment"]
+    previous_start: Optional[datetime] = None
+    previous_end: Optional[datetime] = None
+    new_start: Optional[datetime] = None
+    new_end: Optional[datetime] = None
+    comment: str = ""
+    revision: int = 0
+
+
+class Meeting(BaseModel):
+    id: str
+    date: date
+    title: str
+    participants: str = ""
+    modified_by: str
+    ended_at: Optional[datetime] = None
+
+
+Plan.model_rebuild()
+
+
+def planning_view(plan: Plan, discussed: bool = True) -> Plan:
+    """Use discussed dates for rendering, leaving the reported baseline intact."""
+    if not discussed:
+        return plan
+    return plan.model_copy(update={"measures": [m.model_copy(update={
+        "start": m.myop_start or m.start, "end": m.myop_end or m.end,
+    }) for m in plan.measures]})

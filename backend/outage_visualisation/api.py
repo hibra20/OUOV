@@ -8,7 +8,8 @@ limit, session key and response headers are in ``security``.
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Callable, Optional
+from typing import Callable, Literal, Optional
+from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, FastAPI, File, Header, HTTPException, Request, Response, UploadFile
 from fastapi.concurrency import run_in_threadpool
@@ -24,11 +25,20 @@ from .scene import Scene, ViewFilter, compute
 from .security import Guard
 from .svg_map import MapError
 from .workspace import Workspace, safe_name
+from .myop import DiscussionRequest, MeetingRequest, active_meeting, discuss, start_meeting
+from .model import TIMEZONE
+from datetime import datetime
+from pydantic import BaseModel
+from .import_validation import ImportValidation
 
 MAX_MAP = 30 * 1024 * 1024
 MAX_PLAN = 10 * 1024 * 1024
 MAX_BODY = MAX_MAP + 1024 * 1024  # the file plus the envelope of the upload
 _XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+
+class RowOrder(BaseModel):
+    fs_ids: list[str]
 
 
 def _client(x_outage_visualisation_client: Optional[str] = Header(default=None)) -> None:
@@ -54,6 +64,7 @@ def create_app(workspace: Workspace, frontend: Optional[Path] = None, key: Optio
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
     app.state.page_seen = False
     api = APIRouter(prefix="/api")
+    imports = ImportValidation(workspace)
 
     def need_map():
         if workspace.index is None:
@@ -108,6 +119,24 @@ def create_app(workspace: Workspace, frontend: Optional[Path] = None, key: Optio
     def delete_plan() -> None:
         workspace.clear_plan()
 
+    @api.post("/imports/validate/{kind}", dependencies=[Depends(_client)])
+    async def validate_import(kind: Literal['map', 'plan'], file: UploadFile = File(...)) -> dict:
+        data = await _read(file, MAX_MAP if kind == 'map' else MAX_PLAN)
+        return await run_in_threadpool(imports.check, kind, data, file.filename or 'datei')
+
+    @api.post("/imports/{token}/apply", dependencies=[Depends(_client)])
+    def apply_import(token: str) -> dict:
+        try:
+            kind = imports.apply(token)
+        except ValueError as error:
+            raise HTTPException(409, str(error)) from error
+        return {'kind': kind, 'map': map_payload(), 'plan': workspace.plan}
+
+    @api.delete("/imports/{token}", dependencies=[Depends(_client)], status_code=204)
+    def discard_import(token: str) -> None:
+        with workspace.lock:
+            imports.pending.pop(token, None)
+
     @api.post("/demo", dependencies=[Depends(_client)])
     def load_demo() -> dict:
         workspace.clear_plan()
@@ -128,6 +157,45 @@ def create_app(workspace: Workspace, frontend: Optional[Path] = None, key: Optio
     def template() -> Response:
         return Response(write_workbook(need_map()), media_type=_XLSX,
                         headers={"Content-Disposition": 'attachment; filename="gridhorizon-planvorlage.xlsx"'})
+
+    def modify(change) -> Plan:
+        try:
+            return workspace.update_myop(change)
+        except ValueError as error:
+            raise HTTPException(409, str(error)) from error
+
+    @api.post("/myop/meetings", dependencies=[Depends(_client)])
+    def meeting(request: MeetingRequest) -> Plan:
+        return modify(lambda plan: start_meeting(plan, request))
+
+    @api.post("/myop/meetings/{identifier}/end", dependencies=[Depends(_client)])
+    def end_meeting(identifier: str) -> Plan:
+        def finish(plan):
+            active_meeting(plan, identifier).ended_at = datetime.now(TIMEZONE)
+        return modify(finish)
+
+    @api.post("/myop/discussion", dependencies=[Depends(_client)])
+    def discussion(request: DiscussionRequest) -> Plan:
+        return modify(lambda plan: discuss(plan, request))
+
+    @api.put("/myop/order", dependencies=[Depends(_client)])
+    def order(request: RowOrder) -> Plan:
+        def reorder(plan):
+            if len(set(request.fs_ids)) != len(request.fs_ids) or set(request.fs_ids) != {m.fs_id for m in plan.measures}:
+                raise ValueError("Die Zeilenreihenfolge muss jede FS-ID genau einmal enthalten.")
+            plan.row_order = request.fs_ids
+        return modify(reorder)
+
+    @api.get("/plan.xlsx")
+    def export_plan() -> Response:
+        try:
+            with workspace.lock:
+                data = workspace.export_plan()
+                filename = workspace.plan.filename
+            return Response(data, media_type=_XLSX,
+                            headers={"Content-Disposition": "attachment; filename*=UTF-8''" + quote(filename)})
+        except ValueError as error:
+            raise HTTPException(404, str(error)) from error
 
     app.include_router(api)
     if frontend and (frontend / "index.html").exists():

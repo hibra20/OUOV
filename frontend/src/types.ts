@@ -1,6 +1,18 @@
 export type Kind = 'FS' | 'ABN' | 'IBN' | 'PROJECT';
 export type Mode = 'massnahmen' | 'netzstand';
 
+export interface ImportReport {
+  id: string | null;
+  kind: 'map' | 'plan';
+  filename: string;
+  valid: boolean;
+  errors: number;
+  warnings: number;
+  checks: { label: string; detail: string; state: 'passed' | 'warning' | 'failed' }[];
+  issues: Issue[];
+  summary: string[];
+}
+
 export interface Equipment {
   id: string;
   type: string;
@@ -37,6 +49,11 @@ export interface Issue {
 }
 
 export interface Measure {
+  fs_id?: string;
+  myop_start?: string | null;
+  myop_end?: string | null;
+  myop_status?: string;
+  revision?: number;
   id: string;
   type: 'FS' | 'ABN' | 'IBN';
   status: string;
@@ -61,6 +78,9 @@ export interface Project {
 }
 
 export interface Plan {
+  discussion_history?: DiscussionEntry[];
+  meetings?: Meeting[];
+  row_order?: string[];
   filename: string;
   imported_at: string;
   measures: Measure[];
@@ -69,6 +89,7 @@ export interface Plan {
 }
 
 export interface ViewFilter {
+  planning_state?: 'original' | 'myop';
   start: string | null;
   end: string | null;
   mode: Mode;
@@ -76,6 +97,48 @@ export interface ViewFilter {
   statuses: string[];
   projects: string[] | null;
   operators: string[] | null;
+}
+
+export interface Meeting {
+  id: string;
+  date: string;
+  title: string;
+  participants: string;
+  modified_by: string;
+  ended_at: string | null;
+}
+
+export interface DateChange {
+  fs_id: string;
+  revision: number;
+  start: string;
+  end: string;
+}
+
+export interface DiscussionEntry {
+  id: string;
+  fs_id: string | null;
+  project_id: string | null;
+  meeting_id: string | null;
+  meeting_date: string;
+  recorded_at: string;
+  modified_by: string;
+  kind: 'original' | 'proposal' | 'confirmed' | 'open' | 'comment';
+  previous_start: string | null;
+  previous_end: string | null;
+  new_start: string | null;
+  new_end: string | null;
+  comment: string;
+  revision: number;
+}
+
+export interface DiscussionRequest {
+  meeting_id: string;
+  kind: 'proposal' | 'confirmed' | 'open' | 'comment';
+  comment: string;
+  changes?: DateChange[];
+  fs_id?: string;
+  project_id?: string;
 }
 
 export interface Ring {

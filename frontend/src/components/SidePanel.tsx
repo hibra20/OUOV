@@ -1,15 +1,22 @@
 import { useMemo } from 'react';
 import { STATUS_DE, TYPE_DE, showPeriod } from '../format';
 import { LIMITS } from '../layout';
-import type { Equipment, Measure, Meta, Plan, Scene } from '../types';
+import type { DiscussionRequest, Equipment, Measure, Meta, Plan, Scene } from '../types';
+import { DiscussionPanel } from './Myop';
+import { PaneToggle } from './PaneToggle';
 import { Icon } from './Brand';
 import { Growing } from './Growing';
 import { Liquid } from './Liquid';
 import { Splitter } from './Splitter';
 
-export type Tab = 'measures' | 'hints' | 'import';
+export type Tab = 'measures' | 'hints' | 'import' | 'myop';
 
 interface Props {
+  onCollapse?: () => void;
+  originalPlan?: Plan | null;
+  selectedFs?: string | null;
+  onDiscussion?: (request: DiscussionRequest) => Promise<void>;
+  onSummary?: (id: string) => void;
   meta: Meta;
   plan: Plan | null;
   scene: Scene | null;
@@ -54,7 +61,7 @@ function MeasureCard({ measure, meta, elements, project, onFocus, dim, off, miss
   );
 }
 
-export function SidePanel({ meta, plan, scene, elements, selected, manuallyHidden, filtered, tab, onTab, onSelect, onFocus, onToggleHidden, hidden: closed, detailHeight, onDetailHeight }: Props) {
+export function SidePanel({ meta, plan, scene, elements, selected, manuallyHidden, filtered, tab, onTab, onSelect, onFocus, onToggleHidden, hidden: closed, detailHeight, onDetailHeight, originalPlan, selectedFs, onDiscussion, onSummary, onCollapse }: Props) {
   const names = useMemo(() => new Map(plan?.projects.map((p) => [p.id, p.name]) ?? []), [plan]);
   const projectName = (id: string | null) => (id ? (names.get(id) ?? id) : undefined);
   const element = selected ? elements.get(selected) : undefined;
@@ -88,7 +95,8 @@ export function SidePanel({ meta, plan, scene, elements, selected, manuallyHidde
 
   return (
     <aside className="side" hidden={closed} data-tour="side">
-      {element && (
+      {onCollapse && <div className="pane-heading"><PaneToggle title="Details" direction="right" onClick={onCollapse} /><span>Details</span></div>}
+      {element && tab !== 'myop' && (
         <>
         <section className="detail">
           <div className="detail-head">
@@ -141,7 +149,7 @@ export function SidePanel({ meta, plan, scene, elements, selected, manuallyHidde
 
       <div className="tabs">
         <Liquid role="tablist">
-        {([['measures', 'Maßnahmen', inView.length], ['hints', 'Hinweise', scene?.hints.length ?? 0], ['import', 'Import', issues.length]] as const).map(([key, label, n]) => (
+        {([['measures', 'Maßnahmen', inView.length], ['hints', 'Hinweise', scene?.hints.length ?? 0], ['import', 'Import', issues.length], ['myop', 'MYOP', plan?.discussion_history?.length ?? 0]] as const).map(([key, label, n]) => (
           <button key={key} role="tab" aria-selected={tab === key} onClick={() => onTab(key)}>
             {label}<span className={`badge${(key === 'hints' && n) || (key === 'import' && errors) ? ' alert' : ''}`}>{n}</span>
           </button>
@@ -150,6 +158,7 @@ export function SidePanel({ meta, plan, scene, elements, selected, manuallyHidde
       </div>
 
       <div className="tab-body" role="tabpanel">
+        {originalPlan && tab === 'myop' && onDiscussion && onSummary && <DiscussionPanel plan={originalPlan} initialFs={selectedFs ?? null} onSave={onDiscussion} onSummary={onSummary} />}
         {!plan && <p className="note">Noch kein Plan importiert. Die Vorlage enthält alle Betriebsmittel der geladenen Karte.</p>}
         {plan && tab === 'measures' && (
           <>

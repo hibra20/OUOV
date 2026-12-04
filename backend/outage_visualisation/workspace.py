@@ -8,9 +8,11 @@ from __future__ import annotations
 import json
 import os
 import re
+from functools import wraps
 from datetime import datetime
 from pathlib import Path
 from typing import Optional
+from threading import RLock
 
 from .excel import PlanError, read_plan
 from .model import TIMEZONE, Plan
@@ -27,9 +29,19 @@ def _replace(path: Path, data: bytes) -> None:
     os.replace(temporary, path)
 
 
+def _locked(method):
+    @wraps(method)
+    def call(self, *args, **kwargs):
+        with self.lock:
+            return method(self, *args, **kwargs)
+    return call
+
+
 class Workspace:
     def __init__(self, root: Path) -> None:
         self.root = root
+        self.lock = RLock()
+        self.version = 0
         (root / "history").mkdir(parents=True, exist_ok=True)
         self.svg: Optional[str] = None
         self.index: Optional[MapIndex] = None
@@ -60,34 +72,78 @@ class Workspace:
 
     def _read_stored_plan(self, index: MapIndex) -> Plan:
         meta = json.loads(self._plan_meta.read_text(encoding="utf-8"))
-        plan = read_plan(self._plan_file.read_bytes(), meta["filename"], index)
-        return plan.model_copy(update={"imported_at": datetime.fromisoformat(meta["imported_at"])})
+        return read_plan(self._plan_file.read_bytes(), meta["filename"], index,
+                         imported_at=datetime.fromisoformat(meta["imported_at"]))
 
     def _archive(self, filename: str, data: bytes) -> None:
         stamp = datetime.now(TIMEZONE).strftime("%Y%m%d-%H%M%S-%f")
         (self.root / "history" / f"{stamp}-{safe_name(filename)}").write_bytes(data)
 
+    @_locked
     def set_map(self, data: bytes, filename: str) -> None:
         svg, index = load_map(data)  # raises before anything changes
+        plan = self._read_stored_plan(index) if self._plan_file.exists() else None
         self._archive(filename, data)
         _replace(self._map_file, data)
         self.svg, self.index, self.problem = svg, index, None
         # the same plan, checked against the new map
-        self.plan = self._read_stored_plan(index) if self._plan_file.exists() else None
+        self.plan = plan
+        self.version += 1
 
-    def set_plan(self, data: bytes, filename: str) -> Plan:
+    def prepare_plan(self, data: bytes, filename: str) -> tuple[Plan, bytes]:
+        """Check import and workbook compatibility without replacing the current plan."""
         if self.index is None:
             raise PlanError("Zuerst eine Netzkarte laden.")
         plan = read_plan(data, safe_name(filename), self.index)
+        from .myop import merge_existing
+        from .myop_excel import export
+        try:
+            if self.plan is not None:
+                merge_existing(plan, self.plan)
+            return plan, export(data, plan)
+        except ValueError as error:
+            raise PlanError(str(error)) from error
+
+    @_locked
+    def set_plan(self, data: bytes, filename: str) -> Plan:
+        plan, stored = self.prepare_plan(data, filename)
+        if self.plan and self.plan.meetings:
+            self._archive("MYOP-" + self.plan.filename, self._plan_file.read_bytes())
         self._archive(filename, data)
-        _replace(self._plan_file, data)
+        _replace(self._plan_file, stored)
         _replace(self._plan_meta, json.dumps(
             {"filename": plan.filename, "imported_at": plan.imported_at.isoformat()}).encode("utf-8"))
         self.plan = plan
+        self.version += 1
         return plan
 
+    @_locked
     def clear_plan(self) -> None:
         """Close the plan. The imported file stays in the history."""
+        if self.plan and self.plan.meetings and self._plan_file.exists():
+            self._archive("MYOP-" + self.plan.filename, self._plan_file.read_bytes())
         self._plan_file.unlink(missing_ok=True)
         self._plan_meta.unlink(missing_ok=True)
         self.plan = None
+        self.version += 1
+
+    def update_myop(self, change) -> Plan:
+        """Persist a complete revision before making it visible to readers."""
+        from .myop_excel import export
+        with self.lock:
+            if self.plan is None:
+                raise ValueError("Kein Plan importiert.")
+            updated = self.plan.model_copy(deep=True)
+            change(updated)
+            data = export(self._plan_file.read_bytes(), updated)
+            _replace(self._plan_file, data)
+            self.plan = updated
+            self.version += 1
+            return updated
+
+    def export_plan(self) -> bytes:
+        from .myop_excel import export
+        with self.lock:
+            if self.plan is None:
+                raise ValueError("Kein Plan importiert.")
+            return export(self._plan_file.read_bytes(), self.plan)

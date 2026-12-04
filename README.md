@@ -74,9 +74,10 @@ Die Paketversionen stehen in `release/constraints.txt`, die Version und Prüfsum
 
 1. **Karte laden** (SVG, Format siehe unten).
 2. **Excel-Vorlage** herunterladen. Sie enthält alle Betriebsmittel der geladenen Karte.
-3. Blatt `Massnahmen` ausfüllen und mit **Plan importieren** laden.
-4. Zeitraum und Filter wählen.
-5. Ansicht als SVG oder PNG exportieren.
+3. Blatt `Massnahmen` ausfüllen oder die SharePoint-Arbeitsmappe verwenden.
+4. **Plan prüfen** bzw. **Plan importieren** öffnet die Importprüfung. Ergebnis und Hinweise prüfen und erst danach **Validierte Daten öffnen** wählen.
+5. Zeitraum und Filter wählen.
+6. Ansicht als SVG oder PNG oder den Plan als Excel-Tabelle exportieren.
 
 ## Bedienung
 
@@ -90,7 +91,7 @@ Beispielnetz an.
 | Planansicht | **Maßnahmen** hebt hervor. **Netzstand** entfernt zusätzlich, was am letzten Tag des Zeitraums außer Betrieb oder noch nicht in Betrieb ist |
 | Zeitplan (Gantt) | Die Achse reicht genau von **von** bis **bis**, gelistet sind nur Maßnahmen in diesem Zeitraum. Tag, Woche, Monat, Quartal, Jahr, Gesamt; ◀ ▶ blättert. Der Filter über den Namen arbeitet wie in Excel: Maßnahmen suchen (Nummer, Typ, Name, Kennung; mehrere Suchen mit Komma), anhaken, OK |
 | Streifen „Gesamtplan“ | Klick verschiebt den Zeitraum, Ziehen wählt ihn neu |
-| Zeitsimulation (unten auf der Karte) | Durchläuft den Zeitraum von **von** bis **bis** je Tag, Woche oder Monat; Karte und Details zeigen den jeweiligen Schritt, der Zeitplan markiert ihn. **Pause** hält an, **Weiter** setzt fort, **Stopp** zeigt wieder den ganzen Zeitraum. Ist der Zeitraum nur einen Schritt lang, läuft sie bis zum Ende des Plans. Ein anderer Zeitraum, Plan oder eine andere Karte beendet sie |
+| Zeitsimulation (in der Zeitplanleiste) | Durchläuft den Zeitraum von **von** bis **bis** je Tag, Woche oder Monat; Karte und Details zeigen den jeweiligen Schritt, der Zeitplan markiert ihn. **Pause** hält an, **Weiter** setzt fort, **Stopp** zeigt wieder den ganzen Zeitraum. Ist der Zeitraum nur einen Schritt lang, läuft sie bis zum Ende des Plans. Ein anderer Zeitraum, Plan oder eine andere Karte beendet sie |
 | Karte | Ziehen verschiebt, Mausrad zoomt, Klick wählt ein Betriebsmittel |
 | Details | Daten zur Auswahl, Maßnahmenliste, Hinweise, Importmeldungen |
 
@@ -102,7 +103,9 @@ Nach dem Import zeigt der Zeitplan 30 Tage: ab heute, wenn der Plan gerade läuf
   Zeitplan und die Höhe der Auswahl in den Details.
 - Doppelklick auf einen Griff stellt die Standardgröße wieder her. Mit der Tastatur: Pfeiltasten
   (mit Umschalt in großen Schritten), Pos1, Ende, Eingabe.
-- **Filter**, **Zeitplan** und **Details** oben blenden die Bereiche aus und ein.
+- Kleine Pfeile direkt an **Filter**, **Zeitplan** und **Details** blenden die Bereiche aus und ein. Eingeklappte Bereiche behalten einen kleinen Pfeil zum Öffnen.
+- Das Vollbildsymbol oben rechts öffnet die Anwendung im Browser-Vollbild; erneuter Klick oder Esc beendet es.
+- Klick auf das GridHorizon-Logo führt nach Bestätigung zur Willkommensseite. Geladene Daten und MYOP-Dokumentation bleiben erhalten; **Planung fortsetzen** öffnet sie wieder.
 - Die Abschnitte der Filterleiste lassen sich einklappen.
 - Größen und Zustände merkt sich der Browser.
 
@@ -120,9 +123,60 @@ Nichts wird stillschweigend übergangen oder erraten:
   den Grund (ausgeblendet, entfernt, außerhalb von Zeitraum oder Filtern).
 - Findet die Suche nichts, steht das darunter.
 
+## MYOP Meeting Mode
+
+**Besprechung starten** erfasst Datum, Titel, Bearbeiter und optional Teilnehmer. Die laufende
+Besprechung bleibt auch nach einem Neustart verfügbar. Unter **Discussed in MYOP** lassen sich
+FS-Balken in ganzen Kalendertagen verschieben und an beiden Enden anpassen. Verschieben erhält
+die Freischaltdauer auch über einen Sommer-/Winterzeitwechsel; falls nötig passt sich die Enduhrzeit an.
+Checkboxen wählen mehrere Freischaltungen für eine gemeinsame
+Verschiebung. Der Griff ↕ ändert per Ziehen oder Pfeiltasten die Zeilenreihenfolge.
+Die Balken und ihre Enden lassen sich ebenfalls mit Links/Rechts bedienen; Umschalt bewegt sieben Tage.
+
+Nach einer Terminänderung zeigt ein Dialog bisherigen und neuen Zeitraum, Verschiebung und
+Daueränderung. Erst **Änderung bestätigen** übernimmt und protokolliert die Änderung.
+**Verwerfen** stellt den bisherigen Stand wieder her. **Als Vorschlag protokollieren** hält einen
+Vorschlag im Verlauf fest, ohne die Planung zu ändern.
+
+Ein grauer Referenzbalken zeigt weiterhin den ursprünglich gemeldeten Zeitraum. Farbige Balken
+und Abweichungsmarkierungen zeigen die MYOP-Planung. Der Tooltip vergleicht beide Zeiträume.
+**Gemeldet / Discussed in MYOP** schaltet Gantt, Details und Netzkarte gemeinsam um.
+
+**Discussion History** zeigt den unveränderlichen Verlauf je Freischaltung oder Projekt.
+Projektverläufe enthalten auch die Einträge ihrer Freischaltungen. Während einer Besprechung können
+allgemeine Kommentare und offene Klärungspunkte ohne Terminänderung ergänzt werden.
+**Beenden & Summary** fasst Freischaltungen, Änderungen, Kommentare, offene Punkte und Projekte
+zusammen. Frühere Zusammenfassungen bleiben über die Besprechungsliste erreichbar.
+
+**Plan exportieren** speichert die ursprüngliche Arbeitsmappe mit separaten MYOP-Daten:
+
+- `FS_ID` identifiziert jeden getrennten Zeitraum eindeutig, auch bei wiederholter `Massnahme_ID`.
+- Unter dem Spaltenpräfix `Discussed in MYOP |` stehen `MYOP Start`, `MYOP End`, `MYOP Status`,
+  `Meeting Date`, `Comment`, `Modified By` und `Revision`.
+- `MYOP Discussion History` enthält alle ursprünglichen Meldungen, Vorschläge, bestätigten
+  Änderungen, Kommentare und offenen Punkte. Kommentare werden mit Datum ergänzt.
+- `MYOP Meetings`, `MYOP Meeting Summary` und `MYOP Row Order` erhalten Besprechungen,
+  Zusammenfassungen und Zeilenreihenfolge für den erneuten Import.
+
+Gemeldete Termine, ursprüngliche Kommentare, zusätzliche Spalten, Blätter und Formeln bleiben
+bestehen. Für den Rückweg nach SharePoint bleibt eine vorhandene strukturierte Excel-Tabelle
+mit ihrem Namen, Tabellenstil und ihren Originalspalten erhalten. Die MYOP-Spalten werden in
+dieselbe Tabelle aufgenommen; Filter und Tabellenbereich werden entsprechend erweitert. Auch
+die Dokumentationsblätter sind strukturierte Excel-Tabellen. Der Download verwendet den
+ursprünglichen Dateinamen, sodass die Datei als neue Dokumentversion in SharePoint abgelegt werden kann. Der Export lässt sich mit **Plan importieren** einschließlich MYOP-Historie wieder laden.
+Sehr lange Kommentarzusammenstellungen werden in Übersichts-Zellen gekürzt; die vollständigen
+Einträge bleiben im Historienblatt erhalten.
+
+Beim Import eines älteren Stands derselben FS-IDs bleiben bekannte Historieneinträge und neuere
+MYOP-Revisionen erhalten. Widersprüchliche Einträge werden mit einer Meldung zurückgewiesen.
+Beim Schließen oder Ersetzen eines besprochenen Plans wird der vollständige MYOP-Stand unter
+`history/` archiviert.
+
+**Eine bestätigte MYOP-Terminänderung ist keine verbindliche betriebliche Freigabe.**
+
 ## Excel-Format
 
-Spaltennamen in der ersten Zeile. Eine fehlerhafte Zeile wird gemeldet und nicht übernommen.
+Spaltennamen in der ersten Zeile. Vor der Übernahme prüft die Oberfläche Datei, Struktur, Termine, Kennungen und MYOP-Daten. Fehler mit Blatt und Zeile blockieren den Import; Hinweise können nach Prüfung übernommen werden. Bis zur Bestätigung bleibt der bisherige Datenstand unverändert.
 
 ### Blatt `Massnahmen`
 
@@ -206,5 +260,5 @@ ihrer Lizenz (SIL Open Font License 1.1) in `frontend/src/assets/`.
 - Anfragen mit fremdem Hostnamen, ändernde Anfragen anderer Webseiten und übergroße Uploads werden abgewiesen.
 - Von geladenen SVG-Dateien bleiben nur erlaubte Elemente und Attribute übrig (keine Skripte, keine externen
   Verweise, auch nicht verschleiert).
-- Für eine Person gedacht; keine SharePoint-Anbindung.
+- Für eine Person gedacht. SharePoint-Dateien werden lokal geprüft und bearbeitet; der Rückweg nach SharePoint erfolgt über den Excel-Export und manuellen Upload.
 - Aus OpenStreetMap abgeleitete Karten unterliegen der ODbL 1.0. Ihre Topologie ist ungeprüft.

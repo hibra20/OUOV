@@ -211,7 +211,7 @@ def _open(data: bytes):
         raise PlanError("Die Datei ist keine lesbare Excel-Arbeitsmappe (.xlsx).") from error
 
 
-def read_plan(data: bytes, filename: str, index: MapIndex) -> Plan:
+def read_plan(data: bytes, filename: str, index: MapIndex, imported_at: Optional[datetime] = None) -> Plan:
     book = _open(data)
     sheets = {_key(name): name for name in book.sheetnames}
     issues: list[Issue] = []
@@ -228,9 +228,16 @@ def read_plan(data: bytes, filename: str, index: MapIndex) -> Plan:
     resolver = _Resolver(index)
     projects = _read_projects(projects_sheet, links_sheet, resolver)
     measures = _read_measures(measures_sheet, resolver, {p.id for p in projects})
-    book.close()
-    return Plan(filename=filename, imported_at=datetime.now(TIMEZONE), measures=measures, projects=projects,
+    plan = Plan(filename=filename, imported_at=imported_at or datetime.now(TIMEZONE), measures=measures, projects=projects,
                 issues=issues)
+    try:
+        from .myop_excel import restore
+        restore(book, plan, measures_sheet.name if measures_sheet else None)
+    except (ValueError, TypeError, KeyError) as error:
+        raise PlanError(f"MYOP-Daten können nicht verlustfrei gelesen werden: {error}") from error
+    finally:
+        book.close()
+    return plan
 
 
 def _read_measures(sheet: Optional[_Sheet], resolver: _Resolver, project_ids: set[str]) -> list[Measure]:

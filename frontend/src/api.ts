@@ -1,4 +1,4 @@
-import type { MapData, Meta, Plan, Scene, ViewFilter } from './types';
+import type { DiscussionRequest, ImportReport, MapData, Meeting, Meta, Plan, Scene, ViewFilter } from './types';
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
@@ -40,6 +40,23 @@ function upload<T>(path: string, file: File): Promise<T> {
 }
 
 export const api = {
+  validateImport: (kind: 'map' | 'plan', file: File, signal: AbortSignal) => {
+    const body = new FormData(); body.append('file', file);
+    return request<ImportReport>(`/imports/validate/${kind}`, { method: 'POST', body, signal });
+  },
+  applyImport: (id: string) => request<{ kind: 'map' | 'plan'; map: MapData; plan: Plan | null }>(`/imports/${id}/apply`, { method: 'POST' }),
+  discardImport: (id: string) => request<void>(`/imports/${id}`, { method: 'DELETE' }),
+  exportPlan: () => send('/plan.xlsx').then((r) => r.blob()),
+  startMeeting: (meeting: Omit<Meeting, 'id' | 'ended_at'>) => request<Plan>('/myop/meetings', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(meeting),
+  }),
+  endMeeting: (id: string) => request<Plan>(`/myop/meetings/${encodeURIComponent(id)}/end`, { method: 'POST' }),
+  discuss: (entry: DiscussionRequest) => request<Plan>('/myop/discussion', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(entry),
+  }),
+  rowOrder: (fs_ids: string[]) => request<Plan>('/myop/order', {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fs_ids }),
+  }),
   meta: () => request<Meta>('/meta'),
   map: () => optional<MapData>('/map'),
   plan: () => request<Plan | null>('/plan'),

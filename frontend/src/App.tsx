@@ -8,6 +8,8 @@ import { SidePanel, type Tab } from './components/SidePanel';
 import { SimulationBar } from './components/SimulationBar';
 import { Splitter } from './components/Splitter';
 import { Timeline } from './components/Timeline';
+import { ConfirmChange, MeetingSummary, StartMeeting } from './components/Myop';
+import { fsKey, planningView } from './myop';
 import { Tour, tourSeen } from './components/Tour';
 import { VisibilityPanel } from './components/VisibilityPanel';
 import { download, exportPng, saveThroughProgram } from './export';
@@ -17,15 +19,19 @@ import { whyNotShown } from './map/reasons';
 import { EVERYTHING, hiddenIds, loadVisibility, saveVisibility } from './map/visibility';
 import { dates, label } from './simulation';
 import { defaultWindow } from './timescale';
-import type { MapData, Meta, Plan, Scene, ViewFilter } from './types';
+import type { DateChange, DiscussionRequest, MapData, Meta, Plan, Scene, ViewFilter } from './types';
 import { useSimulation } from './useSimulation';
+import { useFullscreen } from './useFullscreen';
+import { ImportReview } from './components/ImportReview';
+import { PaneToggle } from './components/PaneToggle';
+import { MyopDialog } from './components/Myop';
 
 const NO_FILTER: ViewFilter = {
+  planning_state: 'myop',
   start: null, end: null, mode: 'massnahmen', kinds: ['FS', 'ABN', 'IBN', 'PROJECT'],
   statuses: [], projects: null, operators: null,
 };
 const INACTIVE = ['Postponed', 'Rejected', 'Cancelled'];
-const PANES: [Pane, string][] = [['rail', 'Filter'], ['gantt', 'Zeitplan'], ['side', 'Details']];
 const today = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(new Date());
 
 function useViewport() {
@@ -40,10 +46,20 @@ function useViewport() {
 }
 
 export function App() {
+  const appRef = useRef<HTMLDivElement>(null);
+  const [home, setHome] = useState(true);
+  const [confirmHome, setConfirmHome] = useState(false);
+  const [importing, setImporting] = useState<{ file: File; kind: 'map' | 'plan' } | null>(null);
   const [meta, setMeta] = useState<Meta | null>(null);
   const [map, setMap] = useState<MapData | null>(null);
   const [plan, setPlan] = useState<Plan | null>(null);
+  const [startingMeeting, setStartingMeeting] = useState(false);
+  const [pendingChanges, setPendingChanges] = useState<DateChange[] | null>(null);
+  const [summary, setSummary] = useState<string | null>(null);
+  const [selectedFs, setSelectedFs] = useState<string | null>(null);
+  const meeting = plan?.meetings?.find((m) => !m.ended_at);
   const [filter, setFilter] = useState<ViewFilter>(NO_FILTER);
+  const displayedPlan = useMemo(() => planningView(plan, filter.planning_state !== 'original'), [plan, filter.planning_state]);
   const [scene, setScene] = useState<Scene | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [focus, setFocus] = useState<Focus | null>(null);
@@ -52,6 +68,7 @@ export function App() {
   const [visibility, setVisibility] = useState(loadVisibility);
   const [tab, setTab] = useState<Tab>('measures');
   const [message, setMessage] = useState<string | null>(null);
+  const fullscreen = useFullscreen(appRef, setMessage);
   const [busy, setBusy] = useState(true);
   const [showProblems, setShowProblems] = useState(false);
   const svgRef = useRef<SVGSVGElement | null>(null);
@@ -61,7 +78,7 @@ export function App() {
   // the introduction needs every area on the screen; what the user had closed stays remembered
   const closed = touring ? DEFAULT_LAYOUT.closed : layout.closed;
   const sizes = fit({ ...layout, closed }, viewport.width, viewport.height);
-  const simulation = useSimulation(filter, plan, map, setMessage);
+  const simulation = useSimulation(filter, displayedPlan, map, setMessage);
   const sim = simulation.control.state;
   const shownScene = simulation.scene ?? scene; // while simulating: the current step
   useEffect(() => saveLayout(layout), [layout]);
@@ -103,6 +120,7 @@ export function App() {
     setFocus(null);
   };
   const showPlan = (next: Plan | null) => {
+    setPendingChanges(null); setSelectedFs(null); setSummary(null); setStartingMeeting(false);
     setPlan(next);
     setScene(null);
     const window = next && defaultWindow(next, today());
@@ -116,9 +134,10 @@ export function App() {
       saveThroughProgram(info.window);
       setMeta(info);
       setFilter((f) => ({ ...f, statuses: info.statuses.filter((s) => !INACTIVE.includes(s)) }));
-      showMap(await api.map());
+      const restoredMap = await api.map();
+      showMap(restoredMap);
       showPlan(await api.plan());
-      if (!tourSeen()) setTouring(true);
+      if (!tourSeen() && !restoredMap) setTouring(true);
     });
   }, [run]);
 
@@ -134,6 +153,7 @@ export function App() {
   const focusOn = (ids: string[]) => setFocus((f) => ({ ids, nonce: (f?.nonce ?? 0) + 1 }));
   /** Select and show equipment; say so if some of it cannot be seen highlighted. */
   const pick = (ids: string[], measure?: number) => {
+    if (measure !== undefined && plan) setSelectedFs(fsKey(plan.measures[measure]));
     const context = {
       elements, ghost, filtered: new Set(filtered), manual: new Set(manuallyHidden),
       removed: new Map(shownScene?.hidden.map((h) => [h.element_id, h]) ?? []),
@@ -155,7 +175,25 @@ export function App() {
     return `netzkarte_${start ?? 'gesamt'}${end && end !== start ? `_${end}` : ''}.${extension}`;
   };
 
-  const showDemo = () => run(async () => { showMap(await api.demo()); showPlan(await api.plan()); });
+  const showDemo = () => run(async () => { showMap(await api.demo()); showPlan(await api.plan()); setHome(false); });
+  const saveDiscussion = async (entry: DiscussionRequest) => {
+    setPlan(await api.discuss(entry));
+    if (entry.kind === 'confirmed' && entry.changes?.length) {
+      const byId = new Map(plan?.measures.map((m) => [fsKey(m), m]) ?? []);
+      const periods = entry.changes.flatMap((c) => {
+        const reported = byId.get(c.fs_id);
+        return [c.start.slice(0, 10), c.end.slice(0, 10), ...(reported ? [reported.start.slice(0, 10), reported.end!.slice(0, 10)] : [])];
+      }).sort();
+      setFilter((f) => ({ ...f,
+        start: f.start && periods[0] < f.start ? periods[0] : f.start,
+        end: f.end && periods[periods.length - 1] > f.end ? periods[periods.length - 1] : f.end,
+      }));
+    }
+  };
+  const exportPlan = () => run(async () => download(await api.exportPlan(), plan?.filename ?? 'gridhorizon-myop.xlsx'));
+
+  const chooseImport = (label: string, kind: 'map' | 'plan', primary = false, tour?: string) =>
+    chooseFile(label, kind === 'map' ? '.svg,image/svg+xml' : '.xlsx', async (file) => setImporting({ file, kind }), primary, tour);
 
   const chooseFile = (label: string, accept: string, use: (file: File) => Promise<void>, primary = false, tour?: string) => (
     <label className={primary ? 'button primary' : 'button'} data-tour={tour}>
@@ -170,45 +208,57 @@ export function App() {
   );
 
   return (
-    <div className="app">
+    <div className="app" ref={appRef}>
       <header>
-        <Brand />
-        {map && (
-          <div className="group views" role="group" aria-label="Bereiche ein- und ausblenden" data-tour="views">
-            {PANES.map(([pane, label]) => (
-              <button key={pane} aria-pressed={!closed[pane]} onClick={() => open(pane, closed[pane])}>{label}</button>
-            ))}
-          </div>
-        )}
+        <Brand onHome={() => { if (!home && map) setConfirmHome(true); }} />
         <div className="actions">
-          {chooseFile('Karte laden', '.svg,image/svg+xml', async (file) => { showMap(await api.uploadMap(file)); showPlan(await api.plan()); }, false, 'load')}
-          {problems.length > 0 && <button className="problem-button" onClick={() => setShowProblems(true)}><Icon name="alert" />{problems.length} nicht darstellbar</button>}
-          {map && <button data-tour="template" onClick={() => run(async () => download(await api.template(), 'gridhorizon-planvorlage.xlsx'))}>Excel-Vorlage<Icon name="download" /></button>}
-          {map && chooseFile('Plan importieren', '.xlsx', async (file) => showPlan(await api.uploadPlan(file)), true, 'import')}
-          {plan && <button onClick={() => run(async () => { await api.closePlan(); showPlan(null); })}>Plan schließen</button>}
-          {map && (
+          {!home && chooseImport('Karte laden', 'map', false, 'load')}
+          {problems.length > 0 && !home && <button className="problem-button" onClick={() => setShowProblems(true)}><Icon name="alert" />{problems.length} nicht darstellbar</button>}
+          {map && !home && <button data-tour="template" onClick={() => run(async () => download(await api.template(), 'gridhorizon-planvorlage.xlsx'))}>Excel-Vorlage<Icon name="download" /></button>}
+          {map && !home && chooseImport('Plan importieren', 'plan', true, 'import')}
+          {plan && !home && <button onClick={() => run(async () => { await api.closePlan(); showPlan(null); })}>Plan schließen</button>}
+          {plan && !home && <button onClick={exportPlan} title="Excel-Tabelle für die SharePoint-Dokumentation exportieren">Plan exportieren<Icon name="download" /></button>}
+          {map && !home && (
             <div className="group" role="group" aria-label="Karte exportieren" data-tour="export">
               <button onClick={() => run(() => download(new Blob([exportSvg(svgRef.current!).text], { type: 'image/svg+xml' }), filename('svg')))} aria-label="SVG exportieren" title="Ansicht als SVG exportieren"><Icon name="download" />SVG</button>
               <button onClick={() => run(async () => download(await exportPng(svgRef.current!), filename('png')))} aria-label="PNG exportieren" title="Ansicht als PNG exportieren">PNG</button>
             </div>
           )}
-          <button className="help" data-tour="help" onClick={() => setTouring(true)} aria-label="Einführung zeigen" title="Einführung zeigen">?</button>
+          {(map && !home || fullscreen.active) && <button className="fullscreen-button" onClick={fullscreen.toggle} aria-label={fullscreen.active ? 'Vollbild verlassen' : 'Vollbild aktivieren'} title={fullscreen.active ? 'Vollbild verlassen · Esc' : 'Vollbild aktivieren'}><Icon name={fullscreen.active ? 'shrink' : 'expand'} /></button>}
+          <button className="help" data-tour="help" onClick={() => { if (map) setHome(false); setTouring(true); }} aria-label="Einführung zeigen" title="Einführung zeigen">?</button>
         </div>
       </header>
 
+      {plan && !home && <div className={`myop-toolbar${meeting ? ' active' : ''}`}>
+        <div><b>MYOP Meeting Mode</b><small>{meeting ? `${meeting.title} · ${meeting.modified_by}` : 'Termine abstimmen und Besprechungen dokumentieren'}</small></div>
+        <div className="group" role="group" aria-label="Planungsstand">
+          <button aria-pressed={filter.planning_state === 'original'} onClick={() => setFilter((f) => ({ ...f, planning_state: 'original' }))}>Gemeldet</button>
+          <button aria-pressed={filter.planning_state !== 'original'} onClick={() => setFilter((f) => ({ ...f, planning_state: 'myop' }))}>Discussed in MYOP</button>
+        </div>
+        <button onClick={() => { setTab('myop'); open('side', true); }}>Discussion History</button>
+        {meeting ? <><span className="myop-live">{new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(`${meeting.date}T12:00:00`))} · Besprechung aktiv</span>
+          <button className="primary" disabled={busy} onClick={() => run(async () => { const next = await api.endMeeting(meeting.id); setPlan(next); setSummary(meeting.id); })}>Beenden & Summary</button></>
+          : <button className="primary" disabled={busy} onClick={() => setStartingMeeting(true)}>Besprechung starten</button>}
+        <small className="myop-notice"></small>
+      </div>}
+
       {message && <div className="alert" role="alert">{message}<button onClick={() => setMessage(null)} aria-label="Meldung schließen"><Icon name="close" /></button></div>}
 
-      {!meta || !map ? (
+      {!meta || !map || home ? (
         <div className="welcome">
           {busy ? <p>Wird geladen …</p> : (
             <div className="hero">
               <div>
                 <p className="eyebrow">{APP_NAME} {APP_SUBTITLE}</p>
                 <h1>Freischaltungen.<span>Auf der Netzkarte.</span></h1>
-                <p className="lead">Lade eine Netzkarte (SVG mit Betriebsmittel-Gruppen) und importiere danach den Plan als Excel-Datei. Oder probiere das Werkzeug mit einem frei erfundenen Beispielnetz.</p>
-                <div className="actions">
-                  {chooseFile('Karte laden', '.svg,image/svg+xml', async (file) => { showMap(await api.uploadMap(file)); showPlan(await api.plan()); }, true)}
-                  <button onClick={showDemo}>Beispiel laden</button>
+                <p className="lead">Netzkarte und SharePoint-Plan laden, Daten prüfen und mit einem verlässlichen Planungsstand starten.</p>
+                <div className="welcome-imports">
+                  <div className={`welcome-import-step${map ? ' ready' : ''}`}><span className="step-number">{map ? '✓' : '01'}</span><div><b>Netzkarte</b><small>{map ? map.title : 'SVG mit Betriebsmittel-Kennungen'}</small></div>{chooseImport(map ? 'Karte ersetzen' : 'Karte prüfen', 'map', !map, 'load')}</div>
+                  <div className={`welcome-import-step${plan ? ' ready' : ''}`}><span className="step-number">{plan ? '✓' : '02'}</span><div><b>SharePoint-Plan</b><small>{plan ? plan.filename : 'Excel-Tabelle · Originaldaten bleiben erhalten'}</small></div>{map ? chooseImport(plan ? 'Plan ersetzen' : 'Plan prüfen', 'plan', true, 'import') : <small>Zuerst Netzkarte laden</small>}</div>
+                </div>
+                <div className="actions welcome-actions">
+                  {map && <button className="primary" onClick={() => setHome(false)}>{plan ? 'Planung fortsetzen' : 'Netzkarte öffnen'} <span aria-hidden="true">↗</span></button>}
+                  <button onClick={showDemo} disabled={busy}>Beispiel laden</button>
                 </div>
               </div>
               <Sculpture />
@@ -216,11 +266,12 @@ export function App() {
           )}
         </div>
       ) : (
-        <main style={{
+        <main data-tour="views" style={{
           ['--rail-w' as string]: `${sizes.rail}px`, ['--side-w' as string]: `${sizes.side}px`,
           ['--gantt-h' as string]: `${sizes.gantt}px`, ['--detail-h' as string]: `${layout.detail}px`,
         }}>
-          <FilterRail meta={meta} plan={plan} elements={elements} filter={filter} planStart={planStart} ghost={ghost}
+          {closed.rail && <PaneToggle title="Filter" collapsed direction="right" className="pane-reopen" onClick={() => open('rail', true)} />}
+          <FilterRail meta={meta} plan={displayedPlan} elements={elements} filter={filter} planStart={planStart} ghost={ghost} onCollapse={() => open('rail', false)}
             onChange={(change) => setFilter((f) => ({ ...f, ...change }))} onGhost={setGhost}
             onPick={(id) => pick([id])} hidden={closed.rail}>
             <VisibilityPanel elements={elements} visibility={visibility} onChange={setVisibility}
@@ -234,15 +285,16 @@ export function App() {
           <div className="stage">
             <MapView map={map} caption={plan ? `${sim ? `Simulation ${label(sim)} · ` : ''}${plan.filename}` : 'noch kein Plan'}
               elements={elements} scene={plan ? shownScene : null} drawing={drawing}
-              selected={selected} focus={focus} onSelect={setSelected} svgRef={svgRef}>
-              {plan && <SimulationBar simulation={simulation.control} />}
-            </MapView>
+              selected={selected} focus={focus} onSelect={setSelected} svgRef={svgRef} />
             {!closed.gantt && (
               <Splitter axis="y" invert label="Höhe des Zeitplans" value={sizes.gantt} min={LIMITS.gantt[0]} max={sizes.max.gantt}
                 onChange={resize('gantt')} onReset={() => resize('gantt')(null)} />
             )}
             {plan ? (
-              <Timeline meta={meta} plan={plan} elements={elements} filter={filter} active={active}
+              <Timeline meta={meta} plan={displayedPlan!} originalPlan={plan} elements={elements} filter={filter} active={active}
+                toolbar={<SimulationBar simulation={simulation.control} />}
+                editable={!!meeting && filter.planning_state !== 'original' && !sim && !busy}
+                onChange={setPendingChanges} onReorder={(ids) => run(async () => { setPlan(await api.rowOrder(ids)); })}
                 selected={selected} today={today()} simulation={sim} collapsed={closed.gantt} onCollapse={() => open('gantt', closed.gantt)}
                 names={sizes.names} namesMax={sizes.max.names} onNames={resize('names')}
                 onWindow={(start, end) => setFilter((f) => ({ ...f, start, end }))} onPick={pick} />
@@ -254,17 +306,34 @@ export function App() {
             <Splitter axis="x" invert label="Breite der Details" value={sizes.side} min={LIMITS.side[0]} max={sizes.max.side}
               onChange={resize('side')} onReset={() => resize('side')(null)} />
           )}
-          <SidePanel meta={meta} plan={plan} scene={plan ? shownScene : null} elements={elements} selected={selected}
+          {closed.side && <PaneToggle title="Details" collapsed direction="left" className="pane-reopen" onClick={() => open('side', true)} />}
+          <SidePanel meta={meta} plan={displayedPlan} originalPlan={plan} selectedFs={selectedFs} onDiscussion={saveDiscussion} onSummary={setSummary} scene={plan ? shownScene : null} elements={elements} selected={selected}
+            onCollapse={() => open('side', false)}
             manuallyHidden={manuallyHidden} filtered={filtered} tab={tab} onTab={setTab} onSelect={setSelected} onFocus={pick}
             hidden={closed.side} detailHeight={layout.detail} onDetailHeight={resize('detail')}
             onToggleHidden={(id) => setManuallyHidden((list) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]))} />
         </main>
       )}
-      {showProblems && plan && (
+      {showProblems && plan && !home && !importing && (
         <ProblemDialog filename={plan.filename} problems={problems} onClose={() => setShowProblems(false)}
           onDetails={() => { setShowProblems(false); setSelected(null); setTab('import'); open('side', true); }} />
       )}
       {touring && <Tour hasMap={!!map} busy={busy} onDemo={showDemo} onClose={() => setTouring(false)} />}
+      {startingMeeting && <StartMeeting today={today()} onClose={() => setStartingMeeting(false)} onStart={async (data) => {
+        setPlan(await api.startMeeting(data)); setStartingMeeting(false); setFilter((f) => ({ ...f, planning_state: 'myop' }));
+        open('gantt', true); open('side', true); setTab('myop');
+      }} />}
+      {pendingChanges && plan && meeting && <ConfirmChange plan={plan} changes={pendingChanges} meeting={meeting} onClose={() => setPendingChanges(null)} onSave={saveDiscussion} />}
+      {summary && plan && plan.meetings?.some((m) => m.id === summary) && <MeetingSummary plan={plan} meeting={plan.meetings.find((m) => m.id === summary)!} onClose={() => setSummary(null)} onExport={exportPlan} />}
+      {importing && <ImportReview file={importing.file} kind={importing.kind} onClose={() => setImporting(null)} onApply={(result) => {
+        showMap(result.map); showPlan(result.plan); setImporting(null);
+        if (result.kind === 'plan') setHome(false);
+      }} />}
+      {confirmHome && <MyopDialog title="Zur Startseite zurückkehren?" onClose={() => setConfirmHome(false)}>
+        <p>Die aktuelle Ansicht wird geschlossen. Deine Netzkarte, der Plan und die MYOP-Dokumentation bleiben gespeichert und können anschließend fortgesetzt werden.</p>
+        <div className="actions"><button autoFocus onClick={() => setConfirmHome(false)}>In der Planung bleiben</button>
+          <button className="primary" onClick={async () => { simulation.control.stop(); setHome(true); setConfirmHome(false); if (document.fullscreenElement) await document.exitFullscreen().catch(() => {}); }}>Zur Startseite</button></div>
+      </MyopDialog>}
       <footer>
         <span> </span>
         <span>{APP_NAME} {APP_SUBTITLE}</span>

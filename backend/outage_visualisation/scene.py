@@ -21,9 +21,11 @@ from pydantic import BaseModel, Field
 from .model import (COLOURS, INACTIVE_STATUSES, MEASURE_STATUSES, RING_ORDER, TIMEZONE, Kind, Measure, Plan,
                     Project)
 from .svg_map import MapIndex
+from .model import planning_view
 
 
 class ViewFilter(BaseModel):
+    planning_state: Literal["original", "myop"] = "myop"
     start: Optional[date] = None  # first day of the window
     end: Optional[date] = None  # last day, inclusive
     mode: Literal["massnahmen", "netzstand"] = "massnahmen"
@@ -100,6 +102,7 @@ class _Scope:
 
 
 def compute(index: MapIndex, plan: Plan, view: ViewFilter) -> Scene:
+    plan = planning_view(plan, view.planning_state == "myop")
     first, last = _window(view)
     scope = _Scope(index, view)
     in_view: list[tuple[int, Measure, list[str]]] = []

@@ -4,6 +4,8 @@ const PATHS = {
   download: 'M10 3v10m0 0 4-4m-4 4-4-4M4 13v4h12v-4',
   alert: 'M10 3 18 17H2L10 3Zm0 5v4m0 2.6v.1',
   close: 'm5 5 10 10M15 5 5 15',
+  expand: 'M7 3H3v4m10-4h4v4M3 13v4h4m10-4v4h-4',
+  shrink: 'M3 7h4V3m6 0v4h4M7 17v-4H3m14 0h-4v4',
 };
 
 export function Icon({ name }: { name: keyof typeof PATHS }) {
@@ -14,9 +16,9 @@ export const APP_NAME = 'GridHorizon';
 export const APP_SUBTITLE = 'Multi-Year Outage Coordination';
 
 /** The mark: a calendar with an open switch. Same drawing as release/icons/gridhorizon.svg. */
-export function Brand() {
+export function Brand({ onHome }: { onHome?: () => void }) {
   return (
-    <div className="brand">
+    <button className="brand" onClick={onHome} aria-label="GridHorizon · Zur Startseite" title="Zur Startseite">
       <svg className="brand-mark" viewBox="235 235 780 780" fill="none" stroke="#726554" strokeLinecap="round" aria-hidden="true">
         <rect x="259" y="341" width="732" height="653" rx="94" strokeWidth="42" />
         <path d="M270 512H980" strokeWidth="40" strokeLinecap="butt" />
@@ -29,7 +31,7 @@ export function Brand() {
         <circle cx="704.5" cy="776" r="27" fill="#726554" stroke="none" />
       </svg>
       <div><strong>{APP_NAME}</strong><small>{APP_SUBTITLE}</small></div>
-    </div>
+    </button>
   );
 }
 

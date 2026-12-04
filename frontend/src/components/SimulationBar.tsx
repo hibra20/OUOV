@@ -4,7 +4,7 @@ import type { SimulationControl } from '../useSimulation';
 /** The player of the time simulation: a single button until it runs, then pause, stop and settings. */
 export function SimulationBar({ simulation: { state, step, pace, play, pause, stop, setStep, setPace } }: { simulation: SimulationControl }) {
   return (
-    <div className="player" role="group" aria-label="Zeitsimulation" data-tour="simulate">
+    <div className="player timeline-player" role="group" aria-label="Zeitsimulation" data-tour="simulate">
       <button className="play" onClick={play} disabled={state?.playing}
         title={state ? 'Simulation fortsetzen' : 'Den Zeitraum des Zeitplans Schritt für Schritt durchlaufen'}>
         ▶ {state ? 'Weiter' : 'Zeitsimulation'}

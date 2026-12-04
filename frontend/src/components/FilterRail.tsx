@@ -1,10 +1,12 @@
 import { useMemo, useState } from 'react';
+import { PaneToggle } from './PaneToggle';
 import { KIND_DE, STATUS_DE, TYPE_DE } from '../format';
 import type { Equipment, Kind, Meta, Plan, ViewFilter } from '../types';
 import { Liquid } from './Liquid';
 import { Section } from './Section';
 
 interface Props {
+  onCollapse?: () => void;
   meta: Meta;
   plan: Plan | null;
   elements: Map<string, Equipment>;
@@ -30,7 +32,7 @@ function restrict<T>(list: T[] | null, value: T): T[] | null {
   return next.length ? next : null;
 }
 
-export function FilterRail({ meta, plan, elements, filter, planStart, ghost, onChange, onGhost, onPick, hidden, children }: Props) {
+export function FilterRail({ meta, plan, elements, filter, planStart, ghost, onChange, onGhost, onPick, hidden, children, onCollapse }: Props) {
   const [query, setQuery] = useState('');
   const operators = useMemo(
     () => [...new Set([...elements.values()].flatMap((e) => (e.operator ?? '').split(';').map((s) => s.trim())))]
@@ -49,6 +51,7 @@ export function FilterRail({ meta, plan, elements, filter, planStart, ghost, onC
 
   return (
     <aside className="rail" hidden={hidden}>
+      {onCollapse && <div className="pane-heading"><span>Filter</span><PaneToggle title="Filter" direction="left" onClick={onCollapse} /></div>}
       <section className="search" data-tour="search">
         <input type="search" placeholder="Betriebsmittel suchen" aria-label="Betriebsmittel suchen" value={query}
           onChange={(e) => setQuery(e.target.value)} />

@@ -240,3 +240,4 @@ data/processed/
 data/exports/
 data/backups/
 *.dump
+.playwright-cli/*

@@ -62,7 +62,7 @@ export const STEPS: Step[] = [
   },
   {
     target: 'views', title: 'Platz schaffen',
-    text: 'Filter, Zeitplan und Details aus- und einblenden. Die grauen Griffe zwischen den Bereichen lassen sich ziehen, ein Doppelklick stellt sie zurück.',
+    text: 'Die kleinen Pfeile an Filter, Zeitplan und Details blenden die Bereiche aus und ein. Die grauen Griffe zwischen den Bereichen lassen sich ziehen, ein Doppelklick stellt sie zurück.',
   },
   {
     target: 'export', title: 'Weitergeben',

@@ -3,13 +3,17 @@ import { STATUS_DE, dayNumber, isoDay, shift, showDay, showPeriod } from '../for
 import { LIMITS } from '../layout';
 import { current, runs, type Simulation } from '../simulation';
 import { axisRange, extent, nameTexts, rowsInRange, ticks, weekends, type Range } from '../timescale';
-import type { Equipment, Measure, Meta, Plan, ViewFilter } from '../types';
+import type { DateChange, Equipment, Measure, Meta, Plan, ViewFilter } from '../types';
+import { fsKey, deviation } from '../myop';
+import { MyopBar } from './MyopBar';
+import { PaneToggle } from './PaneToggle';
 import { ColumnFilter, type Option } from './ColumnFilter';
 import { Growing } from './Growing';
 import { Liquid } from './Liquid';
 import { Splitter } from './Splitter';
 
 interface Props {
+  toolbar?: React.ReactNode;
   meta: Meta;
   plan: Plan;
   elements: Map<string, Equipment>;
@@ -25,6 +29,10 @@ interface Props {
   onCollapse: () => void;
   onWindow: (start: string | null, end: string | null) => void;
   onPick: (ids: string[], measure: number) => void;
+  originalPlan?: Plan;
+  editable?: boolean;
+  onChange?: (changes: DateChange[]) => void;
+  onReorder?: (ids: string[]) => void;
 }
 
 const collator = new Intl.Collator('de', { numeric: true });
@@ -130,8 +138,8 @@ function Overview({ meta, plan, full, shown, playhead, width, onWindow }: {
   );
 }
 
-function Bar({ measure, range, width, color, title, onClick }: {
-  measure: Measure; range: Range; width: number; color: string; title: string; onClick: () => void;
+function Bar({ measure, range, width, color, title, onClick, badge }: {
+  measure: Measure; range: Range; width: number; color: string; title: string; onClick: () => void; badge?: string;
 }) {
   const from = dayNumber(measure.start);
   if (!measure.end) {
@@ -144,13 +152,33 @@ function Bar({ measure, range, width, color, title, onClick }: {
   const cut = `${from < range[0] ? ' cut-left' : ''}${to > range[1] ? ' cut-right' : ''}`;
   return (
     <button className={`tl-bar${cut}`} style={{ ...place(range, left, right), ['--bar' as string]: color }} title={title} aria-label={title} onClick={onClick}>
-      {pixels > 92 && <span>{showDay(measure.start).slice(0, 6)} – {showDay(measure.end).slice(0, 6)}</span>}
+      {badge ? <span>{badge}</span> : pixels > 92 && <span>{showDay(measure.start).slice(0, 6)} – {showDay(measure.end).slice(0, 6)}</span>}
     </button>
   );
 }
 
-export function Timeline({ meta, plan, elements, filter, active, selected, today, simulation: sim, collapsed, names, namesMax, onNames, onCollapse, onWindow, onPick }: Props) {
-  const full = useMemo(() => extent(plan), [plan]);
+export function Timeline({ meta, plan, elements, filter, active, selected, today, simulation: sim, collapsed, names, namesMax, onNames, onCollapse, onWindow, onPick, originalPlan = plan, editable = false, onChange, onReorder, toolbar }: Props) {
+  const [selection, setSelection] = useState<Set<string>>(new Set());
+  const [preview, setPreview] = useState<DateChange[]>([]);
+  const dragRow = useRef<string | null>(null);
+  const order = useMemo(() => {
+    const known = new Set(plan.measures.map(fsKey));
+    const listed = new Set(plan.row_order ?? []);
+    return [...(plan.row_order ?? []).filter((id) => known.has(id)), ...plan.measures.map(fsKey).filter((id) => !listed.has(id))];
+  }, [plan]);
+  const selectedGroup = useMemo(() => originalPlan.measures.filter((m) => m.type === 'FS' && selection.has(fsKey(m))), [originalPlan, selection]);
+  const previews = useMemo(() => new Map(preview.map((c) => [c.fs_id, c])), [preview]);
+  const reorder = (source: string, target: string) => {
+    if (source === target) return;
+    const next = order.filter((id) => id !== source);
+    next.splice(order.indexOf(target), 0, source);
+    onReorder?.(next);
+  };
+  useEffect(() => { setPreview([]); }, [editable]);
+  const full = useMemo(() => {
+    const current = extent(plan), reported = extent(originalPlan);
+    return current && reported ? [Math.min(current[0], reported[0]), Math.max(current[1], reported[1])] as Range : current;
+  }, [plan, originalPlan]);
   const [axis, width] = useWidth();
   // while simulating, the axis shows what is walked through
   const range: Range | null = full ? (sim ? [sim.from, sim.to] : axisRange(filter.start, filter.end, full)) : null;
@@ -159,8 +187,12 @@ export function Timeline({ meta, plan, elements, filter, active, selected, today
   const inWindow = useMemo(() => (end > first ? rowsInRange(plan, active, [first, end]) : []), [plan, active, first, end]);
   // the filter of the name column; it narrows this list only, the map keeps showing everything
   const [chosen, setChosen] = useState<Set<string> | null>(null); // measure ids
-  useEffect(() => setChosen(null), [plan]);
-  const rows = useMemo(() => (chosen ? inWindow.filter((i) => chosen.has(plan.measures[i].id)) : inWindow), [plan, inWindow, chosen]);
+  useEffect(() => { setChosen(null); setSelection(new Set()); }, [plan.filename, plan.imported_at]);
+  const rows = useMemo(() => {
+    const visible = chosen ? inWindow.filter((i) => chosen.has(plan.measures[i].id)) : inWindow;
+    const rank = new Map(order.map((id, i) => [id, i]));
+    return plan.row_order?.length ? [...visible].sort((a, b) => rank.get(fsKey(plan.measures[a]))! - rank.get(fsKey(plan.measures[b]))!) : visible;
+  }, [plan, inWindow, chosen, order]);
   const texts = useMemo(() => nameTexts(plan, elements), [plan, elements]);
   // one entry per measure, however many dated parts it has; built and sorted once per plan
   const options = useMemo(() => {
@@ -199,7 +231,8 @@ export function Timeline({ meta, plan, elements, filter, active, selected, today
   return (
     <section className={`timeline${collapsed ? ' collapsed' : ''}`} style={{ ['--names' as string]: `${names}px` }} aria-label="Zeitplan" data-tour="gantt">
       <div className="tl-toolbar">
-        <button className="fold" onClick={onCollapse} aria-expanded={!collapsed}>{collapsed ? '▸' : '▾'} Zeitplan</button>
+        <div className="tl-heading"><PaneToggle title="Zeitplan" collapsed={collapsed} direction={collapsed ? 'up' : 'down'} onClick={onCollapse} /><b>Zeitplan</b></div>
+        {!collapsed && <>
         <DateField label="von" value={filter.start} onCommit={setFrom} />
         <DateField label="bis" value={filter.end} onCommit={setTo} />
         <div className="group">
@@ -212,7 +245,12 @@ export function Timeline({ meta, plan, elements, filter, active, selected, today
           ))}
           <button aria-pressed={!windowed} onClick={() => onWindow(null, null)}>Gesamt</button>
         </Liquid>
+        {toolbar}
+        </>}
       </div>
+      {editable && !collapsed && <div className="myop-gantt-help"><span>Balken ziehen · Enden anpassen · Zeilengriff ↕ ziehen</span>
+        <span>{selection.size} ausgewählt <button onClick={() => setSelection(new Set(rows.filter((i) => plan.measures[i].type === 'FS').map((i) => fsKey(plan.measures[i]))))}>Sichtbare wählen</button>
+          <button onClick={() => setSelection(new Set())}>Auswahl aufheben</button></span><small>Grau: gemeldet · Farbe: MYOP</small></div>}
       {!collapsed && (!full || !range ? <p className="note tl-none">Der Plan enthält keine Termine.</p> : (
         <div className="tl-main">
           <div className="tl-row tl-over">
@@ -240,19 +278,37 @@ export function Timeline({ meta, plan, elements, filter, active, selected, today
               </div>
               <Growing as="div" items={rows} resetKey={rows} render={(i) => {
                 const m = plan.measures[i];
+                const original = originalPlan.measures[i];
+                const key = fsKey(m);
+                const group = selection.has(key) ? selectedGroup : [original];
                 const ids = m.targets.map((t) => t.element_id);
                 const what = ids.map((id) => elements.get(id)?.name ?? id).join(', ');
                 const title = `${m.type} ${m.id} · ${STATUS_DE[m.status] ?? m.status}\n${showPeriod(m.start, m.end)}\n${what}${m.reason ? `\n${m.reason}` : ''}`;
                 const pick = () => onPick(ids, i);
                 return (
-                  <div className={`tl-row item${selected && ids.includes(selected) ? ' selected' : ''}${sim && runs(sim, m.start, m.end) ? ' running' : ''}`}>
+                  <div className={`tl-row item${editable ? ' myop-row' : ''}${selection.has(key) && editable ? ' batch-selected' : ''}${selected && ids.includes(selected) ? ' selected' : ''}${sim && runs(sim, m.start, m.end) ? ' running' : ''}`}
+                    onDragOver={(e) => { if (editable) e.preventDefault(); }}
+                    onDrop={(e) => { if (editable && dragRow.current) { e.preventDefault(); reorder(dragRow.current, key); dragRow.current = null; } }}>
+                    <div className="tl-name-cell">
+                    {editable && <><button className="myop-row-grip" draggable aria-label={`${m.id}: Zeile verschieben`} title="Zeile ziehen oder Pfeil auf/ab"
+                      onDragStart={(e) => { dragRow.current = key; e.dataTransfer.setData('text/plain', key); }} onDragEnd={() => { dragRow.current = null; }}
+                      onKeyDown={(e) => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); const to = order.indexOf(key) + (e.key === 'ArrowUp' ? -1 : 1); if (order[to]) reorder(key, order[to]); } }}>↕</button>
+                    {m.type === 'FS' && <input type="checkbox" aria-label={`${m.id} gemeinsam verschieben`} checked={selection.has(key)}
+                      onChange={(e) => setSelection((previous) => { const next = new Set(previous); if (e.target.checked) next.add(key); else next.delete(key); return next; })} />}</>}
                     <button className="tl-name" onClick={pick} title={title}>
                       <i style={{ background: meta.colours[m.type] }} />
                       <code>{m.id}</code>
                       <span>{what}</span>
                     </button>
+                    </div>
                     <div className="tl-track">
-                      <Bar measure={m} range={range} width={width} color={meta.colours[m.type]} title={title} onClick={pick} />
+                      {editable && m.type === 'FS' ? <MyopBar measure={original} group={group} range={range} color={meta.colours[m.type]}
+                        preview={previews.get(key)} onPreview={setPreview} onChange={(changes) => onChange?.(changes)} onPick={pick}
+                        onSelect={() => { if (!selection.has(key)) setSelection(new Set([key])); }} /> : <>
+                        {filter.planning_state !== 'original' && original.myop_start && dayNumber(original.start) < range[1] && dayNumber(original.end!) >= range[0] && <span className="myop-reference" style={place(range, Math.max(dayNumber(original.start), range[0]), Math.min(dayNumber(original.end!), range[1]))} />}
+                        <Bar measure={m} range={range} width={width} color={meta.colours[m.type]} title={`${title}\nGemeldet: ${showPeriod(original.start, original.end)}\nMYOP: ${showPeriod(original.myop_start ?? original.start, original.myop_end ?? original.end)}`} onClick={pick}
+                          badge={filter.planning_state !== 'original' && original.myop_start ? deviation(original, m.start, m.end!) : undefined} />
+                      </>}
                     </div>
                   </div>
                 );

@@ -13,14 +13,17 @@ import zipfile
 from datetime import date, datetime, time
 from typing import Any, Iterable, Optional
 
+from defusedxml.ElementTree import iterparse
 from openpyxl import Workbook, load_workbook
 from openpyxl.cell.cell import Cell
 from openpyxl.styles import Alignment, Font, PatternFill
+from openpyxl.utils.cell import range_boundaries
 from openpyxl.worksheet.datavalidation import DataValidation
 
 from .model import (MEASURE_STATUSES, PROJECT_PALETTE, PROJECT_STATUSES, TIMEZONE, Issue, Measure, Plan,
                     Project, Target)
 from .svg_map import MapIndex
+from .xlsx_parts import sheet_paths
 
 # column key: (header written to the template, other accepted headers)
 MEASURE_COLUMNS: dict[str, tuple[str, ...]] = {
@@ -58,7 +61,12 @@ _STATUS_GERMAN = {
     "abgeschlossen": "Completed", "verschoben": "Postponed", "abgelehnt": "Rejected", "storniert": "Cancelled",
 }
 MAX_ROWS = 20_000
+MAX_COLUMNS = 256  # of the measure sheet
+MAX_TEXT = 20_000_000  # characters in the columns of one sheet that are read
 _MAX_UNPACKED = 80 * 1024 * 1024
+_MAX_CELLS = 2_000_000  # in all sheets together
+_MAX_MERGED = 100_000  # cells covered by merged ranges: a full load creates every one of them
+MEASURE_SHEETS = ("Massnahmen", "Maßnahmen", "Outage_Visualisation_Outages", "Measures")
 
 
 class PlanError(ValueError):
@@ -71,6 +79,17 @@ def _key(value: Any) -> str:
 
 def _clean(value: Any) -> str:
     return "" if value is None else str(value).strip()
+
+
+def measure_sheet_name(names: Iterable[str]) -> Optional[str]:
+    """The sheet that holds the measures. Reading and writing have to mean the same one, so a
+    workbook with more than one candidate is refused."""
+    wanted = {_key(n) for n in MEASURE_SHEETS}
+    found = [n for n in names if _key(n) in wanted]
+    if len(found) > 1:
+        raise PlanError("Die Arbeitsmappe enthält mehrere Maßnahmenblätter ("
+                        + ", ".join(repr(n) for n in found) + "). Bitte nur eines behalten.")
+    return found[0] if found else None
 
 
 class _Sheet:
@@ -88,11 +107,15 @@ class _Sheet:
             if found is not None:
                 self.positions[key] = found
         self.rows = []
+        text = 0
         for number, row in enumerate(rows, start=2):
             if number > MAX_ROWS + 1:
                 self.report("error", number, None, f"Mehr als {MAX_ROWS} Zeilen; der Rest wurde nicht gelesen.")
                 break
             values = {k: row[i] if i < len(row) else None for k, i in self.positions.items()}
+            text += sum(len(v) for v in values.values() if isinstance(v, str))
+            if text > MAX_TEXT:
+                raise PlanError(f"Blatt {self.name}: mehr Text, als ein Plan enthalten kann.")
             if any(_clean(v) for v in values.values()):
                 self.rows.append((number, values))
 
@@ -112,15 +135,36 @@ class _Resolver:
 
     def __init__(self, index: MapIndex) -> None:
         self.index = index
-        self.lookup: dict[str, str] = {}
+        self.exact: dict[str, set[str]] = {}
+        self.folded: dict[str, set[str]] = {}
         for element in index.elements.values():
-            for alias in (element.id, element.code, element.uuid):
+            for alias in (element.code, element.uuid):
                 if alias:
-                    self.lookup[alias.casefold()] = element.id
+                    self.exact.setdefault(alias, set()).add(element.id)
+                    self.folded.setdefault(alias.casefold(), set()).add(element.id)
+        ids: dict[str, set[str]] = {}
+        for element_id in index.elements:  # an id wins over a code or UUID that reads the same
+            self.exact[element_id] = {element_id}
+            ids.setdefault(element_id.casefold(), set()).add(element_id)
+        self.folded.update(ids)
+
+    def candidates(self, text: str) -> set[str]:
+        spellings = (text, text.replace("/", "_"))
+        for table, spelt in ((self.exact, spellings), (self.folded, tuple(s.casefold() for s in spellings))):
+            for wanted in spelt:
+                if wanted in table:
+                    return table[wanted]
+        return set()
 
     def find(self, text: str) -> Optional[str]:
-        wanted = text.casefold()
-        return self.lookup.get(wanted) or self.lookup.get(wanted.replace("/", "_"))
+        """The equipment meant, or None if there is none or more than one."""
+        found = self.candidates(text)
+        return next(iter(found)) if len(found) == 1 else None
+
+    def unknown(self, text: str) -> str:
+        if len(self.candidates(text)) > 1:
+            return f"{text!r} ist mehrdeutig: mehrere Betriebsmittel der Karte passen dazu."
+        return f"{text!r} ist in der geladenen Karte nicht vorhanden."
 
     def target(self, sheet: _Sheet, row: int, values: dict) -> Optional[str]:
         circuit_text, equipment_text = _clean(values.get("circuit")), _clean(values.get("equipment"))
@@ -136,15 +180,14 @@ class _Resolver:
         if circuit_text:
             circuit = self.find(circuit_text)
             if circuit is None:
-                return fail("missing", "circuit", circuit_text,
-                            f"{circuit_text!r} ist in der geladenen Karte nicht vorhanden.")
+                return fail("missing", "circuit", circuit_text, self.unknown(circuit_text))
             if self.index.elements[circuit].type != "SK":
                 return fail("mismatch", "circuit", circuit_text, f"{circuit_text!r} ist kein Stromkreis.")
         found, key, text = circuit, "circuit", circuit_text
         if equipment_text:
             found, key, text = self.find(equipment_text), "equipment", equipment_text
             if found is None:
-                return fail("missing", key, text, f"{text!r} ist in der geladenen Karte nicht vorhanden.")
+                return fail("missing", key, text, self.unknown(text))
             if circuit and self.index.elements[found].circuit != circuit:
                 return fail("mismatch", key, text, f"{text!r} gehört nicht zum Stromkreis {circuit_text!r}.")
         if not self.index.elements[found].drawn:
@@ -199,11 +242,34 @@ def _dates(sheet: _Sheet, row: int, values: dict, need_start: bool, need_end: bo
     return found
 
 
+def _inspect(archive: zipfile.ZipFile) -> None:
+    """Bound what unpacking and loading the workbook can cost, before anything does it."""
+    items = archive.infolist()
+    if any(i.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED) for i in items):
+        raise PlanError("Die Arbeitsmappe verwendet ein unübliches Kompressionsverfahren.")
+    if sum(i.file_size for i in items) > _MAX_UNPACKED:
+        raise PlanError("Die Arbeitsmappe ist entpackt zu groß.")
+    cells = merged = 0
+    for path in sheet_paths(archive).values():
+        with archive.open(path) as stream:
+            for _, node in iterparse(stream):
+                tag = node.tag.rsplit("}", 1)[-1]
+                if tag == "c":
+                    cells += 1
+                elif tag == "mergeCell":
+                    first_col, first_row, last_col, last_row = range_boundaries(node.get("ref", ""))
+                    merged += (last_col - first_col + 1) * (last_row - first_row + 1)
+                node.clear()
+                if cells > _MAX_CELLS:
+                    raise PlanError("Die Arbeitsmappe enthält zu viele Zellen.")
+                if merged > _MAX_MERGED:
+                    raise PlanError("Die Arbeitsmappe enthält zu große verbundene Zellen.")
+
+
 def _open(data: bytes):
     try:
         with zipfile.ZipFile(io.BytesIO(data)) as archive:
-            if sum(item.file_size for item in archive.infolist()) > _MAX_UNPACKED:
-                raise PlanError("Die Arbeitsmappe ist entpackt zu groß.")
+            _inspect(archive)
         return load_workbook(io.BytesIO(data), read_only=True, data_only=True)
     except PlanError:
         raise
@@ -220,7 +286,8 @@ def read_plan(data: bytes, filename: str, index: MapIndex, imported_at: Optional
         name = next((sheets[_key(n)] for n in names if _key(n) in sheets), None)
         return _Sheet(book[name], columns, issues) if name else None
 
-    measures_sheet = sheet(MEASURE_COLUMNS, "Massnahmen", "Maßnahmen", "Outage_Visualisation_Outages", "Measures")
+    chosen = measure_sheet_name(book.sheetnames)
+    measures_sheet = _Sheet(book[chosen], MEASURE_COLUMNS, issues) if chosen else None
     projects_sheet = sheet(PROJECT_COLUMNS, "Projekte", "Outage_Visualisation_Projects", "Projects")
     links_sheet = sheet(LINK_COLUMNS, "Projekt_Equipment", "Project_Equipment")
     if measures_sheet is None and projects_sheet is None:
@@ -233,7 +300,7 @@ def read_plan(data: bytes, filename: str, index: MapIndex, imported_at: Optional
     try:
         from .myop_excel import restore
         restore(book, plan, measures_sheet.name if measures_sheet else None)
-    except (ValueError, TypeError, KeyError) as error:
+    except (ValueError, TypeError, KeyError, IndexError) as error:
         raise PlanError(f"MYOP-Daten können nicht verlustfrei gelesen werden: {error}") from error
     finally:
         book.close()

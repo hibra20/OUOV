@@ -1,0 +1,263 @@
+/**
+ * Drawing a view onto a map: shadows in the highlight layer behind the equipment, removal
+ * through `display`. The equipment groups themselves are never changed otherwise.
+ */
+import type { Scene } from '../types';
+import type { Box } from './viewbox';
+
+const NS = 'http://www.w3.org/2000/svg';
+const DRAWABLE = 'path,line,circle,rect,polygon,polyline,ellipse';
+const SPREAD = 5; // how far a shadow reaches beyond the equipment, at line width 3
+const RING = 3; // every further shadow reaches this much further
+const STRENGTH = 0.45;
+const SELECTION = '#9CC3E6';
+
+export function blend(colour: string): string {
+  const channel = (i: number) => Math.round(255 + (parseInt(colour.slice(i, i + 2), 16) - 255) * STRENGTH);
+  return `#${[1, 3, 5].map((i) => channel(i).toString(16).padStart(2, '0')).join('')}`.toUpperCase();
+}
+
+function make(tag: string, attributes: Record<string, string>): SVGElement {
+  const node = document.createElementNS(NS, tag) as SVGElement;
+  for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
+  return node;
+}
+
+export function viewBoxOf(svg: Element): Box {
+  const [x, y, w, h] = (svg.getAttribute('viewBox') ?? '0 0 100 100').trim().split(/[\s,]+/).map(Number);
+  return { x, y, w, h };
+}
+
+const lineScale = (svg: Element) => Number(svg.getAttribute('data-line-width') || 3) / 3;
+
+const INDEX = new WeakMap<Element, Map<string, Element>>();
+
+export function byId(svg: Element, id: string): Element | null {
+  let index = INDEX.get(svg);
+  if (!index) {
+    index = new Map(Array.from(svg.querySelectorAll('[id]'), (e) => [e.id, e]));
+    INDEX.set(svg, index);
+  }
+  const found = index.get(id);
+  // added or removed since the index was built
+  return found && svg.contains(found) ? found : svg.querySelector(`[id="${CSS_ESCAPE(id)}"]`);
+}
+
+const CSS_ESCAPE = (value: string) => value.replace(/["\\]/g, '\\$&');
+
+/** Turn the (server sanitised) text of a map into an element ready for drawing. */
+export function createMap(text: string): SVGSVGElement {
+  const parsed = new DOMParser().parseFromString(text, 'image/svg+xml');
+  const svg = document.importNode(parsed.documentElement, true) as unknown as SVGSVGElement;
+  const box = viewBoxOf(svg);
+  svg.setAttribute('data-full-view', svg.getAttribute('viewBox')!);
+  svg.setAttribute('data-size', `${svg.getAttribute('width') ?? ''} ${svg.getAttribute('height') ?? ''}`);
+  svg.removeAttribute('width');
+  svg.removeAttribute('height');
+  let layer = byId(svg, 'highlights');
+  if (!layer) {
+    layer = make('g', { id: 'highlights' });
+    const background = byId(svg, 'background');
+    svg.insertBefore(layer, background ? background.nextSibling : svg.firstChild);
+  }
+  layer.setAttribute('pointer-events', 'none');
+  layer.parentNode!.insertBefore(make('g', { id: 'outage-visualisation-selection', 'pointer-events': 'none' }), layer);
+  const scale = lineScale(svg);
+  const filter = make('filter', {
+    id: 'outage-visualisation-soft', filterUnits: 'userSpaceOnUse',
+    x: String(box.x - box.w * 0.05), y: String(box.y - box.h * 0.05),
+    width: String(box.w * 1.1), height: String(box.h * 1.1),
+  });
+  filter.appendChild(make('feGaussianBlur', { stdDeviation: String(1.5 * scale) }));
+  const defs = make('defs', { id: 'outage-visualisation-defs' });
+  defs.appendChild(filter);
+  svg.insertBefore(defs, svg.firstChild);
+  return svg;
+}
+
+function transformsAbove(node: Element, root: Element): string {
+  const found: string[] = [];
+  for (let current: Element | null = node; current && current !== root; current = current.parentElement) {
+    const value = current.getAttribute('transform');
+    if (value) found.unshift(value);
+  }
+  return found.join(' ');
+}
+
+/** The outline of one drawn shape, widened by `spread` on every side. */
+function band(shape: Element, spread: number, colour: string, root: Element): SVGElement {
+  const copy = shape.cloneNode(false) as SVGElement;
+  for (const name of ['id', 'class', 'stroke-dasharray', 'opacity', 'transform']) copy.removeAttribute(name);
+  const fill = shape.getAttribute('fill');
+  const filled = shape.localName !== 'line' && fill !== null && fill !== 'none';
+  const own = filled ? 0 : Number(shape.getAttribute('stroke-width') || 0);
+  copy.setAttribute('fill', filled ? colour : 'none');
+  copy.setAttribute('stroke', colour);
+  copy.setAttribute('stroke-width', String(own + 2 * spread));
+  copy.setAttribute('stroke-linecap', 'round');
+  copy.setAttribute('stroke-linejoin', 'round');
+  const transform = transformsAbove(shape, root);
+  if (!transform) return copy;
+  const wrapper = make('g', { transform });
+  wrapper.appendChild(copy);
+  return wrapper;
+}
+
+function bands(svg: Element, id: string, spread: number, colour: string): SVGElement[] {
+  const element = byId(svg, id);
+  if (!element) return [];
+  return Array.from(element.querySelectorAll(DRAWABLE))
+    .filter((shape) => !shape.closest('[data-outage-visualisation-hidden]'))
+    .map((shape) => band(shape, spread, colour, svg));
+}
+
+function restore(svg: Element) {
+  for (const node of Array.from(svg.querySelectorAll('[data-outage-visualisation-hidden]'))) {
+    const before = node.getAttribute('data-outage-visualisation-opacity');
+    if (before) node.setAttribute('opacity', before);
+    else node.removeAttribute('opacity');
+    for (const name of ['display', 'data-outage-visualisation-hidden', 'data-outage-visualisation-opacity']) node.removeAttribute(name);
+  }
+}
+
+function conceal(node: Element, ghost: boolean) {
+  if (node.hasAttribute('data-outage-visualisation-hidden')) return;
+  node.setAttribute('data-outage-visualisation-hidden', '');
+  if (!ghost) {
+    node.setAttribute('display', 'none');
+    return;
+  }
+  const before = node.getAttribute('opacity');
+  if (before) node.setAttribute('data-outage-visualisation-opacity', before);
+  node.setAttribute('opacity', '0.15');
+}
+
+/** Remove equipment from the picture, together with its names and crossing symbols. */
+function hide(svg: Element, ids: Iterable<string>, ghost: boolean) {
+  const codes = new Set<string>();
+  const inside = new Set<string>();
+  for (const id of ids) {
+    const element = byId(svg, id);
+    if (!element) continue;
+    for (const group of [element, ...Array.from(element.querySelectorAll('g[data-code]'))]) {
+      inside.add(group.id);
+      codes.add(group.getAttribute('data-code')!);
+    }
+    conceal(element, ghost);
+  }
+  if (!inside.size) return;
+  for (const label of Array.from(svg.querySelectorAll('text[data-for]'))) {
+    if (codes.has(label.getAttribute('data-for')!)) conceal(label, ghost);
+  }
+  for (const crossing of Array.from(svg.querySelectorAll('g.crossing'))) {
+    // a hop over or under a removed line would leave a hole; never faded, always removed
+    if (inside.has(crossing.getAttribute('data-over') ?? '') || inside.has(crossing.getAttribute('data-under') ?? '')) {
+      conceal(crossing, false);
+    }
+  }
+}
+
+export interface DrawOptions {
+  ghost: boolean; // fade instead of removing what the plan or the user took out
+  manuallyHidden: string[];
+  filtered: string[]; // switched off in the visibility settings
+  stationNames: boolean;
+  lineNames: boolean; // names of circuits and junctions
+}
+
+function switchNames(svg: Element, options: DrawOptions) {
+  if (options.stationNames && options.lineNames) return;
+  for (const label of Array.from(svg.querySelectorAll('text[data-for]'))) {
+    const target = byId(svg, label.getAttribute('data-for')!.replace(/\//g, '_'));
+    const shown = target?.getAttribute('data-type') === 'UA' ? options.stationNames : options.lineNames;
+    if (!shown) conceal(label, false);
+  }
+}
+
+export function applyScene(svg: Element, scene: Scene | null, options: DrawOptions) {
+  const layer = byId(svg, 'highlights')!;
+  layer.replaceChildren();
+  layer.removeAttribute('filter');
+  restore(svg);
+  hide(svg, options.filtered, false); // first: switched off wins over faded
+  switchNames(svg, options);
+  hide(svg, [...(scene?.hidden.map((h) => h.element_id) ?? []), ...options.manuallyHidden], options.ghost);
+  const scale = lineScale(svg);
+  const drawn: { spread: number; node: SVGElement }[] = [];
+  for (const highlight of scene?.highlights ?? []) {
+    const element = byId(svg, highlight.element_id);
+    if (!element || element.closest('[data-outage-visualisation-hidden]')) continue;
+    highlight.rings.forEach((ring, position) => {
+      const spread = (SPREAD + RING * position) * scale;
+      const group = make('g', {
+        'data-target': highlight.element_id, 'data-kind': ring.kind, 'data-sources': ring.sources.join(' '),
+      });
+      group.append(...bands(svg, highlight.element_id, spread, blend(ring.color)));
+      drawn.push({ spread, node: group });
+    });
+  }
+  // widest first, so that no outer ring covers the inner ring of a neighbouring line
+  drawn.sort((a, b) => b.spread - a.spread);
+  layer.append(...drawn.map((d) => d.node));
+  if (drawn.length) layer.setAttribute('filter', 'url(#outage-visualisation-soft)');
+}
+
+export function drawSelection(svg: Element, id: string | null) {
+  const layer = byId(svg, 'outage-visualisation-selection')!;
+  layer.replaceChildren(...(id ? bands(svg, id, 12 * lineScale(svg), SELECTION) : []));
+}
+
+/** The map rectangle the given equipment covers. */
+export function boundsOf(svg: Element, ids: string[]): Box | null {
+  const xs: number[] = [];
+  const ys: number[] = [];
+  const add = (x: number, y: number) => {
+    xs.push(x);
+    ys.push(y);
+  };
+  for (const id of ids) {
+    for (const shape of Array.from(byId(svg, id)?.querySelectorAll(DRAWABLE) ?? [])) {
+      const n = (name: string) => Number(shape.getAttribute(name) || 0);
+      if (shape.localName === 'line') {
+        add(n('x1'), n('y1'));
+        add(n('x2'), n('y2'));
+      } else if (shape.localName === 'circle') {
+        add(n('cx') - n('r'), n('cy') - n('r'));
+        add(n('cx') + n('r'), n('cy') + n('r'));
+      } else if (shape.localName === 'rect') {
+        add(n('x'), n('y'));
+        add(n('x') + n('width'), n('y') + n('height'));
+      } else {
+        const values = (shape.getAttribute('d') ?? shape.getAttribute('points') ?? '').match(/-?\d+(\.\d+)?/g) ?? [];
+        for (let i = 0; i + 1 < values.length; i += 2) add(Number(values[i]), Number(values[i + 1]));
+      }
+    }
+  }
+  if (!xs.length) return null;
+  const x = Math.min(...xs);
+  const y = Math.min(...ys);
+  return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
+}
+
+/** The id of the equipment (or of what a name belongs to) that a DOM node is part of. */
+export function equipmentAt(svg: Element, node: Element | null): string | null {
+  if (!node || !svg.contains(node)) return null;
+  const label = node.closest('text[data-for]');
+  if (label) return label.getAttribute('data-for')!.replace(/\//g, '_');
+  return node.closest('g[data-code]')?.id ?? null;
+}
+
+/** The whole map with the current highlights, as a stand-alone SVG file. */
+export function exportSvg(svg: Element): { text: string; width: number; height: number } {
+  const copy = svg.cloneNode(true) as Element;
+  byId(copy, 'outage-visualisation-selection')?.remove();
+  copy.setAttribute('viewBox', copy.getAttribute('data-full-view')!);
+  const box = viewBoxOf(copy);
+  const given = Number((copy.getAttribute('data-size') ?? '').split(' ')[0]);
+  const width = Math.round(given || box.w);
+  const height = Math.round((width * box.h) / box.w);
+  copy.setAttribute('width', String(width));
+  copy.setAttribute('height', String(height));
+  for (const name of ['data-full-view', 'data-size', 'class', 'style', 'preserveAspectRatio']) copy.removeAttribute(name);
+  return { text: new XMLSerializer().serializeToString(copy), width, height };
+}

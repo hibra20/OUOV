@@ -221,3 +221,22 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# MYOP-Outage-Visu
+.DS_Store
+.env.*
+!.env.example
+# files loaded into the running tool
+var/
+# Node
+node_modules/
+frontend/dist/
+*.log
+.playwright-mcp/
+# OSM data and derived data sets (large, ODbL)
+data/raw/
+data/extracted/
+data/processed/
+data/exports/
+data/backups/
+*.dump

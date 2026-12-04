@@ -7,6 +7,7 @@ import { ProblemDialog } from './components/ProblemDialog';
 import { SidePanel, type Tab } from './components/SidePanel';
 import { Splitter } from './components/Splitter';
 import { Timeline } from './components/Timeline';
+import { Tour, tourSeen } from './components/Tour';
 import { VisibilityPanel } from './components/VisibilityPanel';
 import { download, exportPng, saveThroughProgram } from './export';
 import { DEFAULT_LAYOUT, LIMITS, fit, loadLayout, saveLayout, type Pane, type Size } from './layout';
@@ -52,8 +53,11 @@ export function App() {
   const [showProblems, setShowProblems] = useState(false);
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [layout, setLayout] = useState(loadLayout);
+  const [touring, setTouring] = useState(false);
   const viewport = useViewport();
-  const sizes = fit(layout, viewport.width, viewport.height);
+  // the introduction needs every area on the screen; what the user had closed stays remembered
+  const closed = touring ? DEFAULT_LAYOUT.closed : layout.closed;
+  const sizes = fit({ ...layout, closed }, viewport.width, viewport.height);
   useEffect(() => saveLayout(layout), [layout]);
   const resize = (size: Size) => (value: number | null) => setLayout((l) => ({ ...l, [size]: value ?? DEFAULT_LAYOUT[size] }));
   const open = (pane: Pane, value: boolean) => setLayout((l) => ({ ...l, closed: { ...l.closed, [pane]: !value } }));
@@ -108,6 +112,7 @@ export function App() {
       setFilter((f) => ({ ...f, statuses: info.statuses.filter((s) => !INACTIVE.includes(s)) }));
       showMap(await api.map());
       showPlan(await api.plan());
+      if (!tourSeen()) setTouring(true);
     });
   }, [run]);
 
@@ -141,8 +146,10 @@ export function App() {
   const filename = (extension: string) =>
     `netzkarte_${filter.start ?? 'gesamt'}${filter.end && filter.end !== filter.start ? `_${filter.end}` : ''}.${extension}`;
 
-  const chooseFile = (label: string, accept: string, use: (file: File) => Promise<void>, primary = false) => (
-    <label className={primary ? 'button primary' : 'button'}>
+  const showDemo = () => run(async () => { showMap(await api.demo()); showPlan(await api.plan()); });
+
+  const chooseFile = (label: string, accept: string, use: (file: File) => Promise<void>, primary = false, tour?: string) => (
+    <label className={primary ? 'button primary' : 'button'} data-tour={tour}>
       {label}
       <Icon name={primary ? 'plus' : 'upload'} />
       <input type="file" accept={accept} onChange={(event) => {
@@ -158,24 +165,25 @@ export function App() {
       <header>
         <Brand />
         {map && (
-          <div className="group views" role="group" aria-label="Bereiche ein- und ausblenden">
+          <div className="group views" role="group" aria-label="Bereiche ein- und ausblenden" data-tour="views">
             {PANES.map(([pane, label]) => (
-              <button key={pane} aria-pressed={!layout.closed[pane]} onClick={() => open(pane, layout.closed[pane])}>{label}</button>
+              <button key={pane} aria-pressed={!closed[pane]} onClick={() => open(pane, closed[pane])}>{label}</button>
             ))}
           </div>
         )}
         <div className="actions">
-          {chooseFile('Karte laden', '.svg,image/svg+xml', async (file) => { showMap(await api.uploadMap(file)); showPlan(await api.plan()); })}
+          {chooseFile('Karte laden', '.svg,image/svg+xml', async (file) => { showMap(await api.uploadMap(file)); showPlan(await api.plan()); }, false, 'load')}
           {problems.length > 0 && <button className="problem-button" onClick={() => setShowProblems(true)}><Icon name="alert" />{problems.length} nicht darstellbar</button>}
-          {map && <button onClick={() => run(async () => download(await api.template(), 'gridhorizon-planvorlage.xlsx'))}>Excel-Vorlage<Icon name="download" /></button>}
-          {map && chooseFile('Plan importieren', '.xlsx', async (file) => showPlan(await api.uploadPlan(file)), true)}
+          {map && <button data-tour="template" onClick={() => run(async () => download(await api.template(), 'gridhorizon-planvorlage.xlsx'))}>Excel-Vorlage<Icon name="download" /></button>}
+          {map && chooseFile('Plan importieren', '.xlsx', async (file) => showPlan(await api.uploadPlan(file)), true, 'import')}
           {plan && <button onClick={() => run(async () => { await api.closePlan(); showPlan(null); })}>Plan schließen</button>}
           {map && (
-            <div className="group" role="group" aria-label="Karte exportieren">
+            <div className="group" role="group" aria-label="Karte exportieren" data-tour="export">
               <button onClick={() => run(() => download(new Blob([exportSvg(svgRef.current!).text], { type: 'image/svg+xml' }), filename('svg')))} aria-label="SVG exportieren" title="Ansicht als SVG exportieren"><Icon name="download" />SVG</button>
               <button onClick={() => run(async () => download(await exportPng(svgRef.current!), filename('png')))} aria-label="PNG exportieren" title="Ansicht als PNG exportieren">PNG</button>
             </div>
           )}
+          <button className="help" data-tour="help" onClick={() => setTouring(true)} aria-label="Einführung zeigen" title="Einführung zeigen">?</button>
         </div>
       </header>
 
@@ -191,7 +199,7 @@ export function App() {
                 <p className="lead">Lade eine Netzkarte (SVG mit Betriebsmittel-Gruppen) und importiere danach den Plan als Excel-Datei. Oder probiere das Werkzeug mit einem frei erfundenen Beispielnetz.</p>
                 <div className="actions">
                   {chooseFile('Karte laden', '.svg,image/svg+xml', async (file) => { showMap(await api.uploadMap(file)); showPlan(await api.plan()); }, true)}
-                  <button onClick={() => run(async () => { showMap(await api.demo()); showPlan(await api.plan()); })}>Beispiel laden</button>
+                  <button onClick={showDemo}>Beispiel laden</button>
                 </div>
               </div>
               <Sculpture />
@@ -205,38 +213,38 @@ export function App() {
         }}>
           <FilterRail meta={meta} plan={plan} elements={elements} filter={filter} planStart={planStart} ghost={ghost}
             onChange={(change) => setFilter((f) => ({ ...f, ...change }))} onGhost={setGhost}
-            onPick={(id) => pick([id])} hidden={layout.closed.rail}>
+            onPick={(id) => pick([id])} hidden={closed.rail}>
             <VisibilityPanel elements={elements} visibility={visibility} onChange={setVisibility}
               manual={manuallyHidden.length}
               onReset={() => { setVisibility(EVERYTHING); setManuallyHidden([]); }} />
           </FilterRail>
-          {!layout.closed.rail && (
+          {!closed.rail && (
             <Splitter axis="x" label="Breite der Filter" value={sizes.rail} min={LIMITS.rail[0]} max={sizes.max.rail}
               onChange={resize('rail')} onReset={() => resize('rail')(null)} />
           )}
           <div className="stage">
             <MapView map={map} caption={plan ? plan.filename : 'noch kein Plan'} elements={elements} scene={plan ? scene : null} drawing={drawing}
               selected={selected} focus={focus} onSelect={setSelected} svgRef={svgRef} />
-            {!layout.closed.gantt && (
+            {!closed.gantt && (
               <Splitter axis="y" invert label="Höhe des Zeitplans" value={sizes.gantt} min={LIMITS.gantt[0]} max={sizes.max.gantt}
                 onChange={resize('gantt')} onReset={() => resize('gantt')(null)} />
             )}
             {plan ? (
               <Timeline meta={meta} plan={plan} elements={elements} filter={filter} active={active}
-                selected={selected} today={today()} collapsed={layout.closed.gantt} onCollapse={() => open('gantt', layout.closed.gantt)}
+                selected={selected} today={today()} collapsed={closed.gantt} onCollapse={() => open('gantt', closed.gantt)}
                 names={sizes.names} namesMax={sizes.max.names} onNames={resize('names')}
                 onWindow={(start, end) => setFilter((f) => ({ ...f, start, end }))} onPick={pick} />
             ) : (
-              !layout.closed.gantt && <div className="timeline empty">Noch kein Plan. Lade die Excel-Vorlage herunter, fülle das Blatt „Massnahmen“ aus und importiere die Datei.</div>
+              !closed.gantt && <div className="timeline empty" data-tour="gantt">Noch kein Plan. Lade die Excel-Vorlage herunter, fülle das Blatt „Massnahmen“ aus und importiere die Datei.</div>
             )}
           </div>
-          {!layout.closed.side && (
+          {!closed.side && (
             <Splitter axis="x" invert label="Breite der Details" value={sizes.side} min={LIMITS.side[0]} max={sizes.max.side}
               onChange={resize('side')} onReset={() => resize('side')(null)} />
           )}
           <SidePanel meta={meta} plan={plan} scene={plan ? scene : null} elements={elements} selected={selected}
             manuallyHidden={manuallyHidden} filtered={filtered} tab={tab} onTab={setTab} onSelect={setSelected} onFocus={pick}
-            hidden={layout.closed.side} detailHeight={layout.detail} onDetailHeight={resize('detail')}
+            hidden={closed.side} detailHeight={layout.detail} onDetailHeight={resize('detail')}
             onToggleHidden={(id) => setManuallyHidden((list) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]))} />
         </main>
       )}
@@ -244,6 +252,7 @@ export function App() {
         <ProblemDialog filename={plan.filename} problems={problems} onClose={() => setShowProblems(false)}
           onDetails={() => { setShowProblems(false); setSelected(null); setTab('import'); open('side', true); }} />
       )}
+      {touring && <Tour hasMap={!!map} busy={busy} onDemo={showDemo} onClose={() => setTouring(false)} />}
       <footer>
         <span> </span>
         <span>{APP_NAME} {APP_SUBTITLE}</span>

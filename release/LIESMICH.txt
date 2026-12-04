@@ -1,8 +1,7 @@
 GridHorizon – Multi-Year Outage Coordination
 ============================================
 
-Starten: ZIP vollständig entpacken, dann {START}.
-Zu installieren ist nichts, Administratorrechte werden nicht gebraucht.
+Starten: {START}
 
 Das Werkzeug arbeitet nur auf diesem Rechner. Es verbindet sich mit keinem Server im Netz;
 die Oberfläche spricht ausschließlich mit dem Programm selbst (127.0.0.1).
@@ -20,7 +19,7 @@ Die Pakete sind nicht mit einem gekauften Zertifikat signiert.
 * Windows "Der Computer wurde durch Windows geschützt": "Weitere Informationen", dann
   "Trotzdem ausführen". Wer das nicht darf oder wo das Programm gesperrt wird, nimmt das
   Paket "windows-browser": Es enthält keine eigene .exe, nur das signierte Python.
-  Hilft vorher: Rechtsklick auf die ZIP-Datei, Eigenschaften, "Zulassen", dann entpacken.
+  Bei ZIP-Dateien hilft vorher: Rechtsklick, Eigenschaften, "Zulassen", dann entpacken.
 * macOS "kann nicht geöffnet werden": Systemeinstellungen, Datenschutz & Sicherheit,
   "Dennoch öffnen".
 
@@ -31,6 +30,8 @@ Wo die Daten liegen
 -------------------
 Windows:  %LOCALAPPDATA%\GridHorizon
 macOS:    ~/Library/Application Support/GridHorizon
+Linux:    ~/.local/share/GridHorizon
 
 Dort liegen die zuletzt geladene Karte, der Plan und unter "history" ältere Importe.
-Eine neue Version entpacken und starten; die Daten bleiben erhalten.
+Eine neue Version installieren bzw. entpacken; die Daten bleiben erhalten, auch beim
+Entfernen des Programms.

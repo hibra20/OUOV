@@ -122,7 +122,7 @@ export function MapView({ map, caption, elements, scene, drawing, selected, focu
   }, [focus]);
 
   return (
-    <div className="map">
+    <div className="map" data-tour="map">
       <div className="map-canvas" ref={host} title="Ziehen verschiebt, Mausrad zoomt, Klick wählt aus" />
       <div className="map-tools" role="toolbar" aria-label="Kartenausschnitt">
         <button onClick={() => zoom(0.7)} aria-label="Vergrößern">+</button>

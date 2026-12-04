@@ -87,7 +87,7 @@ export function SidePanel({ meta, plan, scene, elements, selected, manuallyHidde
   );
 
   return (
-    <aside className="side" hidden={closed}>
+    <aside className="side" hidden={closed} data-tour="side">
       {element && (
         <>
         <section className="detail">

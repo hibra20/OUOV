@@ -192,7 +192,7 @@ export function Timeline({ meta, plan, elements, filter, active, selected, today
   const marks = range ? ticks(range, width) : [];
 
   return (
-    <section className={`timeline${collapsed ? ' collapsed' : ''}`} style={{ ['--names' as string]: `${names}px` }} aria-label="Zeitplan">
+    <section className={`timeline${collapsed ? ' collapsed' : ''}`} style={{ ['--names' as string]: `${names}px` }} aria-label="Zeitplan" data-tour="gantt">
       <div className="tl-toolbar">
         <button className="fold" onClick={onCollapse} aria-expanded={!collapsed}>{collapsed ? '▸' : '▾'} Zeitplan</button>
         <DateField label="von" value={filter.start} onCommit={setFrom} />

@@ -10,23 +10,31 @@ Schaltfreigabe. Die Hinweise sind aus der Zeichnung abgeleitet und ersetzen kein
 
 ## Starten
 
-Auf der Release-Seite die passende ZIP-Datei herunterladen, vollständig entpacken, doppelklicken. Zu
-installieren ist nichts, Administratorrechte werden nicht gebraucht.
+Jedes Release enthält drei Arten von Dateien.
+
+**1. Installierbare App**
+
+| Rechner | Datei | Installieren und starten |
+|---|---|---|
+| Windows | `…-windows-setup.exe` | ausführen, dann Startmenü. Nur für den angemeldeten Benutzer, ohne Administratorrechte |
+| Mac mit Apple-Chip / Intel | `…-macos-arm64.dmg` / `…-macos-x64.dmg` | öffnen, `GridHorizon` auf `Applications` ziehen |
+| Ubuntu ab 24.04, Debian ab 13 | `…-linux-amd64.deb` | `sudo apt install ./…-linux-amd64.deb`; öffnet sich im Browser |
+
+**2. Python mit fertig gebauter Oberfläche** (entpacken, starten, nichts zu installieren)
 
 | Rechner | Datei | Start |
 |---|---|---|
-| Windows, eigenes Fenster | `…-windows-desktop.zip` | `GridHorizon.exe` |
-| Windows, im Browser | `…-windows-browser.zip` | `Starten.cmd` |
-| Mac mit Apple-Chip / Intel | `…-macos-arm64.zip` / `…-macos-x64.zip` | `GridHorizon.app`, im Browser: `Im Browser starten.command` |
+| mit Python 3.12 bis 3.14 (64 Bit; Windows, Linux, Mac) | `…-python.zip` | `Starten.cmd`, `Starten.command` oder `start.sh`. Die Abhängigkeiten liegen bei, es wird nichts heruntergeladen |
+| Windows ohne Python | `…-windows-browser.zip` | `Starten.cmd`. Keine eigene `.exe`, sondern das von der Python Software Foundation signierte Python: der Ausweichweg, wo neue Programme gesperrt werden |
 
-Die Browser-Variante für Windows enthält keine eigene `.exe`, sondern das von der Python Software Foundation
-signierte Python. Sie ist der Ausweichweg, wo neue Programme gesperrt werden. Gekaufte Signaturzertifikate
-gibt es nicht; Windows und macOS können beim ersten Start warnen (siehe `release/LIESMICH.txt`). Die
-Desktop-Variante unter Windows braucht die WebView2-Laufzeit (auf Windows 11 vorhanden); fehlt sie, öffnet sich
-der Browser.
+**3. Quellcode:** `…-quellcode.zip`
 
-Geladene Dateien liegen unter `%LOCALAPPDATA%\GridHorizon` bzw.
-`~/Library/Application Support/GridHorizon`, beim Start aus dem Quellcode unter `var/`.
+Gekaufte Signaturzertifikate gibt es nicht; Windows und macOS können beim ersten Start warnen (siehe
+`release/LIESMICH.txt`). Die Windows-App braucht für ihr Fenster die WebView2-Laufzeit (auf Windows 11
+vorhanden); fehlt sie, öffnet sich der Browser.
+
+Geladene Dateien liegen unter `%LOCALAPPDATA%\GridHorizon`, `~/Library/Application Support/GridHorizon`
+bzw. `~/.local/share/GridHorizon`, beim Start aus dem Quellcode unter `var/`.
 
 Zum Ausprobieren: **Beispiel laden** (frei erfundenes Netz) oder die Dateien aus `beispiele/`.
 
@@ -71,6 +79,10 @@ Die Paketversionen stehen in `release/constraints.txt`, die Version und Prüfsum
 5. Ansicht als SVG oder PNG exportieren.
 
 ## Bedienung
+
+Beim ersten Start führt eine kurze Einführung durch die Oberfläche. Sie lässt sich in jedem Schritt
+überspringen (auch mit Esc) und mit **?** oben rechts erneut aufrufen. Ohne geladene Karte bietet sie das
+Beispielnetz an.
 
 | Bereich | Funktion |
 |---|---|
@@ -147,6 +159,9 @@ zugeordnet. Englische Spaltennamen wie `Measure_ID`, `Circuit_ID` oder `Start_Da
 - Verschachtelung: Stromkreis → Beine → Abschnitte; Anlage → Sammelschienen und Trafos. Ein Dreibein ist eine
   Gruppe mit drei Bein-Gruppen, die einzeln geschaltet werden können.
 - Beschriftungen: `<text data-for="CODE">`.
+
+**Ausführlich mit Diagrammen für jedes Betriebsmittel: [docs/SVG-KARTE.md](docs/SVG-KARTE.md)**, dazu die
+Musterkarte [docs/karten-vorlage.svg](docs/karten-vorlage.svg).
 
 Beispiel: `beispiele/beispielnetz.svg`. `betriebsmittel-bibliothek.svg` ist eine Symbolbibliothek und keine
 ladbare Karte.

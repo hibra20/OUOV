@@ -22,7 +22,7 @@ export function Section({ id, title, badge, closed, children }: Props) {
   const key = `outage-visualisation.section.${id}`;
   const [open, setOpen] = useState(() => remembered(key) ?? !closed);
   return (
-    <details className="section" open={open} onToggle={(e) => {
+    <details className="section" data-tour={id} open={open} onToggle={(e) => {
       const next = e.currentTarget.open;
       if (next === open) return;
       setOpen(next);

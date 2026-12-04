@@ -1,0 +1,127 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" width="900" height="600" font-family="Helvetica, Arial, sans-serif" data-schema="gridplanner-svg/1" data-revision="vorlage-1" data-line-width="3">
+<title>Musterkarte mit jedem Betriebsmittel einmal</title>
+<rect id="background" x="0" y="0" width="900" height="600" fill="#FFFFFF"/>
+<g id="highlights"></g>
+
+<g id="circuits" fill="none">
+
+<!-- Stromkreis mit zwei Enden: Station A - Station B -->
+<g id="SK-380-0001" data-type="SK" data-code="SK-380-0001" data-name="A – B" data-voltage="380" data-operator="Netz AG">
+  <g id="SK-380-0001_1" data-type="SKZ" data-code="SK-380-0001/1" data-circuit="SK-380-0001" data-conductor="overhead" data-from="SS-0001-380" data-to="SS-0002-380">
+    <path d="M200 140 L224 116 L224 92 L236 80 L664 80 L676 92 L676 116 L700 140" stroke="#D62027" stroke-width="3"/>
+  </g>
+</g>
+
+<!-- Dreibein: Station A - virtuelle Station - Station B und (teilverkabelt) Station C -->
+<g id="SK-380-0002" data-type="SK" data-code="SK-380-0002" data-name="A – B – C" data-voltage="380" data-operator="Netz AG">
+  <g id="SK-380-0002_B1" data-type="BEIN" data-code="SK-380-0002_B1" data-circuit="SK-380-0002">
+    <g id="SK-380-0002_1" data-type="SKZ" data-code="SK-380-0002/1" data-circuit="SK-380-0002" data-conductor="overhead" data-from="SS-0001-380" data-to="VS-0001">
+      <path d="M260 140 L284 164 L284 248 L296 260 L440 260" stroke="#D62027" stroke-width="3"/>
+    </g>
+  </g>
+  <g id="SK-380-0002_B2" data-type="BEIN" data-code="SK-380-0002_B2" data-circuit="SK-380-0002">
+    <g id="SK-380-0002_2" data-type="SKZ" data-code="SK-380-0002/2" data-circuit="SK-380-0002" data-conductor="overhead" data-from="VS-0001" data-to="SS-0002-380">
+      <path d="M440 260 L604 260 L616 248 L616 164 L640 140" stroke="#D62027" stroke-width="3"/>
+    </g>
+  </g>
+  <g id="SK-380-0002_B3" data-type="BEIN" data-code="SK-380-0002_B3" data-circuit="SK-380-0002">
+    <g id="SK-380-0002_3" data-type="SKZ" data-code="SK-380-0002/3" data-circuit="SK-380-0002" data-conductor="overhead" data-from="VS-0001" data-to="KUE-0001">
+      <path d="M440 260 L440 328 L452 340 L520 340" stroke="#D62027" stroke-width="3"/>
+    </g>
+    <g id="SK-380-0002_4" data-type="SKZ" data-code="SK-380-0002/4" data-circuit="SK-380-0002" data-conductor="cable" data-from="KUE-0001" data-to="SS-0003-380">
+      <path d="M520 340 L604 340 L616 352 L616 416 L640 440" stroke="#D62027" stroke-width="3" stroke-dasharray="8 5"/>
+    </g>
+    <g id="KUE-0001" data-type="KUE" data-code="KUE-0001" data-circuit="SK-380-0002">
+      <path d="M520 333 L527 340 L520 347 L513 340 Z" fill="#FFFFFF" stroke="#D62027" stroke-width="3"/>
+      <line x1="520" y1="335" x2="520" y2="345" stroke="#D62027" stroke-width="2"/>
+    </g>
+  </g>
+  <g id="VS-0001" data-type="VS" data-code="VS-0001" data-circuit="SK-380-0002">
+    <circle cx="440" cy="260" r="8" fill="#D62027"/>
+  </g>
+</g>
+
+<!-- Stromkreis, der die beiden Beine ohne Verbindung kreuzt -->
+<g id="SK-380-0003" data-type="SK" data-code="SK-380-0003" data-name="B – C" data-voltage="380" data-operator="Netz AG">
+  <g id="SK-380-0003_1" data-type="SKZ" data-code="SK-380-0003/1" data-circuit="SK-380-0003" data-conductor="overhead" data-from="SS-0002-380" data-to="SS-0003-380">
+    <path d="M580 140 L556 164 L556 416 L580 440" stroke="#D62027" stroke-width="3"/>
+  </g>
+</g>
+
+<!-- 220 kV als Kabel: Station D - Station A -->
+<g id="SK-220-0001" data-type="SK" data-code="SK-220-0001" data-name="D – A" data-voltage="220" data-operator="Netz AG">
+  <g id="SK-220-0001_1" data-type="SKZ" data-code="SK-220-0001/1" data-circuit="SK-220-0001" data-conductor="cable" data-from="SS-0004-220" data-to="SS-0001-220">
+    <path d="M140 440 L116 416 L116 264 L140 240" stroke="#008A45" stroke-width="3" stroke-dasharray="8 5"/>
+  </g>
+</g>
+
+<!-- Stichleitung mit offenem Ende -->
+<g id="SK-220-0002" data-type="SK" data-code="SK-220-0002" data-name="D – offen" data-voltage="220" data-operator="Netz AG">
+  <g id="SK-220-0002_1" data-type="SKZ" data-code="SK-220-0002/1" data-circuit="SK-220-0002" data-conductor="overhead" data-from="SS-0004-220" data-to="END-0001">
+    <path d="M220 440 L244 464 L244 508 L256 520 L400 520" stroke="#008A45" stroke-width="3"/>
+  </g>
+  <g id="END-0001" data-type="END" data-code="END-0001" data-circuit="SK-220-0002">
+    <line x1="400" y1="510" x2="400" y2="530" stroke="#008A45" stroke-width="3"/>
+  </g>
+</g>
+
+</g>
+
+<g id="stations">
+
+<!-- Anlage 380/220 kV: zwei Sammelschienen und ein Trafo -->
+<g id="UA-0001" data-type="UA" data-code="UA-0001" data-name="Station A" data-operator="Netz AG">
+  <g id="TR-0001" data-type="TR" data-code="TR-0001" data-name="T1">
+    <line x1="160" y1="140" x2="160" y2="171" stroke="#D62027" stroke-width="3"/>
+    <circle cx="160" cy="182" r="11" fill="none" stroke="#D62027" stroke-width="3"/>
+    <line x1="160" y1="240" x2="160" y2="209" stroke="#008A45" stroke-width="3"/>
+    <circle cx="160" cy="198" r="11" fill="none" stroke="#008A45" stroke-width="3"/>
+    <text x="176" y="195" font-size="14" fill="#1A1F27">T1</text>
+  </g>
+  <g id="SS-0001-380" data-type="SS" data-code="SS-0001-380" data-voltage="380">
+    <line x1="80" y1="140" x2="280" y2="140" stroke="#D62027" stroke-width="12"/>
+  </g>
+  <g id="SS-0001-220" data-type="SS" data-code="SS-0001-220" data-voltage="220">
+    <line x1="80" y1="240" x2="280" y2="240" stroke="#008A45" stroke-width="12"/>
+  </g>
+</g>
+
+<!-- Anlagen mit einer Spannungsebene -->
+<g id="UA-0002" data-type="UA" data-code="UA-0002" data-name="Station B" data-operator="Netz AG">
+  <g id="SS-0002-380" data-type="SS" data-code="SS-0002-380" data-voltage="380">
+    <line x1="540" y1="140" x2="800" y2="140" stroke="#D62027" stroke-width="12"/>
+  </g>
+</g>
+<g id="UA-0003" data-type="UA" data-code="UA-0003" data-name="Station C" data-operator="Netz AG">
+  <g id="SS-0003-380" data-type="SS" data-code="SS-0003-380" data-voltage="380">
+    <line x1="540" y1="440" x2="800" y2="440" stroke="#D62027" stroke-width="12"/>
+  </g>
+</g>
+<g id="UA-0004" data-type="UA" data-code="UA-0004" data-name="Station D" data-operator="Netz AG">
+  <g id="SS-0004-220" data-type="SS" data-code="SS-0004-220" data-voltage="220">
+    <line x1="80" y1="440" x2="280" y2="440" stroke="#008A45" stroke-width="12"/>
+  </g>
+</g>
+
+</g>
+
+<g id="crossings">
+  <g class="crossing" data-over="SK-380-0003_1" data-under="SK-380-0002_2" transform="translate(556 260) rotate(90)">
+    <rect x="-6" y="-2.5" width="12" height="5" fill="#FFFFFF"/>
+    <path d="M-6 0 C-6 -3.314 -3.314 -6 0 -6 C3.314 -6 6 -3.314 6 0" fill="none" stroke="#D62027" stroke-width="3"/>
+  </g>
+  <g class="crossing" data-over="SK-380-0003_1" data-under="SK-380-0002_4" transform="translate(556 340) rotate(90)">
+    <rect x="-6" y="-2.5" width="12" height="5" fill="#FFFFFF"/>
+    <path d="M-6 0 C-6 -3.314 -3.314 -6 0 -6 C3.314 -6 6 -3.314 6 0" fill="none" stroke="#D62027" stroke-width="3"/>
+  </g>
+</g>
+
+<g id="labels" fill="#1A1F27" font-size="18">
+  <text x="80" y="124" data-for="UA-0001">Station A</text>
+  <text x="720" y="124" data-for="UA-0002">Station B</text>
+  <text x="660" y="470" data-for="UA-0003">Station C</text>
+  <text x="80" y="470" data-for="UA-0004">Station D</text>
+  <text x="372" y="244" font-size="12" data-for="VS-0001">VS-0001</text>
+  <text x="426" y="100" font-size="12" data-for="SK-380-0001">A – B</text>
+</g>
+</svg>

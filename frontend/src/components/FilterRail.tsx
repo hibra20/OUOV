@@ -49,7 +49,7 @@ export function FilterRail({ meta, plan, elements, filter, planStart, ghost, onC
 
   return (
     <aside className="rail" hidden={hidden}>
-      <section className="search">
+      <section className="search" data-tour="search">
         <input type="search" placeholder="Betriebsmittel suchen" aria-label="Betriebsmittel suchen" value={query}
           onChange={(e) => setQuery(e.target.value)} />
         {query.trim().length >= 2 && found.length === 0 && (

@@ -68,16 +68,20 @@ jobs:
         run: npm audit --audit-level=high
         working-directory: frontend
 
+  # the three kinds of files of a release: sources, packages with Python, installable programs
   package:
     needs: [test, audit]
     strategy:
       fail-fast: false
       matrix:
         include:
+          - { os: ubuntu-latest, what: source, name: quellcode }
+          - { os: ubuntu-latest, what: python, name: python }
           - { os: windows-latest, what: windows-browser, name: windows-browser }
-          - { os: windows-latest, what: desktop, name: windows-desktop }
-          - { os: macos-latest, what: desktop, name: macos-arm64 }
-          - { os: macos-15-intel, what: desktop, name: macos-x64 }
+          - { os: windows-latest, what: desktop, name: windows-setup, install: "./backend[desktop]" }
+          - { os: macos-latest, what: desktop, name: macos-arm64, install: "./backend[desktop]" }
+          - { os: macos-15-intel, what: desktop, name: macos-x64, install: "./backend[desktop]" }
+          - { os: ubuntu-24.04, what: desktop, name: linux-amd64, install: "./backend" }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v6
@@ -92,6 +96,7 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - name: Build the interface
+        if: matrix.what != 'source'
         run: |
           npm ci --no-fund
           npm run build
@@ -99,9 +104,16 @@ jobs:
       - name: Packages of the desktop program
         if: matrix.what == 'desktop'
         run: |
-          python -m pip install -c release/constraints.txt "./backend[desktop]" pyinstaller
+          python -m pip install -c release/constraints.txt "${{ matrix.install }}" pyinstaller
           # only its dependencies are wanted: the program is packed from the sources, with the new version
           python -m pip uninstall -y GridHorizon
+      - name: Inno Setup for the Windows setup program
+        if: matrix.what == 'desktop' && runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup -y --no-progress
+          }
       - name: Build and check the package
         shell: bash
         env:
@@ -110,5 +122,35 @@ jobs:
       - uses: actions/upload-artifact@v6
         with:
           name: ${{ matrix.name }}
-          path: dist/*.zip
+          path: dist/GridHorizon-*
           if-no-files-found: error
+
+  # the Python package must set itself up without a network on every system it is meant for
+  python-package:
+    needs: package
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, python: "3.12" }
+          - { os: windows-latest, python: "3.14" }
+          - { os: macos-latest, python: "3.13" }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: actions/download-artifact@v7
+        with:
+          name: python
+      - name: Unpack, set up and check
+        if: runner.os != 'Windows'
+        run: |
+          unzip -q GridHorizon-*-python.zip
+          ./GridHorizon/start.sh --selftest
+      - name: Unpack, set up and check (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Expand-Archive (Get-Item GridHorizon-*-python.zip) -DestinationPath .
+          .\GridHorizon\Starten.cmd --selftest

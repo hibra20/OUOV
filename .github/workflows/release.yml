@@ -55,7 +55,7 @@ jobs:
           path: dist
           merge-multiple: true
       - name: Checksums
-        run: sha256sum *.zip > SHA256SUMS.txt
+        run: sha256sum GridHorizon-* > SHA256SUMS.txt
         working-directory: dist
       - name: Create the release
         env:
@@ -70,17 +70,28 @@ jobs:
             exit 0
           fi
           cat > notes.md <<'NOTES'
-          ## Herunterladen, entpacken, doppelklicken
+          ## 1. Installierbare App
+
+          | Rechner | Datei | Installieren |
+          |---|---|---|
+          | Windows | `…-windows-setup.exe` | ausführen; ohne Administratorrechte |
+          | Mac mit Apple-Chip | `…-macos-arm64.dmg` | öffnen, `GridHorizon` auf `Applications` ziehen |
+          | Mac mit Intel | `…-macos-x64.dmg` | ebenso |
+          | Ubuntu ab 24.04, Debian ab 13 | `…-linux-amd64.deb` | `sudo apt install ./…-linux-amd64.deb` |
+
+          ## 2. Python mit fertig gebauter Oberfläche (entpacken, starten)
 
           | Rechner | Datei | Start |
           |---|---|---|
-          | Windows, eigenes Fenster | `…-windows-desktop.zip` | `GridHorizon.exe` |
-          | Windows, im Browser (wenn neue Programme gesperrt werden) | `…-windows-browser.zip` | `Starten.cmd` |
-          | Mac mit Apple-Chip | `…-macos-arm64.zip` | `GridHorizon.app` |
-          | Mac mit Intel | `…-macos-x64.zip` | `GridHorizon.app` |
+          | Windows, macOS, Linux mit Python 3.12 bis 3.14 | `…-python.zip` | `Starten.cmd`, `Starten.command`, `start.sh` |
+          | Windows ohne Python (wenn neue Programme gesperrt werden) | `…-windows-browser.zip` | `Starten.cmd` |
 
-          Keine Installation, keine Administratorrechte, keine Verbindung ins Netz. Die Pakete sind nicht
-          signiert; Hinweise zu Warnungen beim ersten Start stehen in `LIESMICH.txt`.
+          ## 3. Quellcode
+
+          `…-quellcode.zip`
+
+          Keine Verbindung ins Netz. Die Pakete sind nicht signiert; Hinweise zu Warnungen beim ersten
+          Start stehen in `LIESMICH.txt`.
           NOTES
           if [ "$KIND" = dev ]; then
             printf '\n**Entwicklungsstand** aus Commit %s. Nicht für den produktiven Einsatz.\n' "$GITHUB_SHA" >> notes.md

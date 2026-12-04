@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 import tempfile
 import threading
@@ -46,6 +47,15 @@ def _keep_output(folder: Path) -> None:
         sys.stderr = sys.stderr or log
 
 
+def _system_libraries() -> None:
+    """On Linux the packaged program brings its own libraries; the browser it opens must not get them."""
+    if getattr(sys, "frozen", False) and sys.platform.startswith("linux"):
+        original = os.environ.pop("LD_LIBRARY_PATH_ORIG", None)
+        os.environ.pop("LD_LIBRARY_PATH", None)
+        if original is not None:
+            os.environ["LD_LIBRARY_PATH"] = original
+
+
 def _in_browser(server: Server, announce: bool, console: bool) -> None:
     server.start()
     if announce:
@@ -74,6 +84,7 @@ def main(argv: list[str] | None = None) -> None:
         (args.examples / "beispielplan.xlsx").write_bytes(demo_plan())
         print(f"Beispiele geschrieben nach {args.examples}")
         return
+    _system_libraries()
     forbid_network()
     if args.selftest:
         from .selftest import run
@@ -88,8 +99,9 @@ def main(argv: list[str] | None = None) -> None:
     if args.dev:
         Server(workspace, port=8000, key=False).run()
         return
-    # a packaged program is a window program unless asked otherwise
-    if args.window or (getattr(sys, "frozen", False) and not (args.browser or args.no_browser)):
+    # a packaged program is a window program unless asked otherwise; the Linux package has no window
+    packaged_window = getattr(sys, "frozen", False) and not sys.platform.startswith("linux")
+    if args.window or (packaged_window and not (args.browser or args.no_browser)):
         try:
             from . import desktop
 

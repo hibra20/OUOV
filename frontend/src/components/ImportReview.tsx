@@ -3,7 +3,8 @@ import { api } from '../api';
 import type { ImportReport, MapData, Plan } from '../types';
 import { MyopDialog } from './Myop';
 
-export function ImportReview({ file, kind, onClose, onApply }: {
+export function ImportReview({ file, kind, onClose, onApply, nextStep = false }: {
+  nextStep?: boolean;
   file: File; kind: 'map' | 'plan'; onClose: () => void;
   onApply: (result: { kind: 'map' | 'plan'; map: MapData; plan: Plan | null }) => void;
 }) {
@@ -35,6 +36,7 @@ export function ImportReview({ file, kind, onClose, onApply }: {
         <ul>{report.issues.map((issue, i) => <li key={i} className={issue.severity === 'error' ? 'missing' : ''}>
           <b>{issue.sheet}{issue.row ? ` · Zeile ${issue.row}` : ''}{issue.column ? ` · ${issue.column}` : ''}</b><span>{issue.message}</span></li>)}</ul></details>}
       <p className="note">{report.valid ? report.warnings ? 'Die Daten sind verwendbar. Bitte beachte die Hinweise im Prüfprotokoll.' : 'Alle Daten in Ordnung. Du kannst die geprüfte Datei jetzt übernehmen.' : 'Diese Datei wurde nicht übernommen. Bitte die aufgeführten Fehler korrigieren und erneut hochladen.'}</p>
+      {report.valid && nextStep && <p className="import-next-step"><b>{kind === 'map' ? 'Danach: Schritt 2 – Excel-Plan laden' : 'Danach: Schritt 3 – Planung öffnen'}</b><span>{kind === 'map' ? 'Übernimm die geprüfte SVG, um den Plan-Upload freizuschalten.' : 'Übernimm den Plan. In der Übersicht kannst du beide Dateien prüfen und die Planung öffnen.'}</span></p>}
     </>}
     {error && <p className="missing" role="alert">{error}</p>}
     <div className="actions"><button disabled={saving} onClick={onClose}>{failed ? 'Zur Dateiauswahl' : 'Abbrechen'}</button>
@@ -42,7 +44,7 @@ export function ImportReview({ file, kind, onClose, onApply }: {
         setSaving(true); setError('');
         try { const result = await api.applyImport(report.id!); token.current = null; onApply(result); }
         catch (err) { setError((err as Error).message); } finally { setSaving(false); }
-      }}>{saving ? 'Wird übernommen …' : kind === 'plan' ? 'Validierte Daten öffnen' : 'Geprüfte Karte übernehmen'}</button>}
+      }}>{saving ? 'Wird übernommen …' : kind === 'plan' ? nextStep ? 'Plan übernehmen · Weiter zur Übersicht' : 'Validierte Daten öffnen' : nextStep ? 'SVG übernehmen · Weiter zu Schritt 2' : 'Geprüfte Karte übernehmen'}</button>}
     </div>
   </MyopDialog>;
 }

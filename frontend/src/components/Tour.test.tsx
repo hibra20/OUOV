@@ -116,3 +116,13 @@ describe('where the explanation stands', () => {
     }
   });
 });
+
+it('explains the logo shortcut and its confirmation in the software tour', () => {
+  const logo = document.createElement('button'); logo.dataset.tour = 'home'; page.appendChild(logo);
+  show(); press('Weiter'); press('Weiter'); press('Weiter');
+  expect(title()).toBe('Zur Startseite zurück');
+  expect(host.textContent).toContain('GridHorizon-Logo');
+  expect(host.textContent).toContain('Nach deiner Bestätigung');
+  expect(host.textContent).toContain('lokal archiviert');
+  expect(host.textContent).toContain('beide Dateien neu aus');
+});

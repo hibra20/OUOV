@@ -31,6 +31,8 @@ export function viewBoxOf(svg: Element): Box {
 const lineScale = (svg: Element) => Number(svg.getAttribute('data-line-width') || 3) / 3;
 
 const INDEX = new WeakMap<Element, Map<string, Element>>();
+const REFERENCES = new WeakMap<Element, Map<string, Element>>();
+const PARENTS = new WeakMap<Element, Map<string, Element[]>>();
 
 export function byId(svg: Element, id: string): Element | null {
   let index = INDEX.get(svg);
@@ -45,6 +47,43 @@ export function byId(svg: Element, id: string): Element | null {
 
 const CSS_ESCAPE = (value: string) => value.replace(/["\\]/g, '\\$&');
 
+function referenced(svg: Element, value: string): Element | null {
+  let aliases = REFERENCES.get(svg);
+  if (!aliases) {
+    aliases = new Map();
+    for (const node of svg.querySelectorAll('g[data-code]')) {
+      for (const key of [node.id, node.getAttribute('data-code'), node.getAttribute('data-uuid')]) if (key) aliases.set(key, node);
+    }
+    REFERENCES.set(svg, aliases);
+  }
+  return byId(svg, value) ?? aliases.get(value) ?? null;
+}
+
+/** A logical parent may live in another paint layer, for example a transformer above its station. */
+function drawingRoots(svg: Element, id: string): Element[] {
+  let children = PARENTS.get(svg);
+  if (!children) {
+    children = new Map();
+    for (const node of svg.querySelectorAll('g[data-parent]')) {
+      const parent = node.getAttribute('data-parent')!;
+      children.set(parent, [...(children.get(parent) ?? []), node]);
+    }
+    PARENTS.set(svg, children);
+  }
+  const first = byId(svg, id);
+  if (!first) return [];
+  const roots = [first], seen = new Set<Element>();
+  for (let i = 0; i < roots.length; i++) {
+    const root = roots[i];
+    for (const node of [root, ...root.querySelectorAll('g[data-code]')]) {
+      if (seen.has(node)) continue;
+      seen.add(node);
+      for (const child of children.get(node.id) ?? []) if (!seen.has(child)) roots.push(child);
+    }
+  }
+  return roots.filter((node, i) => roots.indexOf(node) === i && !roots.some((other) => other !== node && other.contains(node)));
+}
+
 /** Turn the (server sanitised) text of a map into an element ready for drawing. */
 export function createMap(text: string): SVGSVGElement {
   const parsed = new DOMParser().parseFromString(text, 'image/svg+xml');
@@ -54,6 +93,9 @@ export function createMap(text: string): SVGSVGElement {
   svg.setAttribute('data-size', `${svg.getAttribute('width') ?? ''} ${svg.getAttribute('height') ?? ''}`);
   svg.removeAttribute('width');
   svg.removeAttribute('height');
+  // An exported map may already contain the renderer's definitions.
+  byId(svg, 'outage-visualisation-selection')?.remove();
+  byId(svg, 'outage-visualisation-defs')?.remove();
   let layer = byId(svg, 'highlights');
   if (!layer) {
     layer = make('g', { id: 'highlights' });
@@ -104,9 +146,7 @@ function band(shape: Element, spread: number, colour: string, root: Element): SV
 }
 
 function bands(svg: Element, id: string, spread: number, colour: string): SVGElement[] {
-  const element = byId(svg, id);
-  if (!element) return [];
-  return Array.from(element.querySelectorAll(DRAWABLE))
+  return drawingRoots(svg, id).flatMap((element) => Array.from(element.querySelectorAll(DRAWABLE)))
     .filter((shape) => !shape.closest('[data-outage-visualisation-hidden]'))
     .map((shape) => band(shape, spread, colour, svg));
 }
@@ -137,17 +177,19 @@ function hide(svg: Element, ids: Iterable<string>, ghost: boolean) {
   const codes = new Set<string>();
   const inside = new Set<string>();
   for (const id of ids) {
-    const element = byId(svg, id);
-    if (!element) continue;
-    for (const group of [element, ...Array.from(element.querySelectorAll('g[data-code]'))]) {
-      inside.add(group.id);
-      codes.add(group.getAttribute('data-code')!);
+    for (const element of drawingRoots(svg, id)) {
+      for (const group of [element, ...Array.from(element.querySelectorAll('g[data-code]'))]) {
+        inside.add(group.id);
+        codes.add(group.getAttribute('data-code')!);
+        const uuid = group.getAttribute('data-uuid');
+        if (uuid) codes.add(uuid);
+      }
+      conceal(element, ghost);
     }
-    conceal(element, ghost);
   }
   if (!inside.size) return;
-  for (const label of Array.from(svg.querySelectorAll('text[data-for]'))) {
-    if (codes.has(label.getAttribute('data-for')!)) conceal(label, ghost);
+  for (const label of Array.from(svg.querySelectorAll('[data-for]'))) {
+    if (codes.has(label.getAttribute('data-for')!) || inside.has(label.getAttribute('data-for')!)) conceal(label, ghost);
   }
   for (const crossing of Array.from(svg.querySelectorAll('g.crossing'))) {
     // a hop over or under a removed line would leave a hole; never faded, always removed
@@ -168,7 +210,7 @@ export interface DrawOptions {
 function switchNames(svg: Element, options: DrawOptions) {
   if (options.stationNames && options.lineNames) return;
   for (const label of Array.from(svg.querySelectorAll('text[data-for]'))) {
-    const target = byId(svg, label.getAttribute('data-for')!.replace(/\//g, '_'));
+    const target = referenced(svg, label.getAttribute('data-for')!);
     const shown = target?.getAttribute('data-type') === 'UA' ? options.stationNames : options.lineNames;
     if (!shown) conceal(label, false);
   }
@@ -216,7 +258,7 @@ export function boundsOf(svg: Element, ids: string[]): Box | null {
     ys.push(y);
   };
   for (const id of ids) {
-    for (const shape of Array.from(byId(svg, id)?.querySelectorAll(DRAWABLE) ?? [])) {
+    for (const shape of drawingRoots(svg, id).flatMap((root) => Array.from(root.querySelectorAll(DRAWABLE)))) {
       const n = (name: string) => Number(shape.getAttribute(name) || 0);
       if (shape.localName === 'line') {
         add(n('x1'), n('y1'));
@@ -242,8 +284,11 @@ export function boundsOf(svg: Element, ids: string[]): Box | null {
 /** The id of the equipment (or of what a name belongs to) that a DOM node is part of. */
 export function equipmentAt(svg: Element, node: Element | null): string | null {
   if (!node || !svg.contains(node)) return null;
-  const label = node.closest('text[data-for]');
-  if (label) return label.getAttribute('data-for')!.replace(/\//g, '_');
+  if (node.closest('[data-outage-visualisation-hidden]')) return null;
+  const label = node.closest('[data-for]');
+  if (label) return referenced(svg, label.getAttribute('data-for')!)?.id ?? null;
+  const crossing = node.closest('g.crossing');
+  if (crossing) return referenced(svg, crossing.getAttribute('data-over') ?? '')?.id ?? null;
   return node.closest('g[data-code]')?.id ?? null;
 }
 

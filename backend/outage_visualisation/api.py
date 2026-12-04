@@ -73,7 +73,7 @@ def create_app(workspace: Workspace, frontend: Optional[Path] = None, key: Optio
 
     def map_payload() -> dict:
         index = need_map()
-        return {**index.model_dump(exclude={"elements"}), "svg": workspace.svg,
+        return {**index.model_dump(exclude={"elements"}), "svg": workspace.svg, "filename": workspace.map_filename,
                 "elements": [e.model_dump() for e in index.elements.values()]}
 
     @api.get("/health")
@@ -84,7 +84,8 @@ def create_app(workspace: Workspace, frontend: Optional[Path] = None, key: Optio
     @api.get("/meta")
     def meta() -> dict:
         app.state.page_seen = True  # only the running interface asks for this
-        return {"statuses": list(MEASURE_STATUSES), "colours": COLOURS, "window": save is not None}
+        return {"statuses": list(MEASURE_STATUSES), "colours": COLOURS, "window": save is not None,
+                "workspace": str(workspace.root.resolve())}
 
     if save is not None:
         @api.post("/save", dependencies=[Depends(_client)])
@@ -118,6 +119,12 @@ def create_app(workspace: Workspace, frontend: Optional[Path] = None, key: Optio
     @api.delete("/plan", dependencies=[Depends(_client)], status_code=204)
     def delete_plan() -> None:
         workspace.clear_plan()
+
+    @api.delete("/workspace", dependencies=[Depends(_client)], status_code=204)
+    def reset_workspace() -> None:
+        with workspace.lock:
+            workspace.reset()
+            imports.pending.clear()
 
     @api.post("/imports/validate/{kind}", dependencies=[Depends(_client)])
     async def validate_import(kind: Literal['map', 'plan'], file: UploadFile = File(...)) -> dict:

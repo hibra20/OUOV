@@ -37,6 +37,7 @@ def test_load_map_and_plan_and_compute_a_view(client):
 def test_changes_need_the_client_header_and_a_known_host(client):
     assert client.post("/api/demo").status_code == 403
     assert client.delete("/api/plan").status_code == 403
+    assert client.delete("/api/workspace").status_code == 403
     assert client.get("/api/health", headers={"host": "evil.example"}).status_code == 400
 
 
@@ -56,3 +57,11 @@ def test_map_and_plan_survive_a_restart_and_imports_are_kept(tmp_path):
     assert second.delete("/api/plan", headers=CLIENT).status_code == 204
     assert second.get("/api/plan").json() is None
     assert len(list((tmp_path / "history").iterdir())) == 2  # map and workbook stay
+
+
+def test_map_source_filename_survives_restart(tmp_path):
+    first = local(tmp_path)
+    loaded = upload(first, '/api/map', 'Mein-Netz.svg', demo_map())
+    assert loaded.status_code == 200
+    assert loaded.json()['filename'] == 'Mein-Netz.svg'
+    assert local(tmp_path).get('/api/map').json()['filename'] == 'Mein-Netz.svg'

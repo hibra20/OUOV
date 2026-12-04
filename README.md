@@ -72,17 +72,23 @@ Die Paketversionen stehen in `release/constraints.txt`, die Version und Prüfsum
 
 ## Ablauf
 
-1. **Karte laden** (SVG, Format siehe unten).
-2. **Excel-Vorlage** herunterladen. Sie enthält alle Betriebsmittel der geladenen Karte.
-3. Blatt `Massnahmen` ausfüllen oder die SharePoint-Arbeitsmappe verwenden.
-4. **Plan prüfen** bzw. **Plan importieren** öffnet die Importprüfung. Ergebnis und Hinweise prüfen und erst danach **Validierte Daten öffnen** wählen.
-5. Zeitraum und Filter wählen.
-6. Ansicht als SVG oder PNG oder den Plan als Excel-Tabelle exportieren.
+1. **Netzkarte:** SVG auswählen, Prüfergebnis ansehen und **SVG übernehmen · Weiter zu Schritt 2** wählen. Der Assistent wechselt zum Plan; die geladene SVG bleibt als kompakte Bestätigung sichtbar.
+2. **Plan:** Excel-Datei aus SharePoint auswählen, prüfen und mit **Plan übernehmen · Weiter zur Übersicht** übernehmen. Dieser Schritt ist erst nach der SVG freigeschaltet.
+3. **Planung:** Beide Dateien in der Übersicht kontrollieren und **Planung öffnen** wählen. Über **Zurück** oder die Schrittanzeige lassen sich Dateien ersetzen, ohne den bisherigen Stand zu verlieren.
+
+Ohne eigene Dateien: **Beispiel laden**. Fehlt noch eine Excel-Vorlage, öffnet **Optional: nur die Netzkarte ansehen** die Kartenansicht mit dem Vorlagen-Download. Das Blatt `Massnahmen` enthält eine Zeile je Maßnahme und Betriebsmittel.
+
+Die Leiste **Geladener Datenstand** zeigt in jeder Ansicht die SVG- und Excel-Dateinamen sowie den
+aktuellen Schritt bzw. Planungsstand. **Speicherort** zeigt die lokal gespeicherten Arbeitsdateien.
+Beim erneuten Öffnen des Programms wird der aktive Arbeitsstand wiederhergestellt.
+Die bestätigte Rückkehr über das GridHorizon-Logo schließt dagegen Netzkarte und Plan und beginnt
+bei Schritt 1 mit einer neuen Dateiauswahl. Der letzte Stand einschließlich MYOP-Dokumentation
+wird vorher unter `history/` archiviert. Auch nach einem Neustart bleiben die aktiven Dateien dann leer.
 
 ## Bedienung
 
 Beim ersten Start führt eine kurze Einführung durch die Oberfläche. Sie lässt sich in jedem Schritt
-überspringen (auch mit Esc) und mit **?** oben rechts erneut aufrufen. Ohne geladene Karte bietet sie das
+überspringen (auch mit Esc) und mit **?** oben rechts erneut aufrufen. Sie erklärt auch den Rückweg zur Startseite über das GridHorizon-Logo. Ohne geladene Karte bietet sie das
 Beispielnetz an.
 
 | Bereich | Funktion |
@@ -105,7 +111,7 @@ Nach dem Import zeigt der Zeitplan 30 Tage: ab heute, wenn der Plan gerade läuf
   (mit Umschalt in großen Schritten), Pos1, Ende, Eingabe.
 - Kleine Pfeile direkt an **Filter**, **Zeitplan** und **Details** blenden die Bereiche aus und ein. Eingeklappte Bereiche behalten einen kleinen Pfeil zum Öffnen.
 - Das Vollbildsymbol oben rechts öffnet die Anwendung im Browser-Vollbild; erneuter Klick oder Esc beendet es.
-- Klick auf das GridHorizon-Logo führt nach Bestätigung zur Willkommensseite. Geladene Daten und MYOP-Dokumentation bleiben erhalten; **Planung fortsetzen** öffnet sie wieder.
+- Klick auf das GridHorizon-Logo führt nach Bestätigung zur Willkommensseite und leert die aktive Dateiauswahl. Netzkarte und Plan werden vorher mit MYOP-Dokumentation archiviert. Danach zuerst die SVG und anschließend den Excel-Plan neu auswählen. **Abbrechen** lässt den geladenen Stand unverändert.
 - Die Abschnitte der Filterleiste lassen sich einklappen.
 - Größen und Zustände merkt sich der Browser.
 
@@ -213,10 +219,16 @@ zugeordnet. Englische Spaltennamen wie `Measure_ID`, `Circuit_ID` oder `Start_Da
   Typen: `UA`, `SS`, `TR`, `SK`, `BEIN`, `SKZ`, `VS`, `KUE`, `END`.
 - Verschachtelung: Stromkreis → Beine → Abschnitte; Anlage → Sammelschienen und Trafos. Ein Dreibein ist eine
   Gruppe mit drei Bein-Gruppen, die einzeln geschaltet werden können.
-- Beschriftungen: `<text data-for="CODE">`.
+- Bei getrennten Figma-Zeichenebenen verknüpft `data-parent="ELTERN-ID"` einen Trafo oder eine
+  Sammelschiene mit der zugehörigen Anlage. `data-for` verknüpft Beschriftungen und Werksrahmen mit ihr.
+- Feste Reihenfolge von vorne nach hinten: Großgeräte → Werke frame → Werke 380 → Werke 220 →
+  Werke 110 → Leitungen 380 → Leitungen 220. Bei Leitungskreuzungen liegt 380 kV über 220 kV.
+- Hover über Leitung, Abschnitt oder Kreuzungsbogen zeigt den Leitungsnamen direkt am Mauszeiger.
 
-**Ausführlich mit Diagrammen für jedes Betriebsmittel: [docs/SVG-KARTE.md](docs/SVG-KARTE.md)**, dazu die
-Musterkarte [docs/karten-vorlage.svg](docs/karten-vorlage.svg).
+**Vollständiger Containerbaum, Attributmatrix, Figma-/UUID-Zuordnung und Beispiele:
+[docs/SVG-KARTE.md](docs/SVG-KARTE.md).** Direkt ladbares Figma-Muster:
+[docs/figma-netzkarte.svg](docs/figma-netzkarte.svg). Die ergänzende
+[Musterkarte aller Betriebsmittel](docs/karten-vorlage.svg) enthält auch Dreibein, Kabelübergang und offenes Ende.
 
 Beispiel: `beispiele/beispielnetz.svg`. `betriebsmittel-bibliothek.svg` ist eine Symbolbibliothek und keine
 ladbare Karte.

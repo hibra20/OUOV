@@ -18,7 +18,7 @@ export const APP_SUBTITLE = 'Multi-Year Outage Coordination';
 /** The mark: a calendar with an open switch. Same drawing as release/icons/gridhorizon.svg. */
 export function Brand({ onHome }: { onHome?: () => void }) {
   return (
-    <button className="brand" onClick={onHome} aria-label="GridHorizon · Zur Startseite" title="Zur Startseite">
+    <button className="brand" onClick={onHome} aria-label="GridHorizon · Zur Startseite" title="Zur Startseite · nach Bestätigung Dateien neu wählen" data-tour="home">
       <svg className="brand-mark" viewBox="235 235 780 780" fill="none" stroke="#726554" strokeLinecap="round" aria-hidden="true">
         <rect x="259" y="341" width="732" height="653" rx="94" strokeWidth="42" />
         <path d="M270 512H980" strokeWidth="40" strokeLinecap="butt" />

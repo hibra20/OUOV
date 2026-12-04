@@ -44,6 +44,7 @@ class Workspace:
         self.version = 0
         (root / "history").mkdir(parents=True, exist_ok=True)
         self.svg: Optional[str] = None
+        self.map_filename: Optional[str] = None
         self.index: Optional[MapIndex] = None
         self.plan: Optional[Plan] = None
         self.problem: Optional[str] = None  # why a stored file could not be restored
@@ -65,6 +66,10 @@ class Workspace:
         try:
             if self._map_file.exists():
                 self.svg, self.index = load_map(self._map_file.read_bytes())
+                try:
+                    self.map_filename = json.loads((self.root / 'map.json').read_text(encoding='utf-8'))['filename']
+                except (OSError, ValueError, KeyError, TypeError):
+                    self.map_filename = None
             if self.index and self._plan_file.exists():
                 self.plan = self._read_stored_plan(self.index)
         except (MapError, PlanError, OSError, KeyError, ValueError) as error:
@@ -85,6 +90,8 @@ class Workspace:
         plan = self._read_stored_plan(index) if self._plan_file.exists() else None
         self._archive(filename, data)
         _replace(self._map_file, data)
+        _replace(self.root / 'map.json', json.dumps({'filename': safe_name(filename)}).encode('utf-8'))
+        self.map_filename = safe_name(filename)
         self.svg, self.index, self.problem = svg, index, None
         # the same plan, checked against the new map
         self.plan = plan
@@ -125,6 +132,19 @@ class Workspace:
         self._plan_file.unlink(missing_ok=True)
         self._plan_meta.unlink(missing_ok=True)
         self.plan = None
+        self.version += 1
+
+    @_locked
+    def reset(self) -> None:
+        """Archive the final working files before closing the map and plan."""
+        if self._map_file.exists():
+            self._archive(self.map_filename or "netzkarte.svg", self._map_file.read_bytes())
+        if self._plan_file.exists():
+            self._archive("MYOP-" + (self.plan.filename if self.plan else "plan.xlsx"),
+                          self._plan_file.read_bytes())
+        for path in (self._map_file, self.root / "map.json", self._plan_file, self._plan_meta):
+            path.unlink(missing_ok=True)
+        self.svg = self.map_filename = self.index = self.plan = self.problem = None
         self.version += 1
 
     def update_myop(self, change) -> Plan:

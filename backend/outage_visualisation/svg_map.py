@@ -15,6 +15,7 @@ from typing import Optional
 
 from defusedxml.ElementTree import fromstring
 from pydantic import BaseModel, Field
+from .svg_layers import arrange, crossings
 
 SVG_NS = "http://www.w3.org/2000/svg"
 SCHEMA_PREFIX = "gridplanner-svg/"
@@ -143,6 +144,8 @@ def load_map(data: bytes) -> tuple[str, MapIndex]:
     if not elements:
         raise MapError("Die Karte enthält keine Betriebsmittel-Gruppen (data-code, data-type).")
     _connect(elements, ends)
+    arrange(root, elements)
+    crossings(root, elements, MapError)
     title = root.findtext(f"{{{SVG_NS}}}title") or "Netzkarte"
     index = MapIndex(title=title, schema_id=schema, revision=root.get("data-revision"),
                      line_width=_line_width(root.get("data-line-width")), elements=elements)
@@ -180,6 +183,29 @@ def _index(root: ET.Element) -> tuple[dict[str, Element], dict[str, list[str]]]:
             walk(child, parent)
 
     walk(root, None)
+    codes = {}
+    for identifier, attributes in raw.items():
+        code = attributes['data-code']
+        if code in codes:
+            raise MapError(f"Die Karte enthält data-code {code!r} mehrfach.")
+        codes[code] = identifier
+        parent = attributes.get('data-parent')
+        if parent:
+            if parent not in elements:
+                raise MapError(f"data-parent von {identifier!r} verweist auf die unbekannte ID {parent!r}.")
+            physical = elements[identifier].parent
+            if physical and physical != parent:
+                raise MapError(f"data-parent von {identifier!r} widerspricht der Betriebsmittelgruppe {physical!r}. Das Objekt für eine getrennte Zeichenebene in einen neutralen Container verschieben.")
+            elements[identifier].parent = parent
+    completed = set()
+    for identifier in elements:
+        path, current = set(), identifier
+        while current and current not in completed:
+            if current in path:
+                raise MapError(f"data-parent enthält einen Kreis bei {current!r}.")
+            path.add(current)
+            current = elements[current].parent
+        completed.update(path)
     return elements, ends
 
 

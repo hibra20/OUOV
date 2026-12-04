@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { applyScene, boundsOf, byId, createMap, drawSelection, equipmentAt, viewBoxOf, type DrawOptions } from '../map/mapScene';
 import { around, scaleOf, toMap, zoomAt, type Box } from '../map/viewbox';
 import type { Equipment, MapData, Scene } from '../types';
+import { hoverInfo } from '../map/hover';
 
 export interface Focus {
   ids: string[];
@@ -42,7 +43,7 @@ export function selectable(elements: Map<string, Equipment>, id: string): string
 
 export function MapView({ map, caption, elements, scene, drawing, selected, focus, onSelect, svgRef, children }: Props) {
   const host = useRef<HTMLDivElement>(null);
-  const [hover, setHover] = useState('');
+  const [hover, setHover] = useState<{ name: string; detail: string; x: number; y: number } | null>(null);
   const [ready, setReady] = useState(0);
 
   const show = (box: Box) => svgRef.current?.setAttribute('viewBox', `${box.x} ${box.y} ${box.w} ${box.h}`);
@@ -62,6 +63,7 @@ export function MapView({ map, caption, elements, scene, drawing, selected, focu
     const svg = createMap(map.svg);
     host.current!.replaceChildren(svg);
     svgRef.current = svg;
+    setHover(null);
     setReady((n) => n + 1);
     let drag: { x: number; y: number; box: Box; moved: boolean } | null = null;
     const wheel = (event: WheelEvent) => {
@@ -70,13 +72,17 @@ export function MapView({ map, caption, elements, scene, drawing, selected, focu
     };
     const down = (event: PointerEvent) => {
       if (event.button !== 0) return;
+      setHover(null);
       drag = { x: event.clientX, y: event.clientY, box: viewBoxOf(svg), moved: false };
       svg.setPointerCapture(event.pointerId);
     };
     const move = (event: PointerEvent) => {
       if (!drag) {
-        const id = equipmentAt(svg, event.target as Element);
-        setHover(id ? (elements.get(selectable(elements, id) ?? '')?.name ?? '') : '');
+        const id = equipmentAt(svg, event.target as Element) ?? pick(svg, event.clientX, event.clientY);
+        const info = id ? hoverInfo(elements, id) : null;
+        const box = host.current!.getBoundingClientRect();
+        setHover(info ? { ...info, x: Math.max(12, Math.min(event.clientX - box.left + 16, box.width - 304)),
+          y: Math.max(12, Math.min(event.clientY - box.top + 16, box.height - 90)) } : null);
         return;
       }
       const dx = event.clientX - drag.x;
@@ -96,6 +102,7 @@ export function MapView({ map, caption, elements, scene, drawing, selected, focu
     svg.addEventListener('wheel', wheel, { passive: false });
     svg.addEventListener('pointerdown', down);
     svg.addEventListener('pointermove', move);
+    svg.addEventListener('pointerleave', () => setHover(null));
     svg.addEventListener('pointerup', up);
     svg.addEventListener('pointercancel', () => (drag = null));
     return () => {
@@ -104,7 +111,7 @@ export function MapView({ map, caption, elements, scene, drawing, selected, focu
     };
     // the handlers only use refs and state setters; a new map builds a new element
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [map]);
+  }, [map, elements]);
 
   useEffect(() => {
     if (svgRef.current) applyScene(svgRef.current, scene, drawing);
@@ -112,7 +119,7 @@ export function MapView({ map, caption, elements, scene, drawing, selected, focu
 
   useEffect(() => {
     if (svgRef.current) drawSelection(svgRef.current, selected && byId(svgRef.current, selected) ? selected : null);
-  }, [ready, selected, svgRef]);
+  }, [ready, selected, svgRef, scene, drawing]);
 
   useEffect(() => {
     const svg = svgRef.current;
@@ -131,7 +138,7 @@ export function MapView({ map, caption, elements, scene, drawing, selected, focu
         <button onClick={() => show(full())}>Ganze Karte</button>
       </div>
       <div className="map-caption"><b>{map.title}</b><small>{caption}</small></div>
-      {hover && <div className="map-status">{hover}</div>}
+      {hover && <div className="map-tooltip" role="tooltip" style={{ left: hover.x, top: hover.y }}><b>{hover.name}</b><small>{hover.detail}</small></div>}
       {children}
     </div>
   );

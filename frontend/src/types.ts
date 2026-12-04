@@ -29,6 +29,7 @@ export interface Equipment {
 }
 
 export interface MapData {
+  filename?: string | null;
   title: string;
   schema_id: string;
   revision: string | null;
@@ -156,6 +157,7 @@ export interface Scene {
 }
 
 export interface Meta {
+  workspace?: string;
   window: boolean; // runs in its own window instead of a browser
   statuses: string[];
   colours: Record<Kind, string>;

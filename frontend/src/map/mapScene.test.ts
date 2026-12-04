@@ -90,6 +90,16 @@ describe('map drawing', () => {
     expect(text).toContain('data-kind="FS"');
     expect(text).not.toContain('outage-visualisation-selection');
   });
+  it('can repeatedly reopen an exported SVG without duplicating renderer ids', () => {
+    let map = svg;
+    for (let i = 0; i < 3; i++) {
+      map = createMap(exportSvg(map).text);
+      const ids = [...map.querySelectorAll('[id]')].map((node) => node.id);
+      expect(new Set(ids).size).toBe(ids.length);
+      expect(map.querySelectorAll('#outage-visualisation-defs')).toHaveLength(1);
+      expect(map.querySelectorAll('#outage-visualisation-selection')).toHaveLength(1);
+    }
+  });
 });
 
 describe('view box', () => {
@@ -102,5 +112,46 @@ describe('view box', () => {
   });
   it('shows a target with room around it', () => {
     expect(around({ x: 100, y: 100, w: 0, h: 0 }, 100)).toEqual({ x: 50, y: 70, w: 100, h: 60 });
+  });
+});
+
+const FIGMA = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 200">
+<g id="Werke_380"><g id="_station" data-type="UA" data-code="UA-A" data-uuid="uuid-station">
+ <g id="ss380" data-type="SS" data-code="SS-380"><line x1="10" y1="20" x2="90" y2="20" stroke="#D62027" stroke-width="3"/></g>
+</g></g>
+<g id="Werke_220"><g id="ss220" data-type="SS" data-code="SS-220" data-parent="_station"><line x1="10" y1="60" x2="90" y2="60" stroke="#008A45" stroke-width="3"/></g></g>
+<g id="Grossgeraete"><g id="trafo" data-type="TR" data-code="TR-A" data-parent="_station"><circle cx="50" cy="40" r="8" fill="none" stroke="#D62027" stroke-width="3"/></g></g>
+<g id="Werke_frame"><g id="frame" data-for="UA-A"><rect x="5" y="5" width="100" height="70" fill="none" stroke="#ccc"/></g></g>
+<text id="name" data-for="UA-A">Station A</text><text id="uuid-label" data-for="uuid-station">Station A</text>
+</svg>`;
+
+describe('Figma paint layers and logical parents', () => {
+  it('hides external busbars, transformers, frames and labels with their station', () => {
+    const svg = createMap(FIGMA);
+    applyScene(svg, null, { ...options, manuallyHidden: ['_station'] });
+    for (const id of ['_station', 'ss220', 'trafo', 'frame', 'name', 'uuid-label']) expect(byId(svg, id)!.getAttribute('display')).toBe('none');
+    applyScene(svg, null, options);
+    expect(svg.querySelectorAll('[data-outage-visualisation-hidden]')).toHaveLength(0);
+  });
+  it('highlights and measures station parts without moving them out of their layers', () => {
+    const svg = createMap(FIGMA);
+    applyScene(svg, scene({ highlights: [{ element_id: '_station', rings: [ring('FS', '#F59E0B')] }] }), options);
+    expect(byId(svg, 'highlights')!.querySelectorAll('line,circle')).toHaveLength(3);
+    expect(boundsOf(svg, ['_station'])).toEqual({ x: 10, y: 20, w: 80, h: 40 });
+    expect(byId(svg, 'trafo')!.parentElement!.id).toBe('Grossgeraete');
+    applyScene(svg, scene({ highlights: [{ element_id: '_station', rings: [ring('FS', '#F59E0B')] }] }), { ...options, filtered: ['trafo'] });
+    expect(byId(svg, 'highlights')!.querySelectorAll('circle')).toHaveLength(0);
+  });
+  it('resolves frame and label references by code and UUID even when the SVG id differs', () => {
+    const svg = createMap(FIGMA);
+    for (const id of ['frame', 'name', 'uuid-label']) expect(equipmentAt(svg, byId(svg, id)!.querySelector('rect') ?? byId(svg, id))).toBe('_station');
+    applyScene(svg, null, { ...options, lineNames: false });
+    expect(byId(svg, 'name')!.hasAttribute('display')).toBe(false);
+    applyScene(svg, null, { ...options, stationNames: false });
+    expect(byId(svg, 'name')!.getAttribute('display')).toBe('none');
+  });
+  it('maps the crossing arc to its upper circuit section', () => {
+    const svg = createMap(MAP);
+    expect(equipmentAt(svg, svg.querySelector('g.crossing rect'))).toBe('SK-1_2');
   });
 });

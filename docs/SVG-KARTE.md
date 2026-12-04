@@ -3,6 +3,172 @@
 Fertiges Muster mit jedem Betriebsmittel einmal: [karten-vorlage.svg](karten-vorlage.svg). Alle Ausschnitte
 unten stammen daraus. Die Diagramme zeigt die Markdown-Vorschau von VS Code und GitHub an.
 
+## 0. Direkt aus der Figma-Struktur ableiten
+
+Ein vollständiges, ladbares Beispiel mit den Figma-Containern, UUID, getrennten Zeichenebenen,
+Werksrahmen, Trafo und einer 380/220-kV-Kreuzung: **[figma-netzkarte.svg](figma-netzkarte.svg)**.
+Die Datei kann direkt als Karte in GridHorizon geladen und im XML-Editor untersucht werden.
+
+### 0.1 Drei unterschiedliche Arten von Gruppen
+
+| Art | Beispiel | Attribute | Bedeutung |
+|---|---|---|---|
+| Zeichencontainer | `Leitungen_380`, `Werke_220`, `Grossgeraete`, `LK1_Leitungen_380` | eindeutige `id`; für Kategorie `data-layer` | Organisiert die Zeichnung und ihre Zeichenreihenfolge. Ohne `data-type` und `data-code` kein auswählbares Betriebsmittel. |
+| Betriebsmittel | eine Leitung, ein Abschnitt, eine Anlage, ein Trafo | `id`, `data-type`, `data-code`; weitere Attribute gemäß Tabelle unten | Kann aus Excel referenziert, ausgewählt, hervorgehoben und ausgeblendet werden. |
+| Zeichenbestandteil | `shadow`, Spannungsvektor, `label`, `mastknoten`, `box`, `border` | Geometrie, `stroke`, `fill`; keine eigenen Betriebsmittelattribute | Gehört zur umgebenden Objektgruppe. Ein rein gezeichneter Mast ist kein elektrischer Verzweigungspunkt. |
+
+Die Figma-Objektebene trägt ihre `_UUID`. Beim Export **Include “id” attribute** aktivieren.
+Bei Instanzen gehört die ID auf die Instanz, bei einer Leitung auf die gesamte Leitungsgruppe,
+nicht auf `shadow` oder den einzelnen Spannungsvektor. IDs dürfen nicht wiederverwendet werden:
+`LK1` etwa als `LK1_Leitungen_380`, `LK1_Werke_380` usw. eindeutig benennen; optional
+`data-name="LK1"` als gemeinsamen Anzeigenamen ergänzen.
+
+### 0.2 Containerbaum und feste Zeichenreihenfolge
+
+**Vorne → hinten:** Großgeräte → Werke frame → Werke 380 → Werke 220 → Werke 110 →
+Leitungen 380 → Leitungen 220. Bei Leitungskreuzungen liegt **380 kV immer über 220 kV**.
+Das gilt auch bei umgekehrter Reihenfolge im importierten SVG.
+
+Figma zeigt die vordere Ebene oben. SVG malt dagegen spätere Elemente über frühere. Deshalb
+steht derselbe Baum im XML von **hinten nach vorne**:
+
+```text
+svg  data-schema="gridplanner-svg/1"  viewBox="0 0 640 340"
+├── title
+├── rect id="background"
+├── g id="highlights"                          leer; reserviert für Hervorhebungen
+├── g id="Leitungen_220" data-layer="lines-220"
+│   └── g id="LK1_Leitungen_220" data-name="LK1"
+│       └── g id="_UUID-220" data-type="SK" data-code="SK-220-AC" …
+│           └── g id="SK-220-AC_1" data-type="SKZ" …
+│               └── path                       der eigentliche Spannungsvektor
+├── g id="Leitungen_380" data-layer="lines-380"
+│   └── LK1 … LK7 → SK → SKZ oder BEIN → SKZ
+├── g id="crossings" data-layer="crossings"     Kreuzungsbögen, keine Verbindung
+├── g id="Werke_110" data-layer="stations-110"  nur zeichnerischer Kontext
+├── g id="Werke_220" data-layer="stations-220"
+│   └── LK1 … LK7 → UA → SS
+├── g id="Werke_380" data-layer="stations-380"
+│   └── LK1 … LK7 → UA → SS
+├── g id="Werke_frame" data-layer="station-frames"
+│   └── LK1 … LK7 → g data-for="UA-ID" → text + box/border
+└── g id="Grossgeraete" data-layer="large-equipment"
+    └── LK1 … LK7 → TR data-parent="UA-ID" → Vektoren + Text
+```
+
+| Figma-Name | Empfohlene SVG-ID | `data-layer` | Ebene von hinten |
+|---|---|---|---:|
+| Leitungen 220 | `Leitungen_220` | `lines-220` | 1 |
+| Leitungen 380 | `Leitungen_380` | `lines-380` | 2 |
+| Kreuzungsbögen | `crossings` | `crossings` | 3 |
+| Werke_110 | `Werke_110` | `stations-110` | 4 |
+| Werke_220 | `Werke_220` | `stations-220` | 5 |
+| Werke_380 | `Werke_380` | `stations-380` | 6 |
+| Werke frame | `Werke_frame` | `station-frames` | 7 |
+| Grossgeraete / Großgeräte | `Grossgeraete` | `large-equipment` | 8 |
+
+GridHorizon sortiert diese Container beim Laden. Der explizite Wert `data-layer` hat Vorrang;
+auch die oben aufgeführten Gruppen-IDs bzw. entsprechenden `data-name`-Namen werden erkannt.
+Die Sortierung bleibt innerhalb der jeweiligen Geschwistergruppen; sie verschiebt keine Leitung
+in einen anderen Container. Deshalb Leitungen verschiedener Spannungsebenen in getrennten
+Spannungscontainern und darunter erst die LK-Zonen anlegen. Innerhalb einer Spannungsebene bleibt
+bei gleichrangigen Objekten die vorhandene Reihenfolge bestehen. Die ältere Struktur mit
+`circuits` und `stations` wird weiterhin unterstützt; direkte Stromkreisgruppen werden nach Spannung
+geordnet. Eine freie Ebene `labels` liegt als zusätzliche Beschriftungsebene ganz vorne.
+
+`Grenzen`, `Legende`, `trafo` und `loose elements` sind reine Zeichencontainer, solange ihre
+Objekte keine Betriebsmittelattribute tragen. `Werke_110`, `Werke_52`, `Leitungen_110` und
+`Leitungen_52` können zur Orientierung mitgezeichnet werden; das Planungs- und Filtermodell ist
+für 380/220 kV ausgelegt. Dort daher keine 110-/52-kV-Betriebsmittel als `SK` oder `UA` deklarieren.
+Ein gezeichneter Großgeräte-Typ ohne fachliche Entsprechung im Modell bleibt ebenfalls Kontext;
+Transformatoren erhalten `data-type="TR"`.
+
+### 0.3 Attribute: Pflicht, Werte und Referenzziel
+
+| Attribut | Wo / Pflicht | Inhalt |
+|---|---|---|
+| `xmlns` | Wurzel `svg`, immer | `http://www.w3.org/2000/svg` |
+| `data-schema` | Wurzel, immer | `gridplanner-svg/1` |
+| `viewBox` | Wurzel, immer | `minX minY Breite Höhe`, z. B. `0 0 640 340` |
+| `data-line-width` | Wurzel, empfohlen | Positive Basis-Linienbreite; Standard `3`; skaliert Hervorhebungen. |
+| `data-revision` | Wurzel, optional | Eigene Kartenrevision. |
+| `data-layer` | Kategoriecontainer, empfohlen | Exakt ein Wert aus der Containertabelle. Keine Betriebsmittelkennung. |
+| `id` | Jedes Betriebsmittel, immer | Eindeutige SVG-ID, z. B. `_550e8400-e29b-41d4-a716-446655440380` oder `SK-380-AB`. |
+| `data-code` | Jedes Betriebsmittel, immer | Eindeutige fachliche Kennung; darf von der UUID-ID abweichen. Bei Abschnitten z. B. `SK-380-AB/1`. Doppelte Codes werden abgewiesen. |
+| `data-type` | Jedes Betriebsmittel, immer | `UA`, `SS`, `TR`, `SK`, `SKZ`, `BEIN`, `VS`, `KUE`, `END`. Details in Abschnitt 5. |
+| `data-name` | `SK` und `UA`, für lesbare Namen setzen | Menschlicher Leitungs-/Anlagenname, z. B. `Station A – Station B`. Fehlt er, erscheint nur der Code. Der Name im Vektor-Text ersetzt dieses Attribut nicht. |
+| `data-voltage` | `SK` und `SS`, setzen | `380` oder `220`, ohne `kV`. Abschnitte und Beine erben vom Stromkreis. |
+| `data-circuit` | `SKZ`, `BEIN`, `VS`, `KUE`, `END`, setzen | **`id` der SK-Gruppe**, nicht ihr Code, wenn beide verschieden sind. |
+| `data-parent` | Bei räumlich getrennt gezeichneten Kindobjekten | **`id` des fachlichen Elternobjekts**. Ergänzt die Zugehörigkeit, wenn das Kind in einem neutralen Zeichencontainer liegt. Etwa `TR`/`SS` → `UA`, `SKZ` → `SK`/`BEIN`. Unbekannte Eltern, Kreise und Widersprüche zu einer echten Betriebsmittel-Verschachtelung werden abgewiesen. |
+| `data-from`, `data-to` | `SKZ`, für Netzbeziehungen setzen | **`data-code` der SS bzw. von VS, KUE oder END**. Keine UA-/TR-ID und keine bloße Bildkoordinate. |
+| `data-conductor` | `SKZ`, für Artfilter setzen | `overhead` oder `cable`. Strichelung allein setzt keinen Kabelstatus. |
+| `data-uuid` | Betriebsmittel, optional | Zusätzlicher exakter Excel-Zuordnungsschlüssel; vorzugsweise die UUID ohne führenden Unterstrich. |
+| `data-operator` | `UA` und `SK`, optional | Betreibername; mehrere Betreiber mit Semikolon. Wird an untergeordnete Teile vererbt. |
+| `data-for` | Beschriftung oder Werksrahmen | Ziel-Betriebsmittel per `id`, `data-code` oder `data-uuid`. Rahmen und Text werden mit dem Ziel ausgeblendet und wählen es beim Klick aus. |
+| `class="crossing"` | Gruppe eines Kreuzungssymbols | Keine eigenen `data-type`/`data-code`; kein Betriebsmittel und keine elektrische Verbindung. |
+| `data-over`, `data-under` | Kreuzungsgruppe, immer | Zwei vorhandene, unterschiedliche **SVG-IDs** von SKZ, SK oder BEIN; vorzugsweise Abschnitte. Bei 380/220 bestimmt 380 kV die obere Seite. |
+
+**Beispiel für die ID-/Code-Unterscheidung:**
+
+```xml
+<g id="_550e8400-e29b-41d4-a716-446655440380"
+   data-type="SK" data-code="SK-380-AB" data-name="Station A – Station B"
+   data-uuid="550e8400-e29b-41d4-a716-446655440380" data-voltage="380">
+  <g id="SK-380-AB_1" data-type="SKZ" data-code="SK-380-AB/1"
+     data-circuit="_550e8400-e29b-41d4-a716-446655440380"
+     data-from="SS-A-380" data-to="SS-B-380" data-conductor="overhead">
+    <path d="M90 90 L110 70 L410 70 L430 90" fill="none" stroke="#D62027" stroke-width="3"/>
+  </g>
+</g>
+```
+
+Der Plan kann die Leitung über `_550e…0380`, `SK-380-AB` oder die vollständige `data-uuid`
+referenzieren. `data-circuit` des Abschnitts bleibt trotzdem die vollständige SVG-ID.
+
+### 0.4 Fachliche Zugehörigkeit trotz getrennter Zeichenebenen
+
+Eine 380/220-kV-Anlage wird **einmal** als `UA` angelegt. Ihre zweite Sammelschiene und ihr Trafo
+können in anderen Containern liegen, ohne die Anlage zu duplizieren:
+
+```xml
+<!-- Im Container Werke_380 -->
+<g id="UA-A" data-type="UA" data-code="UA-A" data-name="Station A">
+  <g id="SS-A-380" data-type="SS" data-code="SS-A-380" data-voltage="380">
+    <line x1="50" y1="90" x2="130" y2="90" stroke="#D62027" stroke-width="10"/>
+  </g>
+</g>
+
+<!-- Im Container Werke_220 -->
+<g id="SS-A-220" data-type="SS" data-code="SS-A-220" data-voltage="220" data-parent="UA-A">
+  <line x1="50" y1="140" x2="130" y2="140" stroke="#008A45" stroke-width="10"/>
+</g>
+
+<!-- Im Container Grossgeraete -->
+<g id="TR-A" data-type="TR" data-code="TR-A" data-parent="UA-A" data-name="T1">
+  <circle cx="70" cy="110" r="8" fill="none" stroke="#D62027" stroke-width="3"/>
+  <circle cx="70" cy="122" r="8" fill="none" stroke="#008A45" stroke-width="3"/>
+</g>
+
+<!-- Im Container Werke_frame: Darstellung derselben Anlage -->
+<g id="Rahmen_A" data-for="UA-A">
+  <rect x="30" y="50" width="120" height="115" fill="none" stroke="#C4B5A2" stroke-width="1"/>
+  <text x="40" y="45" fill="#252523" font-size="14">Station A</text>
+</g>
+```
+
+`data-parent` gilt für Datenzuordnung, Auswahlpfad, Filter, Netzbeziehungen, Hervorhebung und
+Zoombereich. `data-for` ist dagegen nur die Verknüpfung eines Rahmens/einer Beschriftung mit einem
+bereits vorhandenen Betriebsmittel. Ein Rahmen wird nicht als zweite Anlage importiert.
+
+### 0.5 Unterschied zum Analyse-Dashboard
+
+Die Figma-Container entsprechen dem Aufbau in `grid-analysis-dashboard/docs/FIGMA-ZUORDNUNG.md`.
+Dessen `figma_id → element_id`-CSV und PowerFactory-Katalog gehören zum Analyse-Dashboard.
+GridHorizon liest diese CSV nicht. Für GridHorizon werden die oben beschriebenen `data-…`-Attribute
+im SVG hinterlegt; die Excel-Kennungen werden direkt mit `id`, `data-code` oder `data-uuid` abgeglichen.
+Ein unveränderter Figma-Export mit ausschließlich `_UUID`-Namen ist deshalb noch keine ladbare
+GridHorizon-Karte. Vor dem Import Metadaten ergänzen und die Zeichenregeln in Abschnitt 6 beachten.
+
 ## 1. Aufbau der Datei
 
 Die Reihenfolge ist die Zeichenreihenfolge: Was später kommt, liegt oben.
@@ -19,12 +185,14 @@ flowchart LR
     ROOT --> L["g id = labels<br/>Beschriftungen"]
 ```
 
-Die Namen `circuits`, `stations`, `crossings` und `labels` sind frei; sie ordnen nur. `highlights` und
-`background` kennt das Programm.
+Die ältere kompakte Struktur bleibt nutzbar. Die Namen `circuits`, `stations`, `crossings` und
+`labels` werden für die Zeichenreihenfolge erkannt. Für Figma-Karten die getrennten Container aus
+Abschnitt 0 verwenden. `highlights` und `background` sind reserviert.
 
 ## 2. Welches Betriebsmittel steckt in welchem
 
-Die Verschachtelung der Gruppen **ist** die Zugehörigkeit. Wird eine Gruppe freigeschaltet oder ausgeblendet,
+Ohne `data-parent` bestimmt die Verschachtelung der Betriebsmittelgruppen die Zugehörigkeit.
+Mit `data-parent` kann ein Objekt in einer getrennten Zeichenebene fachlich zugeordnet werden. Wird eine Gruppe freigeschaltet oder ausgeblendet,
 gilt das für alles darin.
 
 ```mermaid
@@ -55,9 +223,10 @@ flowchart LR
     CR["g class = crossing"] -- "data-over und data-under = id" --> SKZ
 ```
 
-**Ein Abschnitt endet an einer Sammelschiene (SS), nie an der Anlage (UA) oder am Trafo.** Nur so weiß das
-Programm, welche Anlagen der Stromkreis verbindet. Ein falscher Wert gibt keine Fehlermeldung; prüfe ihn mit
-dem Befehl in Abschnitt 8.
+**Ein Leitungsanschluss an eine Anlage endet an deren Sammelschiene (SS), nie an der UA oder am Trafo.**
+Innere Abschnitte dürfen auch VS, KUE oder END als Endpunkt haben. Nur mit den SS-Codes weiß das
+Programm, welche Anlagen der Stromkreis verbindet. Endpunktcodes deshalb mit dem Befehl in
+Abschnitt 8 und in der Beispielkarte prüfen.
 
 Die Musterkarte als Netz:
 
@@ -80,7 +249,7 @@ flowchart LR
 |---|---|
 | Jede `id` kommt in der ganzen Datei nur einmal vor | |
 | `data-code` kommt nur einmal vor | |
-| `id` = `data-code`, wobei `/` zu `_` wird | Code `SK-380-0001/1`, id `SK-380-0001_1` |
+| Bei sprechenden IDs: Code mit `/` als `_` in der ID schreiben; Figma-UUID-IDs dürfen davon abweichen | Code `SK-380-0001/1`, id `SK-380-0001_1` oder eine eigene UUID-ID |
 | Der Code eines Beins endet auf `_B` und Nummer | `SK-380-0002_B3` |
 | Diese ids sind vergeben | `highlights`, `background`, `outage-visualisation-…` |
 
@@ -273,7 +442,11 @@ flowchart TD
 ```
 
 Ohne `data-type` und `data-code`. Wird einer der beiden Abschnitte ausgeblendet, verschwindet auch der Bogen.
-Für eine senkrechte obere Linie zusätzlich `rotate(90)`.
+Für eine senkrechte obere Linie zusätzlich `rotate(90)`. Der lokale Ursprung `(0,0)` muss dabei
+der Kreuzungspunkt sein. Der Loader korrigiert ein umgekehrt angegebenes 220/380-Paar auf
+380 kV oben: Er vertauscht die Referenzen, dreht das lokale Symbol um 90° und übernimmt die
+380-kV-Strichfarbe. Bei gleicher Spannung bleiben `data-over` und `data-under` maßgeblich.
+Ungültige Referenzen blockieren den Import. Auf dem Bogen zeigt Hover den Namen der oberen Leitung.
 
 ```xml
 <g class="crossing" data-over="SK-380-0003_1" data-under="SK-380-0002_2" transform="translate(556 260) rotate(90)">
@@ -293,7 +466,9 @@ flowchart LR
 <text x="80" y="124" data-for="UA-0001">Station A</text>
 ```
 
-Für den angezeigten Namen zählt `data-name`, nicht der Text in der Karte.
+Für den angezeigten Namen zählt `data-name`, nicht der Text in der Karte. Beim Hover über einen
+Abschnitt, ein Bein oder einen Kreuzungsbogen erscheint der zugehörige Leitungsname direkt am
+Mauszeiger; darunter stehen Kennung und Spannung.
 
 ## 6. Zeichenregeln
 
@@ -304,7 +479,7 @@ Für den angezeigten Namen zählt `data-name`, nicht der Text in der Karte.
 | Jedes Betriebsmittel braucht mindestens eine Form (`path`, `line`, `circle`, `rect`, `polygon`, `polyline`) | Nur Text gilt als „ohne Symbol“ und kann nicht hervorgehoben werden |
 | In `path` nur `M`, `L`, `C`, `Z` mit absoluten Koordinaten. Keine `H`, `V`, `A`, keine Kleinbuchstaben | Sonst springt „zur Auswahl zoomen“ an die falsche Stelle |
 | Kein `transform` auf Betriebsmitteln (bei Kreuzungen erlaubt), keine `ellipse` | Gleicher Grund |
-| `data-voltage` nur `380` oder `220` | Andere Werte behandelt das Programm wie 380 |
+| Betriebsmittel des Planungsmodells: `data-voltage="380"` oder `"220"` | 110/52 kV nur als Zeichenkontext ohne Betriebsmittelattribute mitführen; dafür gibt es keine eigenen Planungsfilter |
 | Datei höchstens 30 MB | |
 
 Erlaubte Elemente: `svg`, `g`, `path`, `line`, `circle`, `ellipse`, `rect`, `polygon`, `polyline`, `text`,

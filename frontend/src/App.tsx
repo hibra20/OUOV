@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from './api';
-import { APP_NAME, APP_SUBTITLE, Brand, Icon, Sculpture } from './components/Brand';
+import { APP_NAME, APP_SUBTITLE, Brand, Icon } from './components/Brand';
 import { FilterRail } from './components/FilterRail';
 import { MapView, selectable, type Focus } from './components/MapView';
 import { ProblemDialog } from './components/ProblemDialog';
@@ -23,6 +23,8 @@ import type { DateChange, DiscussionRequest, MapData, Meta, Plan, Scene, ViewFil
 import { useSimulation } from './useSimulation';
 import { useFullscreen } from './useFullscreen';
 import { ImportReview } from './components/ImportReview';
+import { ImportSteps } from './components/ImportSteps';
+import { LoadedData } from './components/LoadedData';
 import { PaneToggle } from './components/PaneToggle';
 import { MyopDialog } from './components/Myop';
 
@@ -49,7 +51,11 @@ export function App() {
   const appRef = useRef<HTMLDivElement>(null);
   const [home, setHome] = useState(true);
   const [confirmHome, setConfirmHome] = useState(false);
+  const [resetting, setResetting] = useState(false);
+  const [resetError, setResetError] = useState<string | null>(null);
   const [importing, setImporting] = useState<{ file: File; kind: 'map' | 'plan' } | null>(null);
+  const [focusPlanUpload, setFocusPlanUpload] = useState(false);
+  const [preparationStep, setPreparationStep] = useState<1 | 2 | 3 | null>(null);
   const [meta, setMeta] = useState<Meta | null>(null);
   const [map, setMap] = useState<MapData | null>(null);
   const [plan, setPlan] = useState<Plan | null>(null);
@@ -210,7 +216,7 @@ export function App() {
   return (
     <div className="app" ref={appRef}>
       <header>
-        <Brand onHome={() => { if (!home && map) setConfirmHome(true); }} />
+        <Brand onHome={() => { if (map || plan) { setResetError(null); setConfirmHome(true); } }} />
         <div className="actions">
           {!home && chooseImport('Karte laden', 'map', false, 'load')}
           {problems.length > 0 && !home && <button className="problem-button" onClick={() => setShowProblems(true)}><Icon name="alert" />{problems.length} nicht darstellbar</button>}
@@ -229,8 +235,12 @@ export function App() {
         </div>
       </header>
 
+      <LoadedData map={map} plan={plan} workspace={meta?.workspace} location={home
+        ? `Hauptseite · Schritt ${preparationStep ?? (map ? plan && !problems.length ? 3 : 2 : 1)} von 3`
+        : `Planungsansicht · ${filter.planning_state === 'original' ? 'Gemeldeter Stand' : 'Discussed in MYOP'}`} />
+
       {plan && !home && <div className={`myop-toolbar${meeting ? ' active' : ''}`}>
-        <div><b>MYOP Meeting Mode</b><small>{meeting ? `${meeting.title} · ${meeting.modified_by}` : 'Termine abstimmen und Besprechungen dokumentieren'}</small></div>
+        <div><b>MYOP Meeting Mode</b><small>{meeting ? `${meeting.title} · ${meeting.modified_by}` : ''}</small></div>
         <div className="group" role="group" aria-label="Planungsstand">
           <button aria-pressed={filter.planning_state === 'original'} onClick={() => setFilter((f) => ({ ...f, planning_state: 'original' }))}>Gemeldet</button>
           <button aria-pressed={filter.planning_state !== 'original'} onClick={() => setFilter((f) => ({ ...f, planning_state: 'myop' }))}>Discussed in MYOP</button>
@@ -247,21 +257,16 @@ export function App() {
       {!meta || !map || home ? (
         <div className="welcome">
           {busy ? <p>Wird geladen …</p> : (
-            <div className="hero">
+            <div className="hero welcome-process-layout">
               <div>
                 <p className="eyebrow">{APP_NAME} {APP_SUBTITLE}</p>
-                <h1>Freischaltungen.<span>Auf der Netzkarte.</span></h1>
-                <p className="lead">Netzkarte und SharePoint-Plan laden, Daten prüfen und mit einem verlässlichen Planungsstand starten.</p>
-                <div className="welcome-imports">
-                  <div className={`welcome-import-step${map ? ' ready' : ''}`}><span className="step-number">{map ? '✓' : '01'}</span><div><b>Netzkarte</b><small>{map ? map.title : 'SVG mit Betriebsmittel-Kennungen'}</small></div>{chooseImport(map ? 'Karte ersetzen' : 'Karte prüfen', 'map', !map, 'load')}</div>
-                  <div className={`welcome-import-step${plan ? ' ready' : ''}`}><span className="step-number">{plan ? '✓' : '02'}</span><div><b>SharePoint-Plan</b><small>{plan ? plan.filename : 'Excel-Tabelle · Originaldaten bleiben erhalten'}</small></div>{map ? chooseImport(plan ? 'Plan ersetzen' : 'Plan prüfen', 'plan', true, 'import') : <small>Zuerst Netzkarte laden</small>}</div>
-                </div>
+                <h1>Planung vorbereiten.</h1>
+                <p className="lead">Netzkarte laden, Plan ergänzen und mit geprüften Daten starten.</p>
+                <ImportSteps map={map} plan={plan} focusPlan={focusPlanUpload} onImport={(kind, file) => setImporting({ kind, file })} onOpen={() => setHome(false)} onStepChange={setPreparationStep} />
                 <div className="actions welcome-actions">
-                  {map && <button className="primary" onClick={() => setHome(false)}>{plan ? 'Planung fortsetzen' : 'Netzkarte öffnen'} <span aria-hidden="true">↗</span></button>}
-                  <button onClick={showDemo} disabled={busy}>Beispiel laden</button>
+                  <span>Erst einmal ausprobieren?</span><button className="link" onClick={showDemo} disabled={busy}>Beispiel laden</button>
                 </div>
               </div>
-              <Sculpture />
             </div>
           )}
         </div>
@@ -283,7 +288,7 @@ export function App() {
               onChange={resize('rail')} onReset={() => resize('rail')(null)} />
           )}
           <div className="stage">
-            <MapView map={map} caption={plan ? `${sim ? `Simulation ${label(sim)} · ` : ''}${plan.filename}` : 'noch kein Plan'}
+            <MapView map={map} caption={plan ? `${sim ? `Simulation ${label(sim)} · ` : ''}${plan.filename}` : `${map.filename ?? 'SVG geladen'} · noch kein Plan`}
               elements={elements} scene={plan ? shownScene : null} drawing={drawing}
               selected={selected} focus={focus} onSelect={setSelected} svgRef={svgRef} />
             {!closed.gantt && (
@@ -325,17 +330,32 @@ export function App() {
       }} />}
       {pendingChanges && plan && meeting && <ConfirmChange plan={plan} changes={pendingChanges} meeting={meeting} onClose={() => setPendingChanges(null)} onSave={saveDiscussion} />}
       {summary && plan && plan.meetings?.some((m) => m.id === summary) && <MeetingSummary plan={plan} meeting={plan.meetings.find((m) => m.id === summary)!} onClose={() => setSummary(null)} onExport={exportPlan} />}
-      {importing && <ImportReview file={importing.file} kind={importing.kind} onClose={() => setImporting(null)} onApply={(result) => {
-        showMap(result.map); showPlan(result.plan); setImporting(null);
-        if (result.kind === 'plan') setHome(false);
+      {importing && <ImportReview file={importing.file} kind={importing.kind} nextStep={home || !plan && importing.kind === 'map'} onClose={() => setImporting(null)} onApply={(result) => {
+        showMap({ ...result.map, filename: result.kind === 'map' ? importing.file.name : result.map.filename ?? map?.filename }); showPlan(result.plan); setImporting(null);
+        setPreparationStep(null);
+        setFocusPlanUpload(result.kind === 'map' && !result.plan);
+        if (result.kind === 'map' && !result.plan) setHome(true);
       }} />}
-      {confirmHome && <MyopDialog title="Zur Startseite zurückkehren?" onClose={() => setConfirmHome(false)}>
-        <p>Die aktuelle Ansicht wird geschlossen. Deine Netzkarte, der Plan und die MYOP-Dokumentation bleiben gespeichert und können anschließend fortgesetzt werden.</p>
-        <div className="actions"><button autoFocus onClick={() => setConfirmHome(false)}>In der Planung bleiben</button>
-          <button className="primary" onClick={async () => { simulation.control.stop(); setHome(true); setConfirmHome(false); if (document.fullscreenElement) await document.exitFullscreen().catch(() => {}); }}>Zur Startseite</button></div>
+      {confirmHome && <MyopDialog title="Zur Startseite zurückkehren?" onClose={() => setConfirmHome(false)} busy={resetting}>
+        <p>Netzkarte und Plan werden geschlossen. Auf der Startseite wählst du beide Dateien neu aus, beginnend mit der SVG-Netzkarte.</p>
+        <p className="note">Der bisherige Stand einschließlich MYOP-Dokumentation wird vorher lokal archiviert.</p>
+        {resetError && <p role="alert" className="missing">{resetError}</p>}
+        <div className="actions"><button autoFocus disabled={resetting} onClick={() => setConfirmHome(false)}>Abbrechen</button>
+          <button className="primary" disabled={resetting} onClick={async () => {
+            setResetting(true); setResetError(null);
+            try {
+              await api.resetWorkspace();
+              simulation.control.stop(); showMap(null); showPlan(null);
+              setFilter({ ...NO_FILTER, statuses: meta?.statuses.filter((s) => !INACTIVE.includes(s)) ?? [] });
+              setImporting(null); setFocusPlanUpload(false); setPreparationStep(null);
+              setTouring(false); setMessage(null); setHome(true); setConfirmHome(false);
+              if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
+            } catch (error) { setResetError(error instanceof Error ? error.message : String(error)); }
+            finally { setResetting(false); }
+          }}>{resetting ? 'Wird geschlossen …' : 'Zur Startseite · Neu beginnen'}</button></div>
       </MyopDialog>}
       <footer>
-        <span> </span>
+        <span>{home ? 'SVG laden → Plan laden → Planung öffnen' : 'Neu beginnen: GridHorizon-Logo oben links anklicken · nach Bestätigung Dateien neu wählen'}</span>
         <span>{APP_NAME} {APP_SUBTITLE}</span>
       </footer>
     </div>

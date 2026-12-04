@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 340" width="1280" height="680" data-schema="gridplanner-svg/1" data-line-width="3" data-revision="figma-muster-1">
+  <title>Figma-Container und 380/220-kV-Kreuzung</title>
+  <desc>Vorne: Großgeräte, Werksrahmen, Werke 380, 220, 110, Leitungen 380, 220. In SVG-Dateireihenfolge steht die untere Ebene zuerst.</desc>
+  <rect id="background" x="0" y="0" width="640" height="340" fill="#FFFFFF"/>
+  <g id="highlights"/>
+
+  <!-- Hinten: 220-kV-Leitung. Objekt-ID aus Figma bleibt unverändert. -->
+  <g id="Leitungen_220" data-layer="lines-220">
+    <g id="LK1_Leitungen_220" data-name="LK1">
+      <g id="_550e8400-e29b-41d4-a716-446655440220" data-type="SK" data-code="SK-220-AC" data-name="Station A – Station C" data-uuid="550e8400-e29b-41d4-a716-446655440220" data-voltage="220" data-operator="Netz AG">
+        <g id="SK-220-AC_1" data-type="SKZ" data-code="SK-220-AC/1" data-circuit="_550e8400-e29b-41d4-a716-446655440220" data-conductor="overhead" data-from="SS-A-220" data-to="SS-C-220">
+          <path d="M90 140 L110 120 L260 120 L260 40 L280 20 L520 20 L540 40 L540 200 L520 220" fill="none" stroke="#008A45" stroke-width="3"/>
+        </g>
+      </g>
+    </g>
+  </g>
+  <g id="Leitungen_380" data-layer="lines-380">
+    <g id="LK1_Leitungen_380" data-name="LK1">
+      <g id="_550e8400-e29b-41d4-a716-446655440380" data-type="SK" data-code="SK-380-AB" data-name="Station A – Station B" data-uuid="550e8400-e29b-41d4-a716-446655440380" data-voltage="380" data-operator="Netz AG">
+        <g id="SK-380-AB_1" data-type="SKZ" data-code="SK-380-AB/1" data-circuit="_550e8400-e29b-41d4-a716-446655440380" data-conductor="overhead" data-from="SS-A-380" data-to="SS-B-380">
+          <path d="M90 90 L110 70 L410 70 L430 90" fill="none" stroke="#D62027" stroke-width="3"/>
+        </g>
+      </g>
+    </g>
+  </g>
+  <!-- Hilfsebene: 380 kV horizontal über 220 kV vertikal, ohne elektrische Verbindung. -->
+  <g id="crossings" data-layer="crossings">
+    <g class="crossing" data-over="SK-380-AB_1" data-under="SK-220-AC_1" transform="translate(260 70)">
+      <rect x="-7" y="-4" width="14" height="8" fill="#FFFFFF"/>
+      <path d="M-7 0 C-7 -4 -4 -7 0 -7 C4 -7 7 -4 7 0" fill="none" stroke="#D62027" stroke-width="3"/>
+    </g>
+  </g>
+
+  <!-- 110 kV ist hier Orientierung, kein Betriebsmittel des 380/220-Planungsmodells. -->
+  <g id="Werke_110" data-layer="stations-110">
+    <g id="LK1_Werke_110" data-name="LK1">
+      <g id="Kontextwerk_110" data-name="110-kV-Kontext">
+        <line x1="300" y1="290" x2="380" y2="290" stroke="#8A7B9C" stroke-width="8"/>
+        <text x="300" y="315" fill="#625C53" font-size="12">110 kV · Orientierung</text>
+      </g>
+    </g>
+  </g>
+  <g id="Werke_220" data-layer="stations-220">
+    <g id="LK1_Werke_220" data-name="LK1">
+      <!-- Fachlicher Elternknoten liegt in Werke_380; data-parent erhält die Anlagenzuordnung. -->
+      <g id="SS-A-220" data-type="SS" data-code="SS-A-220" data-parent="UA-A" data-voltage="220">
+        <line x1="50" y1="140" x2="130" y2="140" stroke="#008A45" stroke-width="10"/>
+      </g>
+      <g id="UA-C" data-type="UA" data-code="UA-C" data-name="Station C" data-operator="Netz AG">
+        <g id="SS-C-220" data-type="SS" data-code="SS-C-220" data-voltage="220">
+          <line x1="480" y1="220" x2="570" y2="220" stroke="#008A45" stroke-width="10"/>
+        </g>
+      </g>
+    </g>
+  </g>
+  <g id="Werke_380" data-layer="stations-380">
+    <g id="LK1_Werke_380" data-name="LK1">
+      <g id="UA-A" data-type="UA" data-code="UA-A" data-name="Station A" data-operator="Netz AG">
+        <g id="SS-A-380" data-type="SS" data-code="SS-A-380" data-voltage="380">
+          <line x1="50" y1="90" x2="130" y2="90" stroke="#D62027" stroke-width="10"/>
+        </g>
+      </g>
+      <g id="UA-B" data-type="UA" data-code="UA-B" data-name="Station B" data-operator="Netz AG">
+        <g id="SS-B-380" data-type="SS" data-code="SS-B-380" data-voltage="380">
+          <line x1="390" y1="90" x2="470" y2="90" stroke="#D62027" stroke-width="10"/>
+        </g>
+      </g>
+    </g>
+  </g>
+  <g id="Werke_frame" data-layer="station-frames">
+    <g id="LK1_Werke_frame" data-name="LK1">
+      <!-- Rahmen ist eine Darstellung der Anlage, keine zweite UA. -->
+      <g id="Rahmen_A" data-for="UA-A">
+        <rect x="30" y="50" width="120" height="115" rx="8" fill="none" stroke="#C4B5A2" stroke-width="1"/>
+        <text x="40" y="45" fill="#252523" font-size="14">Station A</text>
+      </g>
+      <g id="Rahmen_B" data-for="UA-B">
+        <rect x="370" y="50" width="120" height="70" rx="8" fill="none" stroke="#C4B5A2" stroke-width="1"/>
+        <text x="380" y="45" fill="#252523" font-size="14">Station B</text>
+      </g>
+      <text x="480" y="245" data-for="UA-C" fill="#252523" font-size="14">Station C</text>
+    </g>
+  </g>
+  <!-- Vorne: Großgerät; die fachliche Zugehörigkeit folgt data-parent, nicht der Zeichenebene. -->
+  <g id="Grossgeraete" data-layer="large-equipment">
+    <g id="LK1_Grossgeraete" data-name="LK1">
+      <g id="TR-A" data-type="TR" data-code="TR-A" data-parent="UA-A" data-name="T1">
+        <line x1="70" y1="90" x2="70" y2="103" stroke="#D62027" stroke-width="3"/>
+        <circle cx="70" cy="110" r="8" fill="none" stroke="#D62027" stroke-width="3"/>
+        <circle cx="70" cy="122" r="8" fill="none" stroke="#008A45" stroke-width="3"/>
+        <line x1="70" y1="130" x2="70" y2="140" stroke="#008A45" stroke-width="3"/>
+        <text x="85" y="120" fill="#252523" font-size="12">T1</text>
+      </g>
+    </g>
+  </g>
+</svg>

@@ -63,6 +63,7 @@ export const api = {
   uploadMap: (file: File) => upload<MapData>('/map', file),
   uploadPlan: (file: File) => upload<Plan>('/plan', file),
   closePlan: () => request<void>('/plan', { method: 'DELETE' }),
+  resetWorkspace: () => request<void>('/workspace', { method: 'DELETE' }),
   demo: () => request<MapData>('/demo', { method: 'POST' }),
   template: () => send('/template.xlsx').then((response) => response.blob()),
   save: (name: string, content: Blob) =>

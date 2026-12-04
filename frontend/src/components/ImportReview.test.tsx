@@ -60,3 +60,10 @@ describe('review before import', () => {
     expect(api.discardImport).toHaveBeenCalledWith('checked');
   });
 });
+
+it('explains that adopting the SVG unlocks the plan step', async () => {
+  vi.spyOn(api, 'validateImport').mockResolvedValue({ ...report, kind: 'map' });
+  await act(async () => root.render(<ImportReview file={file} kind="map" nextStep onClose={vi.fn()} onApply={vi.fn()} />));
+  expect(host.textContent).toContain('Schritt 2 – Excel-Plan laden');
+  expect(button('SVG übernehmen · Weiter zu Schritt 2')).toBeDefined();
+});

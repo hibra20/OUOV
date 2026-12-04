@@ -18,7 +18,7 @@ export const STEPS: Step[] = [
   },
   {
     target: 'load', title: 'Netzkarte laden',
-    text: 'Eine SVG-Karte, in der jedes Betriebsmittel eine eigene Gruppe ist. Sie bleibt gespeichert, bis du eine andere lädst.',
+    text: 'Schritt 1: SVG laden, Prüfergebnis ansehen und die Karte übernehmen. Ihr Dateiname und „Geladen“ bestätigen den Upload. Danach wird Schritt 2 zum Laden des Excel-Plans freigeschaltet.',
   },
   {
     target: 'template', title: 'Excel-Vorlage holen',
@@ -67,6 +67,10 @@ export const STEPS: Step[] = [
   {
     target: 'export', title: 'Weitergeben',
     text: 'Die Karte mit den Hervorhebungen als SVG oder PNG speichern.',
+  },
+  {
+    target: 'home', title: 'Zur Startseite zurück',
+    text: 'Klicke oben links auf das GridHorizon-Logo. Nach deiner Bestätigung werden Netzkarte und Plan geschlossen und der bisherige Stand einschließlich MYOP-Dokumentation lokal archiviert. Auf der Startseite wählst du beide Dateien neu aus: zuerst die SVG-Netzkarte, dann den Excel-Plan. Mit „Abbrechen“ bleibst du im geladenen Stand.',
   },
   {
     target: 'help', title: 'Das war’s',

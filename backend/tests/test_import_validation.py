@@ -59,6 +59,17 @@ def test_cancelled_and_outdated_previews_cannot_replace_the_workspace(client):
     assert client.post('/api/imports/validate/map').status_code == 403
 
 
+def test_reset_discards_pending_imports_and_requires_a_new_map(client):
+    client.post('/api/demo', headers=CLIENT)
+    preview = upload(client, '/api/imports/validate/plan', 'plan.xlsx', demo_plan()).json()
+    assert preview['valid']
+    assert client.delete('/api/workspace', headers=CLIENT).status_code == 204
+    assert client.post(f"/api/imports/{preview['id']}/apply", headers=CLIENT).status_code == 409
+    assert upload(client, '/api/plan', 'plan.xlsx', demo_plan()).status_code == 422
+    assert client.get('/api/plan').json() is None
+    assert client.delete('/api/workspace', headers=CLIENT).status_code == 204
+
+
 def test_sharepoint_table_identity_columns_style_and_original_cells_survive_roundtrip(client):
     client.post('/api/demo', headers=CLIENT)
     book = load_workbook(io.BytesIO(demo_plan()))

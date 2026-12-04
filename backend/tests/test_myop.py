@@ -83,6 +83,53 @@ def test_confirmed_changes_roundtrip_restart_and_preserve_original_cells(tmp_pat
         assert restarted[key] == final[key]
 
 
+def test_reset_closes_both_files_after_archiving_the_complete_myop_stand(tmp_path):
+    client, workspace = loaded(tmp_path)
+    plan, meeting = start(client)
+    fs = next(m for m in plan['measures'] if m['type'] == 'FS')
+    assert post(client, meeting, [change(fs)]).status_code == 200
+    assert post(client, meeting, kind='comment', fs_id=fs['fs_id'], comment='Noch abstimmen').status_code == 200
+    final = client.get('/api/plan').json()
+    original_archives = {path: path.read_bytes() for path in (tmp_path / 'history').iterdir()}
+    final_workbook = (tmp_path / 'plan.xlsx').read_bytes()
+    final_svg = (tmp_path / 'map.svg').read_bytes()
+
+    assert client.delete('/api/workspace', headers=CLIENT).status_code == 204
+    assert client.get('/api/map').status_code == 404
+    assert client.get('/api/plan').json() is None
+    assert client.get('/api/health').json()['map'] is False
+    assert client.get('/api/health').json()['plan'] is False
+    for name in ('map.svg', 'map.json', 'plan.xlsx', 'plan.json'):
+        assert not (tmp_path / name).exists()
+    restarted = Workspace(tmp_path)
+    assert restarted.index is None and restarted.plan is None and restarted.problem is None
+    for path, content in original_archives.items():
+        assert path.read_bytes() == content
+    snapshots = [path for path in (tmp_path / 'history').iterdir() if path not in original_archives]
+    assert {path.suffix for path in snapshots} == {'.svg', '.xlsx'}
+    assert next(path for path in snapshots if path.suffix == '.xlsx').read_bytes() == final_workbook
+    assert next(path for path in snapshots if path.suffix == '.svg').read_bytes() == final_svg
+    # A new selection can recover the archived discussion and revised dates.
+    assert upload(client, '/api/map', 'netz.svg', final_svg).status_code == 200
+    restored = upload(client, '/api/plan', 'archiv.xlsx', final_workbook).json()
+    for key in ('measures', 'meetings', 'discussion_history', 'row_order'):
+        assert restored[key] == final[key]
+
+
+def test_reset_keeps_active_data_if_archiving_fails(tmp_path, monkeypatch):
+    client, workspace = loaded(tmp_path)
+    before = client.get('/api/plan').json()
+    def failed_archive(*args):
+        raise OSError('Archiv nicht verfügbar')
+    monkeypatch.setattr(workspace, '_archive', failed_archive)
+    import pytest
+    with pytest.raises(OSError, match='Archiv nicht verfügbar'):
+        client.delete('/api/workspace', headers=CLIENT)
+    assert client.get('/api/plan').json() == before
+    assert Workspace(tmp_path).plan is not None
+    assert client.get('/api/map').status_code == 200
+
+
 def test_proposal_batch_conflict_validation_and_append_only(tmp_path):
     client, workspace = loaded(tmp_path)
     plan, meeting = start(client)

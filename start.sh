@@ -1,5 +1,5 @@
 #!/bin/sh
-# MYOP-Outage-Visualisation (Outage Visualisation) aus dem Quellcode starten: richtet beim ersten Mal alles ein.
+# GridHorizon aus dem Quellcode starten: richtet beim ersten Mal alles ein.
 # Fertige Pakete ohne Einrichtung gibt es als Release (siehe README.md).
 set -e
 cd "$(dirname "$0")"

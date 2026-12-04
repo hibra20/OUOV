@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { STATUS_DE, dayNumber, isoDay, shift, showDay, showPeriod } from '../format';
 import { LIMITS } from '../layout';
-import { axisRange, extent, matchName, nameTexts, rowsInRange, ticks, weekends, type Range } from '../timescale';
+import { axisRange, extent, nameTexts, rowsInRange, ticks, weekends, type Range } from '../timescale';
 import type { Equipment, Measure, Meta, Plan, ViewFilter } from '../types';
+import { ColumnFilter, type Option } from './ColumnFilter';
 import { Growing } from './Growing';
 import { Liquid } from './Liquid';
 import { Splitter } from './Splitter';
@@ -24,6 +25,7 @@ interface Props {
   onPick: (ids: string[], measure: number) => void;
 }
 
+const collator = new Intl.Collator('de', { numeric: true });
 const SPANS: [string, number][] = [['Tag', 1], ['Woche', 7], ['Monat', 30], ['Quartal', 91], ['Jahr', 365]];
 
 function useWidth() {
@@ -151,11 +153,23 @@ export function Timeline({ meta, plan, elements, filter, active, selected, today
   const [first, end] = range ?? [0, 0];
   const inWindow = useMemo(() => (end > first ? rowsInRange(plan, active, [first, end]) : []), [plan, active, first, end]);
   // the filter of the name column; it narrows this list only, the map keeps showing everything
-  const [query, setQuery] = useState('');
-  useEffect(() => setQuery(''), [plan]);
+  const [chosen, setChosen] = useState<Set<string> | null>(null); // measure ids
+  useEffect(() => setChosen(null), [plan]);
+  const rows = useMemo(() => (chosen ? inWindow.filter((i) => chosen.has(plan.measures[i].id)) : inWindow), [plan, inWindow, chosen]);
   const texts = useMemo(() => nameTexts(plan, elements), [plan, elements]);
-  const searching = query.trim() !== '';
-  const rows = useMemo(() => (searching ? inWindow.filter((i) => matchName(texts[i], query)) : inWindow), [inWindow, texts, query, searching]);
+  // one entry per measure, however many dated parts it has; built and sorted once per plan
+  const options = useMemo(() => {
+    const found = new Map<string, { names: Set<string>; text: string }>();
+    plan.measures.forEach((m, i) => {
+      const entry = found.get(m.id) ?? { names: new Set<string>(), text: '' };
+      for (const t of m.targets) entry.names.add(elements.get(t.element_id)?.name ?? t.element_id);
+      entry.text += `${texts[i]}\n`;
+      found.set(m.id, entry);
+    });
+    return Array.from(found, ([id, { names, text }]): Option => ({ id, names: [...names].join(', '), text }))
+      .sort((a, b) => collator.compare(a.id, b.id));
+  }, [plan, elements, texts]);
+  const listed = useMemo(() => new Set(inWindow.map((i) => plan.measures[i].id)), [plan, inWindow]);
   const windowed = Boolean(filter.start || filter.end);
   const length = range ? range[1] - range[0] : 30;
   const sorted = useMemo(() => [...plan.measures].sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0)), [plan]);
@@ -169,11 +183,7 @@ export function Timeline({ meta, plan, elements, filter, active, selected, today
   const setFrom = (value: string) => onWindow(value || null, filter.end && value > filter.end ? shift(value, length - 1) : filter.end);
   const setTo = (value: string) => onWindow(filter.start && value && value < filter.start ? value : filter.start, value || null);
   // where to go when the window holds nothing: the next measure after it, else the last before
-  const candidates = useMemo(() => {
-    if (!searching) return sorted;
-    const hit = new Set(plan.measures.filter((_, i) => matchName(texts[i], query)));
-    return sorted.filter((m) => hit.has(m));
-  }, [plan, sorted, texts, query, searching]);
+  const candidates = useMemo(() => (chosen ? sorted.filter((m) => chosen.has(m.id)) : sorted), [sorted, chosen]);
   const next = range && (candidates.find((m) => dayNumber(m.start) >= range[1]) ?? [...candidates].reverse().find((m) => dayNumber(m.end ?? m.start) < range[0]));
 
   const count = useMemo(() => new Set(rows.map((i) => plan.measures[i].id)).size, [plan, rows]);
@@ -206,10 +216,8 @@ export function Timeline({ meta, plan, elements, filter, active, selected, today
           </div>
           <div className="tl-row tl-scale">
             <span className="tl-label tl-search">
-              <input type="search" value={query} placeholder="Name, ID – mehrere mit Komma" aria-label="Maßnahmen im Zeitplan nach Name oder ID filtern"
-                title="Mehrere gleichzeitig: mit Komma trennen, z. B. FS-2027-001, Erlenbach. Mehrere Wörter ohne Komma müssen alle vorkommen."
-                onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && setQuery('')} />
-              <span title={`${count} von ${total} Maßnahmen: im Zeitraum, passend zu den Filtern${searching ? ' und zur Suche' : ''}`}><b>{count}</b>/{total}</span>
+              <ColumnFilter options={options} listed={listed} chosen={chosen} onApply={setChosen} />
+              <span title={`${count} von ${total} Maßnahmen: im Zeitraum, passend zu den Filtern${chosen ? ' und zur Auswahl' : ''}`}><b>{count}</b>/{total}</span>
             </span>
             <div ref={axis} className="tl-track axis">
               {marks.map((t) => <span key={t.at} className="tick" style={{ left: place(range, t.at, t.at).left }}>{fitting(t.label, range, t.at, width)}</span>)}
@@ -224,7 +232,7 @@ export function Timeline({ meta, plan, elements, filter, active, selected, today
                   {now >= range[0] && now < range[1] && <span className="today" style={{ left: place(range, now, now).left }} title="heute" />}
                 </div>
               </div>
-              <Growing as="div" items={rows} resetKey={`${first} ${end} ${plan.imported_at} ${query}`} render={(i) => {
+              <Growing as="div" items={rows} resetKey={rows} render={(i) => {
                 const m = plan.measures[i];
                 const ids = m.targets.map((t) => t.element_id);
                 const what = ids.map((id) => elements.get(id)?.name ?? id).join(', ');
@@ -245,8 +253,8 @@ export function Timeline({ meta, plan, elements, filter, active, selected, today
               }} />
               {rows.length === 0 && (
                 <p className="tl-none">
-                  {searching ? `Keine Maßnahme in diesem Zeitraum passt zu „${query.trim()}“.` : 'Keine Maßnahme in diesem Zeitraum, die zu den Filtern passt.'}
-                  {searching && <button onClick={() => setQuery('')}>Suche löschen</button>}
+                  {chosen ? 'Keine der ausgewählten Maßnahmen liegt in diesem Zeitraum oder passt zu den Filtern.' : 'Keine Maßnahme in diesem Zeitraum, die zu den Filtern passt.'}
+                  {chosen && <button onClick={() => setChosen(null)}>Auswahl aufheben</button>}
                   {next && <button onClick={() => { const day = next.start.slice(0, 10); onWindow(day, shift(day, length - 1)); }}>Zu {next.id} springen</button>}
                 </p>
               )}

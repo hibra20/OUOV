@@ -1,5 +1,5 @@
-MYOP-Outage-Visualisation (Outage Visualisation)
-=======================================
+GridHorizon – Multi-Year Outage Coordination
+============================================
 
 Starten: ZIP vollständig entpacken, dann {START}.
 Zu installieren ist nichts, Administratorrechte werden nicht gebraucht.
@@ -29,8 +29,8 @@ dort muss die IT das Werkzeug freigeben.
 
 Wo die Daten liegen
 -------------------
-Windows:  %LOCALAPPDATA%\MYOP-Outage-Visualisation
-macOS:    ~/Library/Application Support/MYOP-Outage-Visualisation
+Windows:  %LOCALAPPDATA%\GridHorizon
+macOS:    ~/Library/Application Support/GridHorizon
 
 Dort liegen die zuletzt geladene Karte, der Plan und unter "history" ältere Importe.
 Eine neue Version entpacken und starten; die Daten bleiben erhalten.

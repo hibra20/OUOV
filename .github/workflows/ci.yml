@@ -1,9 +1,8 @@
-# Every change: tests, security checks, and the packages as a trial build.
+# Pull requests: tests, security checks, and the packages as a trial build. Pushes to main are
+# covered by release.yml, which runs the same and publishes.
 name: CI
 
 on:
-  push:
-    branches: [main]
   pull_request:
   schedule:
     - cron: "17 5 * * 1" # Mondays: new vulnerabilities appear without a change here

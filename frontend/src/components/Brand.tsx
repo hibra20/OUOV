@@ -10,17 +10,23 @@ export function Icon({ name }: { name: keyof typeof PATHS }) {
   return <svg className="icon" viewBox="0 0 20 20" aria-hidden="true"><path d={PATHS[name]} /></svg>;
 }
 
-export const APP_NAME = 'MYOP-Outage-Visualisation';
-export const APP_SUBTITLE = '(Outage Visualisation)';
+export const APP_NAME = 'GridHorizon';
+export const APP_SUBTITLE = 'Multi-Year Outage Coordination';
 
-/** The mark: a circuit between two busbars, laid over a highlight. */
+/** The mark: a calendar with an open switch. Same drawing as release/icons/gridhorizon.svg. */
 export function Brand() {
   return (
     <div className="brand">
-      <svg className="brand-mark" viewBox="0 0 44 44" fill="none" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d="M9 32V21l9-9h8l9 9v11" stroke="#c4b5a2" strokeWidth="10" />
-        <path d="M9 32V21l9-9h8l9 9v11" stroke="#49443c" strokeWidth="2" />
-        <path d="M3 35h13M28 35h13" stroke="#49443c" strokeWidth="3.4" />
+      <svg className="brand-mark" viewBox="235 235 780 780" fill="none" stroke="#726554" strokeLinecap="round" aria-hidden="true">
+        <rect x="259" y="341" width="732" height="653" rx="94" strokeWidth="42" />
+        <path d="M270 512H980" strokeWidth="40" strokeLinecap="butt" />
+        <path d="M444 263V385M807 263V385" strokeWidth="56" />
+        <circle cx="392.5" cy="776" r="49.5" strokeWidth="31" />
+        <circle cx="857.5" cy="776" r="49.5" strokeWidth="31" />
+        <path d="M443 775.5H540M806 775.5H705" strokeWidth="31" strokeLinecap="butt" />
+        <path d="M540 770L693 653" strokeWidth="31" />
+        <circle cx="541.5" cy="774" r="30" fill="#726554" stroke="none" />
+        <circle cx="704.5" cy="776" r="27" fill="#726554" stroke="none" />
       </svg>
       <div><strong>{APP_NAME}</strong><small>{APP_SUBTITLE}</small></div>
     </div>

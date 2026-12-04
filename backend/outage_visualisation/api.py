@@ -47,7 +47,7 @@ def create_app(workspace: Workspace, frontend: Optional[Path] = None, key: Optio
                port: int = 0, save: Optional[Callable[[str, bytes], bool]] = None) -> FastAPI:
     """``save`` is given by the own window, which has no downloads like a browser."""
     # no generated API documentation: its pages load scripts from the internet
-    app = FastAPI(title="MYOP-Outage-Visualisation (Outage Visualisation)", version=__version__,
+    app = FastAPI(title="GridHorizon – Multi-Year Outage Coordination", version=__version__,
                   docs_url=None, redoc_url=None, openapi_url=None)
     app.add_middleware(GZipMiddleware, minimum_size=10_000, compresslevel=1)
     app.add_middleware(Guard, max_body=MAX_BODY, key=key, port=port)
@@ -127,7 +127,7 @@ def create_app(workspace: Workspace, frontend: Optional[Path] = None, key: Optio
     @api.get("/template.xlsx")
     def template() -> Response:
         return Response(write_workbook(need_map()), media_type=_XLSX,
-                        headers={"Content-Disposition": 'attachment; filename="outage-visualisation-planvorlage.xlsx"'})
+                        headers={"Content-Disposition": 'attachment; filename="gridhorizon-planvorlage.xlsx"'})
 
     app.include_router(api)
     if frontend and (frontend / "index.html").exists():

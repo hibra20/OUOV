@@ -14,7 +14,7 @@ import webview
 from .server import PORT, Server
 from .workspace import Workspace
 
-TITLE = "MYOP-Outage-Visualisation (Outage Visualisation)"
+TITLE = "GridHorizon – Multi-Year Outage Coordination"
 
 
 class _Window:

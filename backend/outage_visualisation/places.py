@@ -6,7 +6,7 @@ import os
 import sys
 from pathlib import Path
 
-NAME = "MYOP-Outage-Visualisation"
+NAME = "GridHorizon"
 _PACKAGE = Path(__file__).resolve().parent
 _SOURCE = _PACKAGE.parents[1]  # the repository, when run from a checkout
 

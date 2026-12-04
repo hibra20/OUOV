@@ -98,7 +98,10 @@ jobs:
         working-directory: frontend
       - name: Packages of the desktop program
         if: matrix.what == 'desktop'
-        run: python -m pip install -c release/constraints.txt "./backend[desktop]" pyinstaller
+        run: |
+          python -m pip install -c release/constraints.txt "./backend[desktop]" pyinstaller
+          # only its dependencies are wanted: the program is packed from the sources, with the new version
+          python -m pip uninstall -y GridHorizon
       - name: Build and check the package
         shell: bash
         env:

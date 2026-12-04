@@ -3,7 +3,7 @@ requires = ["setuptools>=69"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "MYOP-Outage-Visualisation"
+name = "GridHorizon"
 dynamic = ["version"]
 description = "Highlights planned outages (FS), decommissioning (ABN) and commissioning (IBN) on schematic grid maps."
 requires-python = ">=3.12"
@@ -21,7 +21,7 @@ test = ["pytest>=8", "httpx>=0.27"]
 desktop = ["pywebview>=5"]
 
 [project.scripts]
-MYOP-Outage-Visualisation = "outage_visualisation.__main__:main"
+gridhorizon = "outage_visualisation.__main__:main"
 
 [tool.setuptools]
 packages = ["outage_visualisation"]

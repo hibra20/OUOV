@@ -167,7 +167,7 @@ export function App() {
         <div className="actions">
           {chooseFile('Karte laden', '.svg,image/svg+xml', async (file) => { showMap(await api.uploadMap(file)); showPlan(await api.plan()); })}
           {problems.length > 0 && <button className="problem-button" onClick={() => setShowProblems(true)}><Icon name="alert" />{problems.length} nicht darstellbar</button>}
-          {map && <button onClick={() => run(async () => download(await api.template(), 'outage-visualisation-planvorlage.xlsx'))}>Excel-Vorlage<Icon name="download" /></button>}
+          {map && <button onClick={() => run(async () => download(await api.template(), 'gridhorizon-planvorlage.xlsx'))}>Excel-Vorlage<Icon name="download" /></button>}
           {map && chooseFile('Plan importieren', '.xlsx', async (file) => showPlan(await api.uploadPlan(file)), true)}
           {plan && <button onClick={() => run(async () => { await api.closePlan(); showPlan(null); })}>Plan schließen</button>}
           {map && (

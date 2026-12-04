@@ -1,4 +1,6 @@
-# MYOP-Outage-Visualisation (Outage Visualisation)
+# GridHorizon
+
+**Multi-Year Outage Coordination**
 
 Hebt geplante Freischaltungen (FS), Außerbetriebnahmen (ABN), Inbetriebnahmen (IBN) und Projekte auf einer
 SVG-Netzkarte hervor. Der Plan kommt aus einer Excel-Datei.
@@ -13,9 +15,9 @@ installieren ist nichts, Administratorrechte werden nicht gebraucht.
 
 | Rechner | Datei | Start |
 |---|---|---|
-| Windows, eigenes Fenster | `…-windows-desktop.zip` | `MYOP-Outage-Visualisation.exe` |
+| Windows, eigenes Fenster | `…-windows-desktop.zip` | `GridHorizon.exe` |
 | Windows, im Browser | `…-windows-browser.zip` | `Starten.cmd` |
-| Mac mit Apple-Chip / Intel | `…-macos-arm64.zip` / `…-macos-x64.zip` | `MYOP-Outage-Visualisation.app`, im Browser: `Im Browser starten.command` |
+| Mac mit Apple-Chip / Intel | `…-macos-arm64.zip` / `…-macos-x64.zip` | `GridHorizon.app`, im Browser: `Im Browser starten.command` |
 
 Die Browser-Variante für Windows enthält keine eigene `.exe`, sondern das von der Python Software Foundation
 signierte Python. Sie ist der Ausweichweg, wo neue Programme gesperrt werden. Gekaufte Signaturzertifikate
@@ -23,8 +25,8 @@ gibt es nicht; Windows und macOS können beim ersten Start warnen (siehe `releas
 Desktop-Variante unter Windows braucht die WebView2-Laufzeit (auf Windows 11 vorhanden); fehlt sie, öffnet sich
 der Browser.
 
-Geladene Dateien liegen unter `%LOCALAPPDATA%\MYOP-Outage-Visualisation` bzw.
-`~/Library/Application Support/MYOP-Outage-Visualisation`, beim Start aus dem Quellcode unter `var/`.
+Geladene Dateien liegen unter `%LOCALAPPDATA%\GridHorizon` bzw.
+`~/Library/Application Support/GridHorizon`, beim Start aus dem Quellcode unter `var/`.
 
 Zum Ausprobieren: **Beispiel laden** (frei erfundenes Netz) oder die Dateien aus `beispiele/`.
 
@@ -40,18 +42,22 @@ Zum Ausprobieren: **Beispiel laden** (frei erfundenes Netz) oder die Dateien aus
 
 Voraussetzungen: Python ab 3.12 und Node.js. Nur beim ersten Einrichten werden Pakete aus dem Internet geladen.
 
-## Release veröffentlichen
+## Releases
 
-Mit einem Klick: auf GitHub **Actions → Release → Run workflow**, Versionsnummer eingeben (z. B. `1.0.0`).
-Oder per Tag:
+Jeder Push auf `main` veröffentlicht auf GitHub ein Release:
 
-```sh
-git tag v1.0.0 && git push origin v1.0.0
-```
+| Was du tust | Was entsteht |
+|---|---|
+| committen und pushen | **Dev-Release** (als „Pre-release“ markiert), z. B. `v1.2.1-dev.45` nach `v1.2.0` |
+| Version in `backend/outage_visualisation/__init__.py` hochzählen, committen, pushen | **Release**, z. B. `v1.3.0` |
+
+Von Hand geht es auch: **Actions → Release → Run workflow** (mit Versionsnummer), oder `git tag v1.3.0 && git push
+origin v1.3.0`. Mit `[skip ci]` in der Commit-Nachricht entsteht nichts. Mehrere Commits in einem Push ergeben ein
+Dev-Release für den neuesten Stand.
 
 GitHub testet, prüft die Abhängigkeiten auf bekannte Schwachstellen, baut alle Pakete, startet jedes zur
-Probe und legt das Release mit `SHA256SUMS.txt` an. Dieselben Schritte ohne Veröffentlichung laufen bei jedem
-Push auf `main` und jedem Pull Request (`ci.yml`), montags zusätzlich von selbst.
+Probe und legt das Release mit `SHA256SUMS.txt` an. Pull Requests durchlaufen dasselbe ohne Veröffentlichung
+(`ci.yml`), montags läuft es zusätzlich von selbst.
 
 Die Paketversionen stehen in `release/constraints.txt`, die Version und Prüfsumme des Windows-Pythons in
 `release/build.py`.
@@ -70,7 +76,7 @@ Die Paketversionen stehen in `release/constraints.txt`, die Version und Prüfsum
 |---|---|
 | Auf der Karte zeigen | 380 kV, 380/220 kV und 220 kV einzeln ein- und ausblenden („nur“ zeigt genau eine Ebene), dazu Freileitungen, Kabel, Trafos, Namen und Betreiber |
 | Planansicht | **Maßnahmen** hebt hervor. **Netzstand** entfernt zusätzlich, was am letzten Tag des Zeitraums außer Betrieb oder noch nicht in Betrieb ist |
-| Zeitplan (Gantt) | Die Achse reicht genau von **von** bis **bis**, gelistet sind nur Maßnahmen in diesem Zeitraum. Tag, Woche, Monat, Quartal, Jahr, Gesamt; ◀ ▶ blättert. Das Feld über den Namen filtert die Liste nach Nummer, Typ, Name oder Kennung; mehrere Suchen mit Komma trennen |
+| Zeitplan (Gantt) | Die Achse reicht genau von **von** bis **bis**, gelistet sind nur Maßnahmen in diesem Zeitraum. Tag, Woche, Monat, Quartal, Jahr, Gesamt; ◀ ▶ blättert. Der Filter über den Namen arbeitet wie in Excel: Maßnahmen suchen (Nummer, Typ, Name, Kennung; mehrere Suchen mit Komma), anhaken, OK |
 | Streifen „Gesamtplan“ | Klick verschiebt den Zeitraum, Ziehen wählt ihn neu |
 | Karte | Ziehen verschiebt, Mausrad zoomt, Klick wählt ein Betriebsmittel |
 | Details | Daten zur Auswahl, Maßnahmenliste, Hinweise, Importmeldungen |

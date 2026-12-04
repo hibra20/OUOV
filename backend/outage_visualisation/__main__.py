@@ -22,7 +22,7 @@ from .workspace import Workspace
 
 
 def _arguments(argv: list[str] | None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(prog="MYOP-Outage-Visualisation", description=__doc__,
+    parser = argparse.ArgumentParser(prog="GridHorizon", description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     how = parser.add_mutually_exclusive_group()
     how.add_argument("--browser", action="store_true", help="open in the default browser")

@@ -26,10 +26,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / "build"
 DIST = ROOT / "dist"
-NAME = "MYOP-Outage-Visualisation"
+NAME = "GridHorizon"
 VERSION_FILE = ROOT / "backend" / "outage_visualisation" / "__init__.py"
 WEB = ROOT / "frontend" / "dist"
 CONSTRAINTS = ROOT / "release" / "constraints.txt"
+ICONS = ROOT / "release" / "icons"
 
 # the official embeddable Python for Windows; its programs are signed by the Python Software Foundation
 EMBED_VERSION = "3.13.17"
@@ -116,7 +117,8 @@ def desktop(release: str) -> Path:
         "--name", NAME, "--distpath", work / "dist", "--workpath", work / "work", "--specpath", work,
         "--paths", ROOT / "backend", "--add-data", f"{WEB}{os.pathsep}outage_visualisation/web",
         "--collect-submodules", "uvicorn", "--collect-data", "tzdata",
-        *(["--osx-bundle-identifier", "de.myop.outagevisu"] if mac else []),
+        "--icon", ICONS / ("gridhorizon.ico" if windows else "gridhorizon.icns"),
+        *(["--osx-bundle-identifier", "de.gridhorizon.app"] if mac else []),
         ROOT / "release" / "entry.py")
     if windows:
         bundle = work / "dist" / NAME

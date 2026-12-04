@@ -1,32 +1,51 @@
-# Publish a release. One click: Actions > Release > Run workflow > version number.
-# Or push a tag: git tag v1.0.0 && git push origin v1.0.0
+# Every push to main publishes a release (see release/plan_version.py):
+#   version in backend/outage_visualisation/__init__.py counted up  ->  release vX.Y.Z
+#   any other push                                                   ->  dev release (pre-release)
+# A release can also be made by hand: Actions > Release > Run workflow, or by pushing a tag vX.Y.Z.
+# "[skip ci]" in a commit message publishes nothing.
 name: Release
 
 on:
   push:
+    branches: [main]
     tags: ["v*"]
   workflow_dispatch:
     inputs:
       version:
-        description: Version number, e.g. 1.0.0
-        required: true
+        description: "Version, e.g. 1.2.0 (empty: decided like a push)"
         type: string
+        default: ""
 
 permissions:
   contents: read
 
-concurrency:
-  group: release
-  cancel-in-progress: false
+# no concurrency group: GitHub would drop waiting runs, and every push shall get its release
 
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      kind: ${{ steps.plan.outputs.kind }}
+      previous: ${{ steps.plan.outputs.previous }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0 # with all tags
+          persist-credentials: false
+      - id: plan
+        env:
+          WANTED: ${{ inputs.version }}
+        run: python3 release/plan_version.py
+
   build:
+    needs: plan
     uses: ./.github/workflows/build.yml
     with:
-      version: ${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name }}
+      version: ${{ needs.plan.outputs.version }}
 
   publish:
-    needs: build
+    needs: [plan, build]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -42,21 +61,32 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          VERSION: ${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name }}
+          VERSION: ${{ needs.plan.outputs.version }}
+          KIND: ${{ needs.plan.outputs.kind }}
+          PREVIOUS: ${{ needs.plan.outputs.previous }}
         run: |
-          VERSION="${VERSION#v}"
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+            echo "::notice::v$VERSION gibt es schon; nichts zu veröffentlichen."
+            exit 0
+          fi
           cat > notes.md <<'NOTES'
           ## Herunterladen, entpacken, doppelklicken
 
           | Rechner | Datei | Start |
           |---|---|---|
-          | Windows, eigenes Fenster | `…-windows-desktop.zip` | `MYOP-Outage-Visualisation.exe` |
+          | Windows, eigenes Fenster | `…-windows-desktop.zip` | `GridHorizon.exe` |
           | Windows, im Browser (wenn neue Programme gesperrt werden) | `…-windows-browser.zip` | `Starten.cmd` |
-          | Mac mit Apple-Chip | `…-macos-arm64.zip` | `MYOP-Outage-Visualisation.app` |
-          | Mac mit Intel | `…-macos-x64.zip` | `MYOP-Outage-Visualisation.app` |
+          | Mac mit Apple-Chip | `…-macos-arm64.zip` | `GridHorizon.app` |
+          | Mac mit Intel | `…-macos-x64.zip` | `GridHorizon.app` |
 
           Keine Installation, keine Administratorrechte, keine Verbindung ins Netz. Die Pakete sind nicht
           signiert; Hinweise zu Warnungen beim ersten Start stehen in `LIESMICH.txt`.
           NOTES
-          gh release create "v$VERSION" dist/* --target "$GITHUB_SHA" --title "v$VERSION" \
-            --notes-file notes.md --generate-notes
+          if [ "$KIND" = dev ]; then
+            printf '\n**Entwicklungsstand** aus Commit %s. Nicht für den produktiven Einsatz.\n' "$GITHUB_SHA" >> notes.md
+            gh release create "v$VERSION" dist/* --target "$GITHUB_SHA" --title "Dev v$VERSION" \
+              --notes-file notes.md --prerelease --latest=false
+          else
+            gh release create "v$VERSION" dist/* --target "$GITHUB_SHA" --title "v$VERSION" \
+              --notes-file notes.md --generate-notes --latest ${PREVIOUS:+--notes-start-tag "$PREVIOUS"}
+          fi

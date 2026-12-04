@@ -53,6 +53,10 @@ export const STEPS: Step[] = [
     text: 'Den Zeitraum mit „von“ und „bis“ oder Tag bis Jahr wählen, mit ◀ ▶ blättern, im Streifen „Gesamtplan“ klicken oder ziehen. Der Knopf über den Namen filtert wie in Excel.',
   },
   {
+    target: 'simulate', title: 'Zeitsimulation',
+    text: 'Dieser Knopf durchläuft den Zeitraum des Zeitplans Schritt für Schritt; Karte und Details zeigen den jeweiligen Schritt. „Pause“ hält an, „Stopp“ zeigt wieder den ganzen Zeitraum. Schritt (Tag, Woche, Monat) und Tempo sind wählbar.',
+  },
+  {
     target: 'side', title: 'Details und Hinweise',
     text: 'Maßnahmen im Zeitraum, Hinweise wie Überschneidungen oder parallele Stromkreise und Meldungen zum Import. Nach Klick auf ein Betriebsmittel stehen oben seine Daten. Die Hinweise ersetzen keine Netzberechnung.',
   },

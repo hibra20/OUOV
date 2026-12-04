@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { STATUS_DE, dayNumber, isoDay, shift, showDay, showPeriod } from '../format';
 import { LIMITS } from '../layout';
+import { current, runs, type Simulation } from '../simulation';
 import { axisRange, extent, nameTexts, rowsInRange, ticks, weekends, type Range } from '../timescale';
 import type { Equipment, Measure, Meta, Plan, ViewFilter } from '../types';
 import { ColumnFilter, type Option } from './ColumnFilter';
@@ -16,6 +17,7 @@ interface Props {
   active: Set<number>; // positions of the measures in view
   selected: string | null;
   today: string;
+  simulation: Simulation | null;
   collapsed: boolean;
   names: number; // width of the name column
   namesMax: number;
@@ -86,8 +88,8 @@ function Marks({ marks, range: [first, end], width, colours }: {
 }
 
 /** The whole plan in one strip: shows where the window lies, and moves it. */
-function Overview({ meta, plan, full, shown, width, onWindow }: {
-  meta: Meta; plan: Plan; full: Range; shown: Range | null; width: number; onWindow: Props['onWindow'];
+function Overview({ meta, plan, full, shown, playhead, width, onWindow }: {
+  meta: Meta; plan: Plan; full: Range; shown: Range | null; playhead: Range | null; width: number; onWindow: Props['onWindow'];
 }) {
   const track = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<[number, number] | null>(null);
@@ -123,6 +125,7 @@ function Overview({ meta, plan, full, shown, width, onWindow }: {
       {ticks(range, width).map((t) => <span key={t.at} className="year" style={{ left: place(range, t.at, t.at).left }}>{fitting(t.label, range, t.at, width)}</span>)}
       <Marks marks={marks} range={range} width={width} colours={meta.colours} />
       {marked && <span className="tl-window" style={place(range, marked[0], marked[1])} />}
+      {playhead && <span className="playhead" style={place(range, playhead[0], playhead[1])} />}
     </div>
   );
 }
@@ -146,10 +149,12 @@ function Bar({ measure, range, width, color, title, onClick }: {
   );
 }
 
-export function Timeline({ meta, plan, elements, filter, active, selected, today, collapsed, names, namesMax, onNames, onCollapse, onWindow, onPick }: Props) {
+export function Timeline({ meta, plan, elements, filter, active, selected, today, simulation: sim, collapsed, names, namesMax, onNames, onCollapse, onWindow, onPick }: Props) {
   const full = useMemo(() => extent(plan), [plan]);
   const [axis, width] = useWidth();
-  const range = full ? axisRange(filter.start, filter.end, full) : null;
+  // while simulating, the axis shows what is walked through
+  const range: Range | null = full ? (sim ? [sim.from, sim.to] : axisRange(filter.start, filter.end, full)) : null;
+  const playhead = sim ? current(sim) : null;
   const [first, end] = range ?? [0, 0];
   const inWindow = useMemo(() => (end > first ? rowsInRange(plan, active, [first, end]) : []), [plan, active, first, end]);
   // the filter of the name column; it narrows this list only, the map keeps showing everything
@@ -212,7 +217,7 @@ export function Timeline({ meta, plan, elements, filter, active, selected, today
         <div className="tl-main">
           <div className="tl-row tl-over">
             <span className="tl-label">Gesamtplan</span>
-            <Overview meta={meta} plan={plan} full={full} shown={windowed ? range : null} width={width} onWindow={onWindow} />
+            <Overview meta={meta} plan={plan} full={full} shown={windowed ? range : null} playhead={playhead} width={width} onWindow={onWindow} />
           </div>
           <div className="tl-row tl-scale">
             <span className="tl-label tl-search">
@@ -230,6 +235,7 @@ export function Timeline({ meta, plan, elements, filter, active, selected, today
                   {weekends(range, width).map(([a, b]) => <span key={a} className="weekend" style={place(range, a, b)} />)}
                   {marks.map((t) => <span key={t.at} className="rule" style={{ left: place(range, t.at, t.at).left }} />)}
                   {now >= range[0] && now < range[1] && <span className="today" style={{ left: place(range, now, now).left }} title="heute" />}
+                  {playhead && <span className="playhead" style={place(range, playhead[0], playhead[1])} />}
                 </div>
               </div>
               <Growing as="div" items={rows} resetKey={rows} render={(i) => {
@@ -239,7 +245,7 @@ export function Timeline({ meta, plan, elements, filter, active, selected, today
                 const title = `${m.type} ${m.id} · ${STATUS_DE[m.status] ?? m.status}\n${showPeriod(m.start, m.end)}\n${what}${m.reason ? `\n${m.reason}` : ''}`;
                 const pick = () => onPick(ids, i);
                 return (
-                  <div className={`tl-row item${selected && ids.includes(selected) ? ' selected' : ''}`}>
+                  <div className={`tl-row item${selected && ids.includes(selected) ? ' selected' : ''}${sim && runs(sim, m.start, m.end) ? ' running' : ''}`}>
                     <button className="tl-name" onClick={pick} title={title}>
                       <i style={{ background: meta.colours[m.type] }} />
                       <code>{m.id}</code>

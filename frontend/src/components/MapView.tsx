@@ -18,6 +18,7 @@ interface Props {
   focus: Focus | null;
   onSelect: (id: string | null) => void;
   svgRef: React.RefObject<SVGSVGElement | null>;
+  children?: React.ReactNode; // controls that lie on the map
 }
 
 const RING_OFFSETS: [number, number][] = [[0, 0], ...[4, 9].flatMap((r) =>
@@ -39,7 +40,7 @@ export function selectable(elements: Map<string, Equipment>, id: string): string
   return element.type === 'SKZ' && element.parent ? element.parent : id;
 }
 
-export function MapView({ map, caption, elements, scene, drawing, selected, focus, onSelect, svgRef }: Props) {
+export function MapView({ map, caption, elements, scene, drawing, selected, focus, onSelect, svgRef, children }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const [hover, setHover] = useState('');
   const [ready, setReady] = useState(0);
@@ -131,6 +132,7 @@ export function MapView({ map, caption, elements, scene, drawing, selected, focu
       </div>
       <div className="map-caption"><b>{map.title}</b><small>{caption}</small></div>
       {hover && <div className="map-status">{hover}</div>}
+      {children}
     </div>
   );
 }

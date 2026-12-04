@@ -90,6 +90,7 @@ Beispielnetz an.
 | Planansicht | **Maßnahmen** hebt hervor. **Netzstand** entfernt zusätzlich, was am letzten Tag des Zeitraums außer Betrieb oder noch nicht in Betrieb ist |
 | Zeitplan (Gantt) | Die Achse reicht genau von **von** bis **bis**, gelistet sind nur Maßnahmen in diesem Zeitraum. Tag, Woche, Monat, Quartal, Jahr, Gesamt; ◀ ▶ blättert. Der Filter über den Namen arbeitet wie in Excel: Maßnahmen suchen (Nummer, Typ, Name, Kennung; mehrere Suchen mit Komma), anhaken, OK |
 | Streifen „Gesamtplan“ | Klick verschiebt den Zeitraum, Ziehen wählt ihn neu |
+| Zeitsimulation (unten auf der Karte) | Durchläuft den Zeitraum von **von** bis **bis** je Tag, Woche oder Monat; Karte und Details zeigen den jeweiligen Schritt, der Zeitplan markiert ihn. **Pause** hält an, **Weiter** setzt fort, **Stopp** zeigt wieder den ganzen Zeitraum. Ist der Zeitraum nur einen Schritt lang, läuft sie bis zum Ende des Plans. Ein anderer Zeitraum, Plan oder eine andere Karte beendet sie |
 | Karte | Ziehen verschiebt, Mausrad zoomt, Klick wählt ein Betriebsmittel |
 | Details | Daten zur Auswahl, Maßnahmenliste, Hinweise, Importmeldungen |
 

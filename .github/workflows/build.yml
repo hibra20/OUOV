@@ -119,7 +119,7 @@ jobs:
         env:
           VERSION: ${{ inputs.version }}
         run: python release/build.py ${{ matrix.what }} ${VERSION:+--version "$VERSION"}
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.name }}
           path: dist/GridHorizon-*

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { dayNumber, isoDay } from './format';
-import { axisRange, defaultWindow, isoWeek, rowsInRange, ticks, weekends } from './timescale';
-import type { Measure, Plan } from './types';
+import { axisRange, defaultWindow, isoWeek, matchName, nameTexts, rowsInRange, ticks, weekends } from './timescale';
+import type { Equipment, Measure, Plan } from './types';
 
 const measure = (id: string, start: string, end: string | null) =>
   ({ id, type: end ? 'FS' : 'IBN', status: 'Confirmed', start, end, targets: [] }) as unknown as Measure;
@@ -54,5 +54,41 @@ describe('time axis', () => {
     const spans = weekends(axisRange('2027-03-07', '2027-03-14', [0, 1]), 600);
     expect(spans.map(([a, b]) => [isoDay(a), b - a])).toEqual([['2027-03-07', 1], ['2027-03-13', 2]]);
     expect(weekends(axisRange('2027-01-01', '2027-12-31', [0, 1]), 600)).toEqual([]);
+  });
+});
+
+describe('filter of the name column', () => {
+  const on = (id: string, ...targets: string[]) =>
+    ({ ...measure(id, '2027-03-01T07:00:00+01:00', null), type: id.split('-')[0] as Measure['type'], targets: targets.map((element_id) => ({ element_id, row: 2 })) });
+  const elements = new Map([
+    ['SK-1', { id: 'SK-1', code: 'SK-380-1', name: 'Nordhafen – Weidenfeld 1' }],
+    ['TR-2', { id: 'TR-2', code: 'TR-2', name: 'Steinbrück · Transformator' }],
+  ] as unknown as [string, Equipment][]);
+  const texts = nameTexts(plan(on('FS-2027-001', 'SK-1'), on('FS-2027-002', 'TR-2'), on('IBN-7', 'SK-1', 'TR-2'), on('FS-9', 'weg')), elements);
+  const found = (query: string) => texts.map((text, i) => (matchName(text, query) ? i : -1)).filter((i) => i >= 0);
+
+  it('looks at the number of the measure and at the names and ids of its equipment', () => {
+    expect(found('2027-002')).toEqual([1]);
+    expect(found('weidenfeld')).toEqual([0, 2]);
+    expect(found('sk-380')).toEqual([0, 2]);
+    expect(found('weg')).toEqual([3]); // not in the map: its id is what the column shows
+  });
+
+  it('wants every word, in any order and case', () => {
+    expect(found('  WEIDENFELD fs ')).toEqual([0]);
+    expect(found('steinbrück ibn')).toEqual([2]);
+    expect(found('nordhafen xyz')).toEqual([]);
+  });
+
+  it('shows several at once, separated by comma or semicolon', () => {
+    expect(found('2027-001, 2027-002')).toEqual([0, 1]);
+    expect(found('weidenfeld fs; steinbrück ibn')).toEqual([0, 2]);
+    expect(found('2027-002,')).toEqual([1]); // still being typed
+    expect(found('xyz, weg')).toEqual([3]);
+  });
+
+  it('keeps everything while nothing is typed', () => {
+    expect(found('   ')).toEqual([0, 1, 2, 3]);
+    expect(found(' , ; ')).toEqual([0, 1, 2, 3]);
   });
 });

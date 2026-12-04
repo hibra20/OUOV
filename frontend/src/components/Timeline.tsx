@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { STATUS_DE, dayNumber, isoDay, shift, showDay, showPeriod } from '../format';
 import { LIMITS } from '../layout';
-import { axisRange, extent, rowsInRange, ticks, weekends, type Range } from '../timescale';
+import { axisRange, extent, matchName, nameTexts, rowsInRange, ticks, weekends, type Range } from '../timescale';
 import type { Equipment, Measure, Meta, Plan, ViewFilter } from '../types';
+import { Growing } from './Growing';
 import { Liquid } from './Liquid';
 import { Splitter } from './Splitter';
 
@@ -61,6 +62,27 @@ const place = ([first, end]: Range, from: number, to: number) => ({
   width: `${(Math.max(to - from, 0) / (end - first)) * 100}%`,
 });
 
+/** One short stroke per measure. Painted, not built from elements: a plan has thousands. */
+function Marks({ marks, range: [first, end], width, colours }: {
+  marks: { type: Measure['type']; from: number; to: number }[]; range: Range; width: number; colours: Meta['colours'];
+}) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const target = canvas.current!;
+    const scale = window.devicePixelRatio || 1;
+    target.width = Math.round(width * scale);
+    target.height = Math.round(34 * scale);
+    const context = target.getContext('2d');
+    if (!context) return;
+    context.scale(scale, scale);
+    marks.forEach((m, i) => {
+      context.fillStyle = colours[m.type];
+      context.fillRect(((m.from - first) / (end - first)) * width, 3 + (i % 4) * 4, Math.max(((m.to - m.from) / (end - first)) * width, 3), 3);
+    });
+  }, [marks, first, end, width, colours]);
+  return <canvas ref={canvas} aria-hidden="true" />;
+}
+
 /** The whole plan in one strip: shows where the window lies, and moves it. */
 function Overview({ meta, plan, full, shown, width, onWindow }: {
   meta: Meta; plan: Plan; full: Range; shown: Range | null; width: number; onWindow: Props['onWindow'];
@@ -76,7 +98,7 @@ function Overview({ meta, plan, full, shown, width, onWindow }: {
   };
   const from = (day: number) => onWindow(isoDay(day), isoDay(day + length - 1));
   const marked = drag ? [Math.min(...drag), Math.max(...drag) + 1] : shown;
-  const marks = useMemo(() => plan.measures.map((m, i) => ({ i, type: m.type, from: dayNumber(m.start), to: dayNumber(m.end ?? m.start) })), [plan]);
+  const marks = useMemo(() => plan.measures.map((m) => ({ type: m.type, from: dayNumber(m.start), to: dayNumber(m.end ?? m.start) })), [plan]);
   return (
     <div ref={track} className="tl-track overview" role="slider" tabIndex={0} aria-label="Zeitraum im Gesamtplan"
       aria-valuemin={range[0]} aria-valuemax={range[1]} aria-valuenow={shown?.[0] ?? range[0]}
@@ -97,7 +119,7 @@ function Overview({ meta, plan, full, shown, width, onWindow }: {
       }}
       onPointerCancel={() => setDrag(null)}>
       {ticks(range, width).map((t) => <span key={t.at} className="year" style={{ left: place(range, t.at, t.at).left }}>{fitting(t.label, range, t.at, width)}</span>)}
-      {marks.map((m) => <i key={m.i} style={{ ...place(range, m.from, m.to), top: `${3 + (m.i % 4) * 4}px`, background: meta.colours[m.type] }} />)}
+      <Marks marks={marks} range={range} width={width} colours={meta.colours} />
       {marked && <span className="tl-window" style={place(range, marked[0], marked[1])} />}
     </div>
   );
@@ -126,10 +148,18 @@ export function Timeline({ meta, plan, elements, filter, active, selected, today
   const full = useMemo(() => extent(plan), [plan]);
   const [axis, width] = useWidth();
   const range = full ? axisRange(filter.start, filter.end, full) : null;
-  const rows = range ? rowsInRange(plan, active, range) : [];
+  const [first, end] = range ?? [0, 0];
+  const inWindow = useMemo(() => (end > first ? rowsInRange(plan, active, [first, end]) : []), [plan, active, first, end]);
+  // the filter of the name column; it narrows this list only, the map keeps showing everything
+  const [query, setQuery] = useState('');
+  useEffect(() => setQuery(''), [plan]);
+  const texts = useMemo(() => nameTexts(plan, elements), [plan, elements]);
+  const searching = query.trim() !== '';
+  const rows = useMemo(() => (searching ? inWindow.filter((i) => matchName(texts[i], query)) : inWindow), [inWindow, texts, query, searching]);
   const windowed = Boolean(filter.start || filter.end);
   const length = range ? range[1] - range[0] : 30;
-  const anchor = filter.start ?? plan.measures.map((m) => m.start.slice(0, 10)).sort()[0] ?? today;
+  const sorted = useMemo(() => [...plan.measures].sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0)), [plan]);
+  const anchor = filter.start ?? sorted[0]?.start.slice(0, 10) ?? today;
 
   const span = (days: number) => onWindow(anchor, shift(anchor, days - 1));
   const step = (direction: number) => {
@@ -139,11 +169,15 @@ export function Timeline({ meta, plan, elements, filter, active, selected, today
   const setFrom = (value: string) => onWindow(value || null, filter.end && value > filter.end ? shift(value, length - 1) : filter.end);
   const setTo = (value: string) => onWindow(filter.start && value && value < filter.start ? value : filter.start, value || null);
   // where to go when the window holds nothing: the next measure after it, else the last before
-  const sorted = [...plan.measures].sort((a, b) => a.start.localeCompare(b.start));
-  const next = range && (sorted.find((m) => dayNumber(m.start) >= range[1]) ?? [...sorted].reverse().find((m) => dayNumber(m.end ?? m.start) < range[0]));
+  const candidates = useMemo(() => {
+    if (!searching) return sorted;
+    const hit = new Set(plan.measures.filter((_, i) => matchName(texts[i], query)));
+    return sorted.filter((m) => hit.has(m));
+  }, [plan, sorted, texts, query, searching]);
+  const next = range && (candidates.find((m) => dayNumber(m.start) >= range[1]) ?? [...candidates].reverse().find((m) => dayNumber(m.end ?? m.start) < range[0]));
 
-  const count = new Set(rows.map((i) => plan.measures[i].id)).size;
-  const total = new Set(plan.measures.map((m) => m.id)).size;
+  const count = useMemo(() => new Set(rows.map((i) => plan.measures[i].id)).size, [plan, rows]);
+  const total = useMemo(() => new Set(plan.measures.map((m) => m.id)).size, [plan]);
   const now = dayNumber(today) + 0.5;
   const marks = range ? ticks(range, width) : [];
 
@@ -171,7 +205,12 @@ export function Timeline({ meta, plan, elements, filter, active, selected, today
             <Overview meta={meta} plan={plan} full={full} shown={windowed ? range : null} width={width} onWindow={onWindow} />
           </div>
           <div className="tl-row tl-scale">
-            <span className="tl-label" title="Maßnahmen, die in den Zeitraum fallen und zu den Filtern passen"><b>{count}</b> von {total} im Zeitraum</span>
+            <span className="tl-label tl-search">
+              <input type="search" value={query} placeholder="Name, ID – mehrere mit Komma" aria-label="Maßnahmen im Zeitplan nach Name oder ID filtern"
+                title="Mehrere gleichzeitig: mit Komma trennen, z. B. FS-2027-001, Erlenbach. Mehrere Wörter ohne Komma müssen alle vorkommen."
+                onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && setQuery('')} />
+              <span title={`${count} von ${total} Maßnahmen: im Zeitraum, passend zu den Filtern${searching ? ' und zur Suche' : ''}`}><b>{count}</b>/{total}</span>
+            </span>
             <div ref={axis} className="tl-track axis">
               {marks.map((t) => <span key={t.at} className="tick" style={{ left: place(range, t.at, t.at).left }}>{fitting(t.label, range, t.at, width)}</span>)}
             </div>
@@ -185,14 +224,14 @@ export function Timeline({ meta, plan, elements, filter, active, selected, today
                   {now >= range[0] && now < range[1] && <span className="today" style={{ left: place(range, now, now).left }} title="heute" />}
                 </div>
               </div>
-              {rows.map((i) => {
+              <Growing as="div" items={rows} resetKey={`${first} ${end} ${plan.imported_at} ${query}`} render={(i) => {
                 const m = plan.measures[i];
                 const ids = m.targets.map((t) => t.element_id);
                 const what = ids.map((id) => elements.get(id)?.name ?? id).join(', ');
                 const title = `${m.type} ${m.id} · ${STATUS_DE[m.status] ?? m.status}\n${showPeriod(m.start, m.end)}\n${what}${m.reason ? `\n${m.reason}` : ''}`;
                 const pick = () => onPick(ids, i);
                 return (
-                  <div key={i} className={`tl-row item${selected && ids.includes(selected) ? ' selected' : ''}`}>
+                  <div className={`tl-row item${selected && ids.includes(selected) ? ' selected' : ''}`}>
                     <button className="tl-name" onClick={pick} title={title}>
                       <i style={{ background: meta.colours[m.type] }} />
                       <code>{m.id}</code>
@@ -203,10 +242,11 @@ export function Timeline({ meta, plan, elements, filter, active, selected, today
                     </div>
                   </div>
                 );
-              })}
+              }} />
               {rows.length === 0 && (
                 <p className="tl-none">
-                  Keine Maßnahme in diesem Zeitraum, die zu den Filtern passt.
+                  {searching ? `Keine Maßnahme in diesem Zeitraum passt zu „${query.trim()}“.` : 'Keine Maßnahme in diesem Zeitraum, die zu den Filtern passt.'}
+                  {searching && <button onClick={() => setQuery('')}>Suche löschen</button>}
                   {next && <button onClick={() => { const day = next.start.slice(0, 10); onWindow(day, shift(day, length - 1)); }}>Zu {next.id} springen</button>}
                 </p>
               )}

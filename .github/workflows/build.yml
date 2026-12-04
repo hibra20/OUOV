@@ -1,0 +1,111 @@
+# Tests, security checks and packages. Called by ci.yml and release.yml.
+name: Build
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: Release number written into the packages (empty = as in the sources)
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+env:
+  PYTHON_VERSION: "3.13"
+  NODE_VERSION: "26"
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - uses: actions/setup-node@v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: python -m pip install -c release/constraints.txt -e "./backend[test]"
+      - run: python -m pytest -q
+        working-directory: backend
+      - run: npm ci --no-fund
+        working-directory: frontend
+      - run: npm test
+        working-directory: frontend
+      - run: npm run build
+        working-directory: frontend
+
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - uses: actions/setup-node@v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Python packages with known vulnerabilities
+        run: |
+          python -m venv /tmp/app
+          /tmp/app/bin/pip install --upgrade pip
+          /tmp/app/bin/pip install -c release/constraints.txt "./backend[desktop]"
+          python -m pip install pip-audit
+          pip-audit --path "$(/tmp/app/bin/python -c 'import sysconfig; print(sysconfig.get_path("purelib"))')"
+      - name: npm packages with known vulnerabilities
+        run: npm audit --audit-level=high
+        working-directory: frontend
+
+  package:
+    needs: [test, audit]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, what: windows-browser, name: windows-browser }
+          - { os: windows-latest, what: desktop, name: windows-desktop }
+          - { os: macos-latest, what: desktop, name: macos-arm64 }
+          - { os: macos-15-intel, what: desktop, name: macos-x64 }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - uses: actions/setup-node@v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Build the interface
+        run: |
+          npm ci --no-fund
+          npm run build
+        working-directory: frontend
+      - name: Packages of the desktop program
+        if: matrix.what == 'desktop'
+        run: python -m pip install -c release/constraints.txt "./backend[desktop]" pyinstaller
+      - name: Build and check the package
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+        run: python release/build.py ${{ matrix.what }} ${VERSION:+--version "$VERSION"}
+      - uses: actions/upload-artifact@v6
+        with:
+          name: ${{ matrix.name }}
+          path: dist/*.zip
+          if-no-files-found: error

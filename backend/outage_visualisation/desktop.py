@@ -1,0 +1,57 @@
+"""The program in its own window instead of a browser tab (needs pywebview).
+
+The page gets no bridge into Python; its one extra wish, saving an export, goes through the
+local server, which asks the user for the place in a native dialog.
+"""
+
+from __future__ import annotations
+
+import time
+from pathlib import Path
+
+import webview
+
+from .server import PORT, Server
+from .workspace import Workspace
+
+TITLE = "MYOP-Outage-Visualisation (Outage Visualisation)"
+
+
+class _Window:
+    def __init__(self) -> None:
+        self.view = None
+
+    def save(self, filename: str, data: bytes) -> bool:
+        """Store an export where the user says. The page never chooses the folder."""
+        chosen = self.view.create_file_dialog(webview.FileDialog.SAVE, save_filename=filename)
+        if not chosen:
+            return False
+        Path(chosen if isinstance(chosen, str) else chosen[0]).write_bytes(data)
+        return True
+
+
+def _check(view, server: Server, outcome: list) -> None:
+    """Self test: the interface came up in the window."""
+    try:
+        deadline = time.monotonic() + 45
+        while not server.page_seen and time.monotonic() < deadline:
+            time.sleep(0.1)
+        outcome.append(server.page_seen)
+    finally:
+        view.destroy()
+
+
+def run(workspace: Workspace, port: int = PORT, selftest: bool = False) -> bool:
+    """Show the window until it is closed. For the self test: whether the page came up."""
+    window = _Window()
+    server = Server(workspace, port=port, save=window.save)
+    server.start()
+    window.view = webview.create_window(TITLE, server.address, width=1440, height=900, min_size=(900, 600),
+                                        text_select=True, hidden=selftest)
+    outcome: list = []
+    try:
+        webview.start(_check if selftest else None, (window.view, server, outcome) if selftest else None,
+                      private_mode=False, storage_path=str(workspace.root / "fenster"))
+    finally:
+        server.stop()
+    return not selftest or outcome == [True]

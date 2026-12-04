@@ -1,15 +1,17 @@
 """HTTP interface for the browser. Meant for the local machine only.
 
 Changing requests need the header ``X-Outage-Visualisation-Client``: another web page cannot send it without
-a CORS permission, which this server never gives. Unknown host names are refused.
+a CORS permission, which this server never gives. Unknown host names are refused. Size
+limit, session key and response headers are in ``security``.
 """
 
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Optional
+from typing import Callable, Optional
 
-from fastapi import APIRouter, Depends, FastAPI, File, Header, HTTPException, Response, UploadFile
+from fastapi import APIRouter, Depends, FastAPI, File, Header, HTTPException, Request, Response, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
@@ -19,11 +21,13 @@ from .demo import demo_map, demo_plan
 from .excel import PlanError, write_workbook
 from .model import COLOURS, MEASURE_STATUSES, Plan
 from .scene import Scene, ViewFilter, compute
+from .security import Guard
 from .svg_map import MapError
-from .workspace import Workspace
+from .workspace import Workspace, safe_name
 
 MAX_MAP = 30 * 1024 * 1024
 MAX_PLAN = 10 * 1024 * 1024
+MAX_BODY = MAX_MAP + 1024 * 1024  # the file plus the envelope of the upload
 _XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
@@ -39,10 +43,16 @@ async def _read(upload: UploadFile, limit: int) -> bytes:
     return data
 
 
-def create_app(workspace: Workspace, frontend: Optional[Path] = None) -> FastAPI:
-    app = FastAPI(title="MYOP-Outage-Visu (Outage Visualisation)", version=__version__)
-    app.add_middleware(GZipMiddleware, minimum_size=10_000)
-    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "testserver"])
+def create_app(workspace: Workspace, frontend: Optional[Path] = None, key: Optional[str] = None,
+               port: int = 0, save: Optional[Callable[[str, bytes], bool]] = None) -> FastAPI:
+    """``save`` is given by the own window, which has no downloads like a browser."""
+    # no generated API documentation: its pages load scripts from the internet
+    app = FastAPI(title="MYOP-Outage-Visualisation (Outage Visualisation)", version=__version__,
+                  docs_url=None, redoc_url=None, openapi_url=None)
+    app.add_middleware(GZipMiddleware, minimum_size=10_000, compresslevel=1)
+    app.add_middleware(Guard, max_body=MAX_BODY, key=key, port=port)
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
+    app.state.page_seen = False
     api = APIRouter(prefix="/api")
 
     def need_map():
@@ -62,7 +72,14 @@ def create_app(workspace: Workspace, frontend: Optional[Path] = None) -> FastAPI
 
     @api.get("/meta")
     def meta() -> dict:
-        return {"statuses": list(MEASURE_STATUSES), "colours": COLOURS}
+        app.state.page_seen = True  # only the running interface asks for this
+        return {"statuses": list(MEASURE_STATUSES), "colours": COLOURS, "window": save is not None}
+
+    if save is not None:
+        @api.post("/save", dependencies=[Depends(_client)])
+        async def store(name: str, request: Request) -> dict:
+            data = await request.body()
+            return {"saved": await run_in_threadpool(save, safe_name(name), data)}
 
     @api.get("/map")
     def get_map() -> dict:

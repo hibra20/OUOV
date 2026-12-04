@@ -222,7 +222,7 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 
-# MYOP-Outage-Visu
+# MYOP-Outage-Visualisation
 .DS_Store
 .env.*
 !.env.example

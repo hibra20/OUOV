@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { Issue } from '../types';
+import { Growing } from './Growing';
 
 interface Props {
   filename: string;
@@ -15,11 +16,11 @@ function Table({ rows }: { rows: Issue[] }) {
     <table className="issues">
       <thead><tr><th>Maßnahme / Projekt</th><th>Betriebsmittel</th><th>Grund</th><th>Blatt, Zeile</th></tr></thead>
       <tbody>
-        {rows.map((i, n) => (
-          <tr key={n} className="error">
+        <Growing as="tr" items={rows} resetKey={rows.length} render={(i) => (
+          <tr className="error">
             <td><code>{i.entry ?? '–'}</code></td><td><code>{i.reference}</code></td><td>{REASON[i.kind!]}</td><td>{i.sheet}, {i.row}</td>
           </tr>
-        ))}
+        )} />
       </tbody>
     </table>
   );

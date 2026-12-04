@@ -6,7 +6,7 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+async function send(path: string, init: RequestInit = {}): Promise<Response> {
   const headers = new Headers(init.headers);
   headers.set('X-Outage-Visualisation-Client', 'web');
   const response = await fetch(`/api${path}`, { ...init, headers });
@@ -15,6 +15,11 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     const detail = typeof body?.detail === 'string' ? body.detail : `Anfrage fehlgeschlagen (${response.status}).`;
     throw new ApiError(response.status, detail);
   }
+  return response;
+}
+
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const response = await send(path, init);
   return (response.status === 204 ? undefined : await response.json()) as T;
 }
 
@@ -42,6 +47,9 @@ export const api = {
   uploadPlan: (file: File) => upload<Plan>('/plan', file),
   closePlan: () => request<void>('/plan', { method: 'DELETE' }),
   demo: () => request<MapData>('/demo', { method: 'POST' }),
+  template: () => send('/template.xlsx').then((response) => response.blob()),
+  save: (name: string, content: Blob) =>
+    request<{ saved: boolean }>(`/save?name=${encodeURIComponent(name)}`, { method: 'POST', body: content }),
   scene: (view: ViewFilter, signal: AbortSignal) =>
     request<Scene>('/scene', {
       method: 'POST',

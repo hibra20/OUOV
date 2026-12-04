@@ -1,6 +1,19 @@
+import { api } from './api';
 import { exportSvg } from './map/mapScene';
 
-export function download(blob: Blob, filename: string) {
+let ownWindow = false;
+
+/** In its own window (see backend desktop.py) there are no downloads; the program saves. */
+export function saveThroughProgram(value: boolean) {
+  ownWindow = value;
+}
+
+/** Hand a file to the user: the window asks where to put it, a browser downloads it. */
+export async function download(blob: Blob, filename: string) {
+  if (ownWindow) {
+    await api.save(filename, blob);
+    return;
+  }
   const link = document.createElement('a');
   link.href = URL.createObjectURL(blob);
   link.download = filename;

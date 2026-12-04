@@ -10,7 +10,11 @@ CLIENT = {"X-Outage-Visualisation-Client": "test"}
 
 @pytest.fixture()
 def client(tmp_path):
-    return TestClient(create_app(Workspace(tmp_path)))
+    return local(tmp_path)
+
+
+def local(root):
+    return TestClient(create_app(Workspace(root)), base_url="http://127.0.0.1")
 
 
 def upload(client, path, name, data):
@@ -44,10 +48,10 @@ def test_a_refused_file_leaves_the_loaded_one_in_place(client):
 
 
 def test_map_and_plan_survive_a_restart_and_imports_are_kept(tmp_path):
-    first = TestClient(create_app(Workspace(tmp_path)))
+    first = local(tmp_path)
     first.post("/api/demo", headers=CLIENT)
     before = first.get("/api/plan").json()
-    second = TestClient(create_app(Workspace(tmp_path)))
+    second = local(tmp_path)
     assert second.get("/api/plan").json() == before
     assert second.delete("/api/plan", headers=CLIENT).status_code == 204
     assert second.get("/api/plan").json() is None

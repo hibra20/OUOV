@@ -17,7 +17,7 @@ from .model import TIMEZONE, Plan
 from .svg_map import MapError, MapIndex, load_map
 
 
-def _safe(name: str) -> str:
+def safe_name(name: str) -> str:
     return re.sub(r"[^\w.\- ]+", "_", Path(name).name)[-100:] or "datei"
 
 
@@ -65,7 +65,7 @@ class Workspace:
 
     def _archive(self, filename: str, data: bytes) -> None:
         stamp = datetime.now(TIMEZONE).strftime("%Y%m%d-%H%M%S-%f")
-        (self.root / "history" / f"{stamp}-{_safe(filename)}").write_bytes(data)
+        (self.root / "history" / f"{stamp}-{safe_name(filename)}").write_bytes(data)
 
     def set_map(self, data: bytes, filename: str) -> None:
         svg, index = load_map(data)  # raises before anything changes
@@ -78,7 +78,7 @@ class Workspace:
     def set_plan(self, data: bytes, filename: str) -> Plan:
         if self.index is None:
             raise PlanError("Zuerst eine Netzkarte laden.")
-        plan = read_plan(data, _safe(filename), self.index)
+        plan = read_plan(data, safe_name(filename), self.index)
         self._archive(filename, data)
         _replace(self._plan_file, data)
         _replace(self._plan_meta, json.dumps(

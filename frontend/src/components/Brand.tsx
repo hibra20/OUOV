@@ -10,7 +10,7 @@ export function Icon({ name }: { name: keyof typeof PATHS }) {
   return <svg className="icon" viewBox="0 0 20 20" aria-hidden="true"><path d={PATHS[name]} /></svg>;
 }
 
-export const APP_NAME = 'MYOP-Outage-Visu';
+export const APP_NAME = 'MYOP-Outage-Visualisation';
 export const APP_SUBTITLE = '(Outage Visualisation)';
 
 /** The mark: a circuit between two busbars, laid over a highlight. */

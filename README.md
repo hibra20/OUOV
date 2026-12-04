@@ -1,4 +1,4 @@
-# MYOP-Outage-Visu (Outage Visualisation)
+# MYOP-Outage-Visualisation (Outage Visualisation)
 
 Hebt geplante Freischaltungen (FS), Außerbetriebnahmen (ABN), Inbetriebnahmen (IBN) und Projekte auf einer
 SVG-Netzkarte hervor. Der Plan kommt aus einer Excel-Datei.
@@ -8,17 +8,53 @@ Schaltfreigabe. Die Hinweise sind aus der Zeichnung abgeleitet und ersetzen kein
 
 ## Starten
 
-```sh
-./start.sh                      # danach http://127.0.0.1:8000 öffnen
-./start.sh --port 8100          # anderer Port
-./start.sh --map karte.svg      # Karte gleich beim Start laden
-./start.sh --workspace ordner   # geladene Dateien woanders ablegen (Standard: var/)
-```
+Auf der Release-Seite die passende ZIP-Datei herunterladen, vollständig entpacken, doppelklicken. Zu
+installieren ist nichts, Administratorrechte werden nicht gebraucht.
 
-Voraussetzungen: Python 3 und Node.js. Beim ersten Start richtet das Skript die Python-Umgebung (`.venv`)
-und die Node-Pakete ein; dafür ist eine Internetverbindung nötig.
+| Rechner | Datei | Start |
+|---|---|---|
+| Windows, eigenes Fenster | `…-windows-desktop.zip` | `MYOP-Outage-Visualisation.exe` |
+| Windows, im Browser | `…-windows-browser.zip` | `Starten.cmd` |
+| Mac mit Apple-Chip / Intel | `…-macos-arm64.zip` / `…-macos-x64.zip` | `MYOP-Outage-Visualisation.app`, im Browser: `Im Browser starten.command` |
+
+Die Browser-Variante für Windows enthält keine eigene `.exe`, sondern das von der Python Software Foundation
+signierte Python. Sie ist der Ausweichweg, wo neue Programme gesperrt werden. Gekaufte Signaturzertifikate
+gibt es nicht; Windows und macOS können beim ersten Start warnen (siehe `release/LIESMICH.txt`). Die
+Desktop-Variante unter Windows braucht die WebView2-Laufzeit (auf Windows 11 vorhanden); fehlt sie, öffnet sich
+der Browser.
+
+Geladene Dateien liegen unter `%LOCALAPPDATA%\MYOP-Outage-Visualisation` bzw.
+`~/Library/Application Support/MYOP-Outage-Visualisation`, beim Start aus dem Quellcode unter `var/`.
 
 Zum Ausprobieren: **Beispiel laden** (frei erfundenes Netz) oder die Dateien aus `beispiele/`.
+
+### Aus dem Quellcode
+
+```sh
+./start.sh                      # richtet ein und öffnet den Browser
+./start.sh --port 8100          # anderer Port (Standard: 47615, sonst ein freier)
+./start.sh --map karte.svg      # Karte gleich beim Start laden
+./start.sh --workspace ordner   # geladene Dateien woanders ablegen
+./start.sh --no-browser         # nur die Adresse ausgeben
+```
+
+Voraussetzungen: Python ab 3.12 und Node.js. Nur beim ersten Einrichten werden Pakete aus dem Internet geladen.
+
+## Release veröffentlichen
+
+Mit einem Klick: auf GitHub **Actions → Release → Run workflow**, Versionsnummer eingeben (z. B. `1.0.0`).
+Oder per Tag:
+
+```sh
+git tag v1.0.0 && git push origin v1.0.0
+```
+
+GitHub testet, prüft die Abhängigkeiten auf bekannte Schwachstellen, baut alle Pakete, startet jedes zur
+Probe und legt das Release mit `SHA256SUMS.txt` an. Dieselben Schritte ohne Veröffentlichung laufen bei jedem
+Push auf `main` und jedem Pull Request (`ci.yml`), montags zusätzlich von selbst.
+
+Die Paketversionen stehen in `release/constraints.txt`, die Version und Prüfsumme des Windows-Pythons in
+`release/build.py`.
 
 ## Ablauf
 
@@ -34,7 +70,7 @@ Zum Ausprobieren: **Beispiel laden** (frei erfundenes Netz) oder die Dateien aus
 |---|---|
 | Auf der Karte zeigen | 380 kV, 380/220 kV und 220 kV einzeln ein- und ausblenden („nur“ zeigt genau eine Ebene), dazu Freileitungen, Kabel, Trafos, Namen und Betreiber |
 | Planansicht | **Maßnahmen** hebt hervor. **Netzstand** entfernt zusätzlich, was am letzten Tag des Zeitraums außer Betrieb oder noch nicht in Betrieb ist |
-| Zeitplan (Gantt) | Die Achse reicht genau von **von** bis **bis**, gelistet sind nur Maßnahmen in diesem Zeitraum. Tag, Woche, Monat, Quartal, Jahr, Gesamt; ◀ ▶ blättert |
+| Zeitplan (Gantt) | Die Achse reicht genau von **von** bis **bis**, gelistet sind nur Maßnahmen in diesem Zeitraum. Tag, Woche, Monat, Quartal, Jahr, Gesamt; ◀ ▶ blättert. Das Feld über den Namen filtert die Liste nach Nummer, Typ, Name oder Kennung; mehrere Suchen mit Komma trennen |
 | Streifen „Gesamtplan“ | Klick verschiebt den Zeitraum, Ziehen wählt ihn neu |
 | Karte | Ziehen verschiebt, Mausrad zoomt, Klick wählt ein Betriebsmittel |
 | Details | Daten zur Auswahl, Maßnahmenliste, Hinweise, Importmeldungen |
@@ -113,9 +149,11 @@ ladbare Karte.
 
 | Ordner | Inhalt |
 |---|---|
-| `backend/` | Python (FastAPI, Paket `outage_visualisation`): Karte und Excel lesen, Planungsregeln, Tests |
+| `backend/` | Python (FastAPI, Paket `outage_visualisation`): Karte und Excel lesen, Planungsregeln, lokaler Server, Fenster, Tests |
 | `frontend/` | React und TypeScript (Vite): Oberfläche, Tests |
 | `beispiele/` | Beispielkarte und Beispielplan |
+| `release/` | Pakete bauen (`build.py`), festgeschriebene Versionen, Anleitung für Empfänger |
+| `.github/` | Prüfungen, Paketbau und Release auf GitHub |
 | `var/` | die zuletzt geladene Karte und der Plan, ältere Stände unter `history/` |
 
 ## Entwickeln und prüfen
@@ -123,7 +161,11 @@ ladbare Karte.
 ```sh
 (cd backend && ../.venv/bin/python -m pytest -q)
 (cd frontend && npm test && npm run build)
-(cd frontend && npm run dev)    # Oberfläche mit Live-Neuladen; das Backend läuft separat auf Port 8000
+.venv/bin/python -m outage_visualisation --selftest   # mit --window auch das eigene Fenster (pywebview)
+
+# Oberfläche mit Live-Neuladen, in zwei Terminals
+./start.sh --dev                # Port 8000, ohne Sitzungsschlüssel
+(cd frontend && npm run dev)
 ```
 
 ## Gestaltung
@@ -134,8 +176,13 @@ ihrer Lizenz (SIL Open Font License 1.1) in `frontend/src/assets/`.
 
 ## Sicherheit und Grenzen
 
-- Der Server hört nur auf `127.0.0.1` und hat keine Anmeldung. Nicht ins Netz stellen.
+- Alles bleibt auf dem Rechner. Der Server hört nur auf `127.0.0.1`; das Programm sperrt jede andere
+  Verbindung seines Python-Codes, und die Sicherheitsrichtlinie der Seite (CSP) erlaubt ihr nur das Programm
+  selbst. Was Browser oder WebView2 von sich aus im Hintergrund senden, steuert das Werkzeug nicht.
+- Zugang hat nur, wer die Startadresse bekommt: Ihr Schlüssel gilt einmal und wird gegen ein Cookie getauscht.
+  Ist der Browser ganz geschlossen worden und die Seite verlangt das Startprogramm, einfach neu starten.
+- Anfragen mit fremdem Hostnamen, ändernde Anfragen anderer Webseiten und übergroße Uploads werden abgewiesen.
 - Von geladenen SVG-Dateien bleiben nur erlaubte Elemente und Attribute übrig (keine Skripte, keine externen
-  Verweise).
+  Verweise, auch nicht verschleiert).
 - Für eine Person gedacht; keine SharePoint-Anbindung.
 - Aus OpenStreetMap abgeleitete Karten unterliegen der ODbL 1.0. Ihre Topologie ist ungeprüft.

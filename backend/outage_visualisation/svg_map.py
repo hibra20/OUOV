@@ -8,6 +8,7 @@ the browser, so only an allow list of drawing elements and attributes survives.
 
 from __future__ import annotations
 
+import math
 import re
 import xml.etree.ElementTree as ET
 from typing import Optional
@@ -28,6 +29,10 @@ _ATTRIBUTES = {
     "display", "filter", "filterUnits", "stdDeviation",
 }
 _LOCAL_URL = re.compile(r"^url\(#[\w.-]+\)$")
+# CSS functions an attribute may use; anything else (image(), image-set(), ...) could fetch
+_FUNCTIONS = {"url", "translate", "rotate", "scale", "matrix", "skewx", "skewy", "rgb", "rgba", "hsl", "hsla"}
+_CALL = re.compile(r"([A-Za-z-]+)\s*\(")
+_MAX_DEPTH = 100  # real maps nest about six groups
 _SHAPES = {"path", "line", "circle", "ellipse", "rect", "polygon", "polyline"}
 
 
@@ -75,20 +80,32 @@ def _local(tag: str) -> Optional[str]:
     return tag
 
 
-def _clean(source: ET.Element) -> Optional[ET.Element]:
+def _harmless(value: str) -> bool:
+    """Whether a drawing attribute can only refer to the map itself."""
+    if "\\" in value:  # a CSS escape would hide a function name from the checks below
+        return False
+    if "url(" in value.lower():
+        return bool(_LOCAL_URL.match(value.strip()))
+    return all(name.lower() in _FUNCTIONS for name in _CALL.findall(value))
+
+
+def _clean(source: ET.Element, depth: int = 0) -> Optional[ET.Element]:
+    if depth > _MAX_DEPTH:
+        raise MapError(f"Die Karte ist tiefer als {_MAX_DEPTH} Ebenen verschachtelt.")
     name = _local(source.tag)
     if name not in _TAGS:
         return None
     target = ET.Element(f"{{{SVG_NS}}}{name}")
     for key, value in source.attrib.items():
-        if key not in _ATTRIBUTES and not re.fullmatch(r"data-[a-z][a-z0-9-]*", key):
-            continue
-        if "url(" in value.lower() and not _LOCAL_URL.match(value.strip()):
+        if key in _ATTRIBUTES:
+            if key not in ("id", "class") and not _harmless(value):
+                continue
+        elif not re.fullmatch(r"data-[a-z][a-z0-9-]*", key):
             continue
         target.set(key, value)
     target.text, target.tail = source.text, source.tail
     for child in source:
-        kept = _clean(child)
+        kept = _clean(child, depth + 1)
         if kept is not None:
             target.append(kept)
     return target
@@ -96,6 +113,16 @@ def _clean(source: ET.Element) -> Optional[ET.Element]:
 
 def _int(value: Optional[str]) -> Optional[int]:
     return int(value) if value and value.isdigit() else None
+
+
+def _line_width(value: Optional[str]) -> float:
+    try:
+        width = float(value or 3)
+    except ValueError:
+        width = math.nan
+    if not (math.isfinite(width) and width > 0):
+        raise MapError(f"data-line-width ist keine positive Zahl: {value!r}.")
+    return width
 
 
 def load_map(data: bytes) -> tuple[str, MapIndex]:
@@ -118,7 +145,7 @@ def load_map(data: bytes) -> tuple[str, MapIndex]:
     _connect(elements, ends)
     title = root.findtext(f"{{{SVG_NS}}}title") or "Netzkarte"
     index = MapIndex(title=title, schema_id=schema, revision=root.get("data-revision"),
-                     line_width=float(root.get("data-line-width") or 3), elements=elements)
+                     line_width=_line_width(root.get("data-line-width")), elements=elements)
     ET.register_namespace("", SVG_NS)
     return ET.tostring(root, encoding="unicode"), index
 

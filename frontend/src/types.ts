@@ -93,6 +93,7 @@ export interface Scene {
 }
 
 export interface Meta {
+  window: boolean; // runs in its own window instead of a browser
   statuses: string[];
   colours: Record<Kind, string>;
 }

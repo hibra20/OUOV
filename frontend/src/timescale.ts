@@ -1,7 +1,7 @@
 /** The time axis of the Gantt chart. Days are numbers since 1970; a range is [first, end). */
 
 import { dayNumber, isoDay } from './format';
-import type { Plan } from './types';
+import type { Equipment, Plan } from './types';
 
 export type Range = [number, number];
 
@@ -33,6 +33,23 @@ export function rowsInRange(plan: Plan, active: Set<number>, [first, end]: Range
     .filter((m) => active.has(m.i) && m.from < end && m.to >= first)
     .sort((a, b) => a.from - b.from || a.id.localeCompare(b.id, 'de'))
     .map((m) => m.i);
+}
+
+/** Per measure of the plan, what the name column can be searched for: its number and its equipment. */
+export function nameTexts(plan: Plan, elements: Map<string, Equipment>): string[] {
+  return plan.measures.map((m) => [m.id, m.type, ...m.targets.flatMap(({ element_id }) => {
+    const element = elements.get(element_id);
+    return element ? [element.name, element.code, element.id] : [element_id];
+  })].join('\n').toLocaleLowerCase('de'));
+}
+
+/**
+ * Comma or semicolon separate searches; a measure is shown if it fits one of them, that is, if
+ * all words of that search occur in any order. Nothing typed matches everything.
+ */
+export function matchName(text: string, query: string): boolean {
+  const searches = query.toLocaleLowerCase('de').split(/[,;]/).map((s) => s.trim()).filter(Boolean);
+  return !searches.length || searches.some((search) => search.split(/\s+/).every((word) => text.includes(word)));
 }
 
 /** What a freshly read plan shows: a month from now, or from its first measure. */

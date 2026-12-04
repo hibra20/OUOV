@@ -14,6 +14,7 @@ from datetime import date, datetime, time
 from typing import Any, Iterable, Optional
 
 from openpyxl import Workbook, load_workbook
+from openpyxl.cell.cell import Cell
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.worksheet.datavalidation import DataValidation
 
@@ -342,13 +343,21 @@ _GUIDE = (
 
 
 def _append(worksheet, values: Iterable[Any]) -> None:
-    worksheet.append([v.astimezone(TIMEZONE).replace(tzinfo=None) if isinstance(v, datetime) and v.tzinfo else v
-                      for v in values])
-    for cell in worksheet[worksheet.max_row]:
-        if isinstance(cell.value, str):
-            cell.data_type = "s"  # text from a map or a user is never a formula
-        elif isinstance(cell.value, datetime):
-            cell.number_format = "DD.MM.YYYY HH:MM"
+    row = []
+    for value in values:
+        if isinstance(value, datetime) and value.tzinfo:
+            value = value.astimezone(TIMEZONE).replace(tzinfo=None)
+        if isinstance(value, (str, datetime)):
+            # formatted before it is appended: finding the appended row again (max_row) walks
+            # every cell of the sheet, which for a large map took seconds
+            cell = Cell(worksheet, value=value)
+            if isinstance(value, str):
+                cell.data_type = "s"  # text from a map or a user is never a formula
+            else:
+                cell.number_format = "DD.MM.YYYY HH:MM"
+            value = cell
+        row.append(value)
+    worksheet.append(row)
 
 
 def _table(worksheet, headers: list[str], widths: list[int]) -> None:

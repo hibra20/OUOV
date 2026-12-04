@@ -1,7 +1,9 @@
+import { useMemo } from 'react';
 import { STATUS_DE, TYPE_DE, showPeriod } from '../format';
 import { LIMITS } from '../layout';
 import type { Equipment, Measure, Meta, Plan, Scene } from '../types';
 import { Icon } from './Brand';
+import { Growing } from './Growing';
 import { Liquid } from './Liquid';
 import { Splitter } from './Splitter';
 
@@ -53,7 +55,8 @@ function MeasureCard({ measure, meta, elements, project, onFocus, dim, off, miss
 }
 
 export function SidePanel({ meta, plan, scene, elements, selected, manuallyHidden, filtered, tab, onTab, onSelect, onFocus, onToggleHidden, hidden: closed, detailHeight, onDetailHeight }: Props) {
-  const projectName = (id: string | null) => (id ? (plan?.projects.find((p) => p.id === id)?.name ?? id) : undefined);
+  const names = useMemo(() => new Map(plan?.projects.map((p) => [p.id, p.name]) ?? []), [plan]);
+  const projectName = (id: string | null) => (id ? (names.get(id) ?? id) : undefined);
   const element = selected ? elements.get(selected) : undefined;
   const off = new Set([...filtered, ...manuallyHidden]);
   const path = element ? chain(elements, element.id) : [];
@@ -67,7 +70,17 @@ export function SidePanel({ meta, plan, scene, elements, selected, manuallyHidde
   const issues = plan?.issues ?? [];
   const errors = issues.filter((i) => i.severity === 'error').length;
   const unshown = issues.filter((i) => i.kind);
-  const missingOf = (id: string) => unshown.filter((i) => i.entry === id).map((i) => i.reference!);
+  const missing = useMemo(() => {
+    const found = new Map<string, string[]>();
+    for (const i of plan?.issues ?? []) {
+      if (i.kind && i.entry) found.set(i.entry, [...(found.get(i.entry) ?? []), i.reference!]);
+    }
+    return found;
+  }, [plan]);
+  const missingOf = (id: string) => missing.get(id) ?? [];
+  const entries = useMemo(() => new Set(plan?.measures.map((m) => m.id)).size, [plan]);
+  const removed = [...hidden.values()];
+  const view = scene ?? plan; // a new answer of the server starts the lists from their beginning
   const card = (m: Measure, i: number, dim?: boolean) => (
     <MeasureCard key={i} measure={m} meta={meta} elements={elements} project={projectName(m.project_id)}
       onFocus={() => onFocus(m.targets.map((t) => t.element_id), i)} dim={dim} off={off} missing={missingOf(m.id)} />
@@ -100,7 +113,7 @@ export function SidePanel({ meta, plan, scene, elements, selected, manuallyHidde
           </div>
           {own.length === 0 && ownProjects.length === 0 && <p className="note">Keine Maßnahme und kein Projekt für diese Auswahl.</p>}
           <ul className="cards">
-            {own.map(([m, i]) => card(m, i, !active.has(i)))}
+            <Growing items={own} resetKey={selected} render={([m, i]) => card(m, i, !active.has(i))} />
             {ownProjects.map((p) => (
               <li key={p.id} className="card" style={{ borderLeftColor: p.color }}>
                 <button onClick={() => onFocus(p.element_ids)}>
@@ -144,14 +157,14 @@ export function SidePanel({ meta, plan, scene, elements, selected, manuallyHidde
               <>
                 <h2 className="missing">⚠ Nicht darstellbar ({unshown.length})</h2>
                 <ul className="cards">
-                  {unshown.map((issue, i) => (
-                    <li key={i} className="card failed">
+                  <Growing items={unshown} resetKey={plan} render={(issue) => (
+                    <li className="card failed">
                       <button onClick={() => onTab('import')}>
                         <span className="card-head"><code>{issue.entry ?? '–'}</code><em>{issue.sheet}, Zeile {issue.row}</em></span>
                         <span>{issue.message}</span>
                       </button>
                     </li>
-                  ))}
+                  )} />
                 </ul>
               </>
             )}
@@ -159,21 +172,21 @@ export function SidePanel({ meta, plan, scene, elements, selected, manuallyHidde
               <>
                 <h2>Entfernt zum Stichtag</h2>
                 <ul className="cards">
-                  {[...hidden.values()].map((h) => (
-                    <li key={h.element_id} className="card" style={{ borderLeftColor: meta.colours[h.reason === 'decommissioned' ? 'ABN' : 'IBN'] }}>
+                  <Growing items={removed} resetKey={view} render={(h) => (
+                    <li className="card" style={{ borderLeftColor: meta.colours[h.reason === 'decommissioned' ? 'ABN' : 'IBN'] }}>
                       <button onClick={() => { onSelect(h.element_id); onFocus([h.element_id]); }}>
                         <span>{elements.get(h.element_id)?.name ?? h.element_id}</span>
                         <small>{h.reason === 'decommissioned' ? 'außer Betrieb genommen' : 'noch nicht in Betrieb'} · {h.measure_id}</small>
                       </button>
                     </li>
-                  ))}
+                  )} />
                 </ul>
               </>
             )}
             <h2>Im Zeitfenster</h2>
             {inView.length === 0 && <p className="note">Keine Maßnahme passt zu Zeitfenster und Filtern.</p>}
             <ul className="cards">
-              {inView.map(([m, i]) => card(m, i))}
+              <Growing items={inView} resetKey={view} render={([m, i]) => card(m, i)} />
             </ul>
           </>
         )}
@@ -182,30 +195,30 @@ export function SidePanel({ meta, plan, scene, elements, selected, manuallyHidde
             <p className="note">Aus den in der Karte gezeichneten Verbindungen abgeleitet. Keine Netzberechnung und keine Schaltfreigabe.</p>
             {!scene?.hints.length && <p className="note">Keine Hinweise für diese Ansicht.</p>}
             <ul className="cards">
-              {scene?.hints.map((h, i) => (
-                <li key={i} className="card warn">
+              <Growing items={scene?.hints ?? []} resetKey={view} render={(h) => (
+                <li className="card warn">
                   <button onClick={() => onFocus(h.element_ids)}>
                     <span>{h.message}</span>
                     {h.measure_ids.length > 0 && <small>{h.measure_ids.join(' · ')}</small>}
                   </button>
                 </li>
-              ))}
+              )} />
             </ul>
           </>
         )}
         {plan && tab === 'import' && (
           <>
-            <p className="note">{plan.filename}: {new Set(plan.measures.map((m) => m.id)).size} Maßnahmen, {plan.projects.length} Projekte. {errors ? `${errors} Zeilen wurden wegen Fehlern nicht übernommen.` : 'Keine Fehler.'}</p>
+            <p className="note">{plan.filename}: {entries} Maßnahmen, {plan.projects.length} Projekte. {errors ? `${errors} Zeilen wurden wegen Fehlern nicht übernommen.` : 'Keine Fehler.'}</p>
             {issues.length > 0 && (
               <table className="issues">
                 <thead><tr><th>Blatt</th><th>Zeile</th><th>Meldung</th></tr></thead>
                 <tbody>
-                  {issues.map((issue, i) => (
-                    <tr key={i} className={issue.severity}>
+                  <Growing as="tr" items={issues} resetKey={plan} render={(issue) => (
+                    <tr className={issue.severity}>
                       <td>{issue.sheet}</td><td>{issue.row}</td>
                       <td>{issue.column && <b>{issue.column}: </b>}{issue.message}</td>
                     </tr>
-                  ))}
+                  )} />
                 </tbody>
               </table>
             )}

@@ -8,7 +8,7 @@ import { SidePanel, type Tab } from './components/SidePanel';
 import { Splitter } from './components/Splitter';
 import { Timeline } from './components/Timeline';
 import { VisibilityPanel } from './components/VisibilityPanel';
-import { download, exportPng } from './export';
+import { download, exportPng, saveThroughProgram } from './export';
 import { DEFAULT_LAYOUT, LIMITS, fit, loadLayout, saveLayout, type Pane, type Size } from './layout';
 import { exportSvg } from './map/mapScene';
 import { whyNotShown } from './map/reasons';
@@ -58,6 +58,7 @@ export function App() {
   const resize = (size: Size) => (value: number | null) => setLayout((l) => ({ ...l, [size]: value ?? DEFAULT_LAYOUT[size] }));
   const open = (pane: Pane, value: boolean) => setLayout((l) => ({ ...l, closed: { ...l.closed, [pane]: !value } }));
 
+  const active = useMemo(() => new Set(scene?.active ?? []), [scene]);
   const elements = useMemo(() => new Map(map?.elements.map((e) => [e.id, e]) ?? []), [map]);
   const filtered = useMemo(() => hiddenIds(elements, visibility), [elements, visibility]);
   const drawing = useMemo(
@@ -102,6 +103,7 @@ export function App() {
   useEffect(() => {
     run(async () => {
       const info = await api.meta();
+      saveThroughProgram(info.window);
       setMeta(info);
       setFilter((f) => ({ ...f, statuses: info.statuses.filter((s) => !INACTIVE.includes(s)) }));
       showMap(await api.map());
@@ -165,12 +167,12 @@ export function App() {
         <div className="actions">
           {chooseFile('Karte laden', '.svg,image/svg+xml', async (file) => { showMap(await api.uploadMap(file)); showPlan(await api.plan()); })}
           {problems.length > 0 && <button className="problem-button" onClick={() => setShowProblems(true)}><Icon name="alert" />{problems.length} nicht darstellbar</button>}
-          {map && <a className="button" href="/api/template.xlsx" download>Excel-Vorlage<Icon name="download" /></a>}
+          {map && <button onClick={() => run(async () => download(await api.template(), 'outage-visualisation-planvorlage.xlsx'))}>Excel-Vorlage<Icon name="download" /></button>}
           {map && chooseFile('Plan importieren', '.xlsx', async (file) => showPlan(await api.uploadPlan(file)), true)}
           {plan && <button onClick={() => run(async () => { await api.closePlan(); showPlan(null); })}>Plan schließen</button>}
           {map && (
             <div className="group" role="group" aria-label="Karte exportieren">
-              <button onClick={() => download(new Blob([exportSvg(svgRef.current!).text], { type: 'image/svg+xml' }), filename('svg'))} aria-label="SVG exportieren" title="Ansicht als SVG exportieren"><Icon name="download" />SVG</button>
+              <button onClick={() => run(() => download(new Blob([exportSvg(svgRef.current!).text], { type: 'image/svg+xml' }), filename('svg')))} aria-label="SVG exportieren" title="Ansicht als SVG exportieren"><Icon name="download" />SVG</button>
               <button onClick={() => run(async () => download(await exportPng(svgRef.current!), filename('png')))} aria-label="PNG exportieren" title="Ansicht als PNG exportieren">PNG</button>
             </div>
           )}
@@ -220,7 +222,7 @@ export function App() {
                 onChange={resize('gantt')} onReset={() => resize('gantt')(null)} />
             )}
             {plan ? (
-              <Timeline meta={meta} plan={plan} elements={elements} filter={filter} active={new Set(scene?.active ?? [])}
+              <Timeline meta={meta} plan={plan} elements={elements} filter={filter} active={active}
                 selected={selected} today={today()} collapsed={layout.closed.gantt} onCollapse={() => open('gantt', layout.closed.gantt)}
                 names={sizes.names} namesMax={sizes.max.names} onNames={resize('names')}
                 onWindow={(start, end) => setFilter((f) => ({ ...f, start, end }))} onPick={pick} />
@@ -243,7 +245,7 @@ export function App() {
           onDetails={() => { setShowProblems(false); setSelected(null); setTab('import'); open('side', true); }} />
       )}
       <footer>
-        <span>Planungsdarstellung. Eine geplante Freischaltung ist kein bestätigter Schaltzustand und keine Schaltfreigabe.</span>
+        <span> </span>
         <span>{APP_NAME} {APP_SUBTITLE}</span>
       </footer>
     </div>

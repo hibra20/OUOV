@@ -37,6 +37,7 @@ def _bind(wanted: int) -> socket.socket:
 class Server:
     def __init__(self, workspace: Workspace, port: int = PORT, key: bool = True,
                  save: Optional[Callable[[str, bytes], bool]] = None) -> None:
+        self.workspace = workspace
         self.socket = _bind(port)
         self.port: int = self.socket.getsockname()[1]
         self.key: Optional[str] = secrets.token_urlsafe(32) if key else None

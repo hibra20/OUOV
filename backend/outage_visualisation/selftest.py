@@ -4,12 +4,41 @@ from __future__ import annotations
 
 import http.client
 import json
+import shutil
 import tempfile
+import time
 import traceback
+from contextlib import contextmanager
 from pathlib import Path
 
 from .server import HOST, Server
 from .workspace import Workspace
+
+
+class SelftestError(Exception):
+    pass
+
+
+def check(condition: object, message: str) -> None:
+    """Like ``assert``, but also in a Python that runs optimised."""
+    if not condition:
+        raise SelftestError(message)
+
+
+@contextmanager
+def _scratch():
+    """A folder for one run. Windows' web view lets go of its files only a moment after its
+    window closed; what is still held then stays behind and is no fault of the copy tested.
+    (``TemporaryDirectory(ignore_cleanup_errors=True)`` raises in that case on Python 3.13.)"""
+    folder = Path(tempfile.mkdtemp(prefix="gridhorizon-selbsttest-"))
+    try:
+        yield folder
+    finally:
+        for _ in range(10):
+            shutil.rmtree(folder, ignore_errors=True)
+            if not folder.exists():
+                break
+            time.sleep(0.5)
 
 
 def _http(server: Server) -> None:
@@ -20,7 +49,7 @@ def _http(server: Server) -> None:
         connection.request(method, path, body or None, {"Cookie": cookie, **headers})
         response = connection.getresponse()
         data = response.read()
-        assert response.status == expect, f"{method} {path}: {response.status} {data[:200]!r}"
+        check(response.status == expect, f"{method} {path}: {response.status} {data[:200]!r}")
         found = {k.lower(): v for k, v in response.getheaders()}
         connection.close()
         return data, found
@@ -28,23 +57,23 @@ def _http(server: Server) -> None:
     ask("GET", "/api/health", expect=401)
     cookie = ask("GET", f"/?key={server.key}", expect=303)[1]["set-cookie"].split(";")[0]
     page = ask("GET", "/")[0].decode()
-    assert 'id="root"' in page, "the interface is missing"
+    check('id="root"' in page, "the interface is missing")
     script = page.split('src="', 1)[1].split('"', 1)[0]
-    assert len(ask("GET", script)[0]) > 10_000, "the interface script is missing"
+    check(len(ask("GET", script)[0]) > 10_000, "the interface script is missing")
     client = {"X-Outage-Visualisation-Client": "selftest"}
     loaded = json.loads(ask("POST", "/api/demo", **client)[0])
-    assert len(loaded["elements"]) > 40
+    check(len(loaded["elements"]) > 40, "the example map is incomplete")
     view = json.dumps({"start": "2027-04-06", "end": "2027-04-06"}).encode()
     scene = json.loads(ask("POST", "/api/scene", view, **{"Content-Type": "application/json"})[0])
-    assert scene["highlights"], "nothing highlighted"
-    assert ask("GET", "/api/template.xlsx")[0][:2] == b"PK"
+    check(scene["highlights"], "nothing highlighted")
+    check(ask("GET", "/api/template.xlsx")[0][:2] == b"PK", "the template is not a workbook")
 
 
 def run(window: bool = False) -> int:
     """0 if everything works."""
     try:
-        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
-            server = Server(Workspace(Path(folder)), port=0)
+        with _scratch() as folder:
+            server = Server(Workspace(folder), port=0)
             server.start()
             _http(server)
             server.stop()
@@ -52,7 +81,7 @@ def run(window: bool = False) -> int:
             if window:
                 from . import desktop
 
-                assert desktop.run(Workspace(Path(folder)), port=0, selftest=True), "the window stayed empty"
+                check(desktop.run(Workspace(folder), port=0, selftest=True), "the window stayed empty")
                 print("Selbsttest Fenster: in Ordnung")
     except Exception:
         traceback.print_exc()

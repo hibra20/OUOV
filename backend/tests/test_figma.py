@@ -361,16 +361,22 @@ HANDED_OUT = ["beispiele/beispielnetz.svg", "docs/figma-netzkarte.svg", "docs/ka
 
 
 @pytest.mark.parametrize("path", HANDED_OUT)
-def test_every_map_that_comes_with_the_program_follows_the_tree(path):
-    data = (ROOT / path).read_bytes()
+@pytest.mark.parametrize("newline", [b"\n", b"\r\n"], ids=["LF", "CRLF"])
+def test_every_map_that_comes_with_the_program_follows_the_tree(path, newline):
+    data = (ROOT / path).read_bytes().replace(b"\r\n", b"\n").replace(b"\n", newline)
     assert check(data) == []
     _, index = load_map(data)
     assert index.elements and all(UUID.fullmatch(i) and e.drawn for i, e in index.elements.items())
-    assert restructure(data).svg.split(b">", 1)[1] == data.split(b">", 1)[1] or path.startswith("docs/figma")
+    # XML serialization normalizes line endings, including those from a Windows checkout.
+    actual = restructure(data).svg.replace(b"\r\n", b"\n")
+    expected = data.replace(b"\r\n", b"\n")
+    assert actual.split(b">", 1)[1] == expected.split(b">", 1)[1] or path.startswith("docs/figma")
 
 
-def test_the_example_network_is_the_one_the_program_makes():
-    assert (ROOT / "beispiele/beispielnetz.svg").read_bytes() == GOOD
+@pytest.mark.parametrize("newline", [b"\n", b"\r\n"], ids=["LF", "CRLF"])
+def test_the_example_network_is_the_one_the_program_makes(newline):
+    data = (ROOT / "beispiele/beispielnetz.svg").read_bytes().replace(b"\r\n", b"\n").replace(b"\n", newline)
+    assert data.replace(b"\r\n", b"\n") == GOOD
 
 
 def test_the_template_of_a_sorted_map_holds_readable_codes_not_uuids():

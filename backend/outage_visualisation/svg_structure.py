@@ -134,6 +134,13 @@ def read(data: bytes) -> Optional[Structure]:
                 found.commands.append(node)
         for child in reversed(node.children):
             pending.append((child, item or parent, dropped))
+    drawn = [item for item in found.items if item.drawn]
+    while drawn:
+        item = drawn.pop()
+        parent = found.by_id.get(item.get("data-parent")) or item.parent
+        if parent is not None and not parent.drawn:
+            parent.drawn = True
+            drawn.append(parent)
     return found
 
 

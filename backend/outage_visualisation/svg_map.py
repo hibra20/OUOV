@@ -387,6 +387,14 @@ def _index(root: ET.Element, problems: _Problems) -> tuple[dict[str, Element], d
             path.append(current)
             current = elements[current].parent
         completed.update(members)
+    # Equipment can own its drawing across paint layers through data-parent. Propagate
+    # visible geometry upwards just as physical nesting does, without repeated tree scans.
+    drawn = [element for element in elements.values() if element.drawn]
+    while drawn:
+        parent = elements.get(drawn.pop().parent or "")
+        if parent is not None and not parent.drawn:
+            parent.drawn = True
+            drawn.append(parent)
     return elements, ends
 
 

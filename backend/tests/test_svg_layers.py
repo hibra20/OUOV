@@ -40,6 +40,39 @@ def test_figma_layers_are_sorted_back_to_front_without_reparenting_equipment():
     assert not [e for e in index.elements.values() if e.voltage == 110]
 
 
+def test_station_symbols_can_live_in_other_layers_without_a_false_missing_symbol_error():
+    from outage_visualisation.excel import read_plan
+    from .conftest import fs, workbook
+
+    source = b'''<svg xmlns="http://www.w3.org/2000/svg" data-schema="gridplanner-svg/1" viewBox="0 0 100 100">
+    <g id="stations"><g id="station" data-type="UA" data-code="UA-A"/>
+      <g id="empty" data-type="UA" data-code="UA-EMPTY"/></g>
+    <g id="Werke_380"><g id="assembly" data-type="SS" data-code="SS-A" data-parent="station" data-voltage="380"><line x2="20"/></g></g>
+    <g id="Grossgeraete"><g id="symbol" data-type="TR" data-code="TR-A" data-parent="station"><circle r="8"/></g></g>
+    </svg>'''
+    _, index = load_map(source)
+    assert index.elements['station'].drawn and index.elements['assembly'].drawn
+    assert not index.elements['empty'].drawn
+    plan = read_plan(workbook(measures=[fs('FS-A', circuit=None, equipment='UA-A')],
+                              projects=[['P1', 'Projekt', '#4338CA', 'In Planning', None, None]],
+                              links=[['P1', None, 'UA-A']]), 'plan.xlsx', index)
+    assert plan.issues == [] and plan.measures[0].targets[0].element_id == 'station'
+    assert plan.projects[0].element_ids == ['station']
+    undrawn = [i.reference for i in svg_structure.warnings(source) if 'kein Symbol' in i.message]
+    assert undrawn == ['empty']
+
+
+def test_logical_legs_in_separate_layers_inherit_their_section_drawing():
+    source = b'''<svg xmlns="http://www.w3.org/2000/svg" data-schema="gridplanner-svg/1" viewBox="0 0 100 100">
+    <g id="line" data-type="SK" data-code="SK-A" data-voltage="380"/>
+    <g id="leg" data-type="BEIN" data-code="SK-A_B1" data-parent="line" data-circuit="line"/>
+    <g id="section" data-type="SKZ" data-code="SK-A/1" data-parent="leg" data-circuit="line"><path d="M0 0 L50 50"/></g>
+    </svg>'''
+    _, index = load_map(source)
+    assert all(e.drawn for e in index.elements.values())
+    assert not [i for i in svg_structure.warnings(source) if 'kein Symbol' in i.message]
+
+
 def test_hops_of_older_maps_are_not_drawn_and_the_map_says_so():
     source = b'''<svg xmlns="http://www.w3.org/2000/svg" data-schema="gridplanner-svg/1" viewBox="0 0 100 100">
     <g id="circuits"><g id="high" data-type="SK" data-code="high" data-voltage="380"><path d="M0 50 L100 50" stroke="#D62027"/></g>

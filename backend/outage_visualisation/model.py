@@ -41,6 +41,12 @@ class Issue(BaseModel):
     kind: Optional[Literal["missing", "mismatch", "undrawn"]] = None
     reference: Optional[str] = None  # the id as written in the file
     entry: Optional[str] = None  # measure or project id of the row
+    # what is needed to correct the file
+    cell: Optional[str] = None  # of a workbook, e.g. "E7"
+    line: Optional[int] = None  # of a map file
+    found: Optional[str] = None  # what stands there
+    expected: Optional[str] = None  # what belongs there
+    fix: Optional[str] = None  # what to do
 
 
 class Target(BaseModel):

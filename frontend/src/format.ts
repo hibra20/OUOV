@@ -6,8 +6,10 @@ export function dayNumber(iso: string): number {
   return Date.UTC(+y, +m - 1, +d, +h, +min) / DAY;
 }
 
+const LAST_DAY = Date.UTC(9999, 11, 31) / DAY; // later years have no four digits
+
 export function isoDay(day: number): string {
-  return new Date(Math.floor(day) * DAY).toISOString().slice(0, 10);
+  return new Date(Math.min(Math.floor(day), LAST_DAY) * DAY).toISOString().slice(0, 10);
 }
 
 export function shift(date: string, days: number): string {
@@ -60,3 +62,8 @@ export const TYPE_DE: Record<string, string> = {
   KUE: 'Kabelübergang',
   END: 'Offenes Ende',
 };
+
+/** The kind of equipment in words. A map may name any type, also one such as "constructor". */
+export function typeName(type: string): string {
+  return Object.hasOwn(TYPE_DE, type) ? TYPE_DE[type] : type;
+}

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { api } from './api';
+import { api, onSessionLost } from './api';
 import { APP_NAME, APP_SUBTITLE, Brand, Icon } from './components/Brand';
 import { FilterRail } from './components/FilterRail';
 import { MapView, selectable, type Focus } from './components/MapView';
@@ -26,6 +26,11 @@ import { ImportReview } from './components/ImportReview';
 import { ImportSteps } from './components/ImportSteps';
 import { LoadedData } from './components/LoadedData';
 import { PaneToggle } from './components/PaneToggle';
+import { GraphExplorer } from './components/GraphExplorer';
+import { Loaded } from './components/Loaded';
+import { SessionLost } from './components/SessionLost';
+import { SheetTable } from './components/SheetTable';
+import { SubWindow } from './components/SubWindow';
 import { MyopDialog } from './components/Myop';
 
 const NO_FILTER: ViewFilter = {
@@ -74,6 +79,12 @@ export function App() {
   const [visibility, setVisibility] = useState(loadVisibility);
   const [tab, setTab] = useState<Tab>('measures');
   const [message, setMessage] = useState<string | null>(null);
+  const [restoreProblem, setRestoreProblem] = useState<string | null>(null); // stored files that could not be read
+  const [confirmDemo, setConfirmDemo] = useState(false);
+  const [lost, setLost] = useState<string | null>(null); // why the program no longer accepts this page
+  useEffect(() => onSessionLost(setLost), []);
+  const [windows, setWindows] = useState({ table: false, graph: false });
+  const show = (name: 'table' | 'graph', value: boolean) => setWindows((w) => ({ ...w, [name]: value }));
   const fullscreen = useFullscreen(appRef, setMessage);
   const [busy, setBusy] = useState(true);
   const [showProblems, setShowProblems] = useState(false);
@@ -136,9 +147,13 @@ export function App() {
 
   useEffect(() => {
     run(async () => {
-      const info = await api.meta();
+      const info = await api.meta().catch((error) => {
+        if (error?.status === 401) setLost(error.message);
+        throw error;
+      });
       saveThroughProgram(info.window);
       setMeta(info);
+      setRestoreProblem(info.problem ?? null);
       setFilter((f) => ({ ...f, statuses: info.statuses.filter((s) => !INACTIVE.includes(s)) }));
       const restoredMap = await api.map();
       showMap(restoredMap);
@@ -146,6 +161,20 @@ export function App() {
       if (!tourSeen() && !restoredMap) setTouring(true);
     });
   }, [run]);
+
+  // a file dropped beside a field must not replace the program, least of all in its own window
+  useEffect(() => {
+    const keep = (event: DragEvent) => {
+      const types = event.dataTransfer?.types;
+      if (!types || types.includes('Files') || types.includes('text/uri-list')) event.preventDefault();
+    };
+    window.addEventListener('dragover', keep);
+    window.addEventListener('drop', keep);
+    return () => {
+      window.removeEventListener('dragover', keep);
+      window.removeEventListener('drop', keep);
+    };
+  }, []);
 
   useEffect(() => {
     if (!map || !plan || !filter.statuses) return;
@@ -181,7 +210,16 @@ export function App() {
     return `netzkarte_${start ?? 'gesamt'}${end && end !== start ? `_${end}` : ''}.${extension}`;
   };
 
-  const showDemo = () => run(async () => { showMap(await api.demo()); showPlan(await api.plan()); setHome(false); });
+  /** A row of the table was chosen: show the equipment of its measure. */
+  const pickRow = (row: number) => {
+    const position = plan?.measures.findIndex((m) => m.targets.some((t) => t.row === row)) ?? -1;
+    if (position < 0) return;
+    setHome(false);
+    pick(plan!.measures[position].targets.map((t) => t.element_id), position);
+  };
+
+  const loadDemo = () => run(async () => { showMap(await api.demo()); showPlan(await api.plan()); setRestoreProblem(null); setHome(false); });
+  const showDemo = () => { if (map || plan) setConfirmDemo(true); else loadDemo(); };
   const saveDiscussion = async (entry: DiscussionRequest) => {
     setPlan(await api.discuss(entry));
     if (entry.kind === 'confirmed' && entry.changes?.length) {
@@ -213,6 +251,13 @@ export function App() {
     </label>
   );
 
+  if (lost) return (
+    <div className="app" ref={appRef}>
+      <header><Brand /></header>
+      <SessionLost reason={lost} />
+    </div>
+  );
+
   return (
     <div className="app" ref={appRef}>
       <header>
@@ -222,14 +267,16 @@ export function App() {
           {problems.length > 0 && !home && <button className="problem-button" onClick={() => setShowProblems(true)}><Icon name="alert" />{problems.length} nicht darstellbar</button>}
           {map && !home && <button data-tour="template" onClick={() => run(async () => download(await api.template(), 'gridhorizon-planvorlage.xlsx'))}>Excel-Vorlage<Icon name="download" /></button>}
           {map && !home && chooseImport('Plan importieren', 'plan', true, 'import')}
-          {plan && !home && <button onClick={() => run(async () => { await api.closePlan(); showPlan(null); })}>Plan schließen</button>}
+          {plan && !home && <button title="Eine Kopie bleibt im Ordner history" onClick={() => run(async () => { await api.closePlan(); showPlan(null); })}>Plan schließen</button>}
           {plan && !home && <button onClick={exportPlan} title="Excel-Tabelle für die SharePoint-Dokumentation exportieren">Plan exportieren<Icon name="download" /></button>}
           {map && !home && (
             <div className="group" role="group" aria-label="Karte exportieren" data-tour="export">
-              <button onClick={() => run(() => download(new Blob([exportSvg(svgRef.current!).text], { type: 'image/svg+xml' }), filename('svg')))} aria-label="SVG exportieren" title="Ansicht als SVG exportieren"><Icon name="download" />SVG</button>
+              <button onClick={() => run(() => download(new Blob([exportSvg(svgRef.current!).text], { type: 'image/svg+xml' }), filename('svg')))} aria-label="SVG exportieren" title="Ansicht als SVG exportieren, ohne ausgeblendete Betriebsmittel"><Icon name="download" />SVG</button>
               <button onClick={() => run(async () => download(await exportPng(svgRef.current!), filename('png')))} aria-label="PNG exportieren" title="Ansicht als PNG exportieren">PNG</button>
             </div>
           )}
+          {map && <button onClick={() => show('graph', !windows.graph)} aria-pressed={windows.graph} title="Aufbau der SVG-Karte als Graph erkunden">Netzgraph</button>}
+          {plan && <button onClick={() => show('table', !windows.table)} aria-pressed={windows.table} title="Den geladenen Plan als Tabelle in einem Fenster öffnen">Plan als Tabelle</button>}
           {(map && !home || fullscreen.active) && <button className="fullscreen-button" onClick={fullscreen.toggle} aria-label={fullscreen.active ? 'Vollbild verlassen' : 'Vollbild aktivieren'} title={fullscreen.active ? 'Vollbild verlassen · Esc' : 'Vollbild aktivieren'}><Icon name={fullscreen.active ? 'shrink' : 'expand'} /></button>}
           <button className="help" data-tour="help" onClick={() => { if (map) setHome(false); setTouring(true); }} aria-label="Einführung zeigen" title="Einführung zeigen">?</button>
         </div>
@@ -252,6 +299,7 @@ export function App() {
         <small className="myop-notice"></small>
       </div>}
 
+      {restoreProblem && <div className="alert" role="alert">{restoreProblem}<button onClick={() => setRestoreProblem(null)} aria-label="Hinweis schließen"><Icon name="close" /></button></div>}
       {message && <div className="alert" role="alert">{message}<button onClick={() => setMessage(null)} aria-label="Meldung schließen"><Icon name="close" /></button></div>}
 
       {!meta || !map || home ? (
@@ -319,6 +367,14 @@ export function App() {
             onToggleHidden={(id) => setManuallyHidden((list) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]))} />
         </main>
       )}
+      {windows.table && plan && <SubWindow title={`Plan als Tabelle · ${plan.filename}`} onClose={() => show('table', false)}>
+        <Loaded load={api.planTable} version={plan}>{(tables) => <SheetTable sheets={tables.sheets} issues={plan.issues}
+          onRow={(sheet, row) => { if (tables.sheets.find((s) => s.name === sheet)?.measures) pickRow(row); }} />}</Loaded>
+      </SubWindow>}
+      {windows.graph && map && <SubWindow title={`Netzgraph · ${map.filename ?? map.title}`} onClose={() => show('graph', false)}>
+        <Loaded load={api.mapGraph} version={map}>{(graph) => <GraphExplorer data={graph}
+          onShowOnMap={(id) => { setHome(false); pick([id]); }} />}</Loaded>
+      </SubWindow>}
       {showProblems && plan && !home && !importing && (
         <ProblemDialog filename={plan.filename} problems={problems} onClose={() => setShowProblems(false)}
           onDetails={() => { setShowProblems(false); setSelected(null); setTab('import'); open('side', true); }} />
@@ -336,6 +392,12 @@ export function App() {
         setFocusPlanUpload(result.kind === 'map' && !result.plan);
         if (result.kind === 'map' && !result.plan) setHome(true);
       }} />}
+      {confirmDemo && <MyopDialog title="Beispiel laden?" onClose={() => setConfirmDemo(false)}>
+        <p>Das Beispiel ersetzt die geladene Netzkarte und den Plan.</p>
+        <p className="note">Der bisherige Stand einschließlich MYOP-Dokumentation wird vorher im Ordner history archiviert.</p>
+        <div className="actions"><button autoFocus onClick={() => setConfirmDemo(false)}>Abbrechen</button>
+          <button className="primary" onClick={() => { setConfirmDemo(false); loadDemo(); }}>Beispiel laden und Stand archivieren</button></div>
+      </MyopDialog>}
       {confirmHome && <MyopDialog title="Zur Startseite zurückkehren?" onClose={() => setConfirmHome(false)} busy={resetting}>
         <p>Netzkarte und Plan werden geschlossen. Auf der Startseite wählst du beide Dateien neu aus, beginnend mit der SVG-Netzkarte.</p>
         <p className="note">Der bisherige Stand einschließlich MYOP-Dokumentation wird vorher lokal archiviert.</p>
@@ -347,7 +409,8 @@ export function App() {
               await api.resetWorkspace();
               simulation.control.stop(); showMap(null); showPlan(null);
               setFilter({ ...NO_FILTER, statuses: meta?.statuses.filter((s) => !INACTIVE.includes(s)) ?? [] });
-              setImporting(null); setFocusPlanUpload(false); setPreparationStep(null);
+              setImporting(null); setFocusPlanUpload(false); setPreparationStep(null); setRestoreProblem(null);
+              setWindows({ table: false, graph: false });
               setTouring(false); setMessage(null); setHome(true); setConfirmHome(false);
               if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
             } catch (error) { setResetError(error instanceof Error ? error.message : String(error)); }

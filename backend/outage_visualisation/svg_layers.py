@@ -51,17 +51,22 @@ def arrange(root: ET.Element, elements: dict) -> None:
             parent[:] = children
 
 
-def crossings(root: ET.Element, elements: dict, error_type) -> None:
-    """A 380/220 crossing always hops with the 380-kV line, irrespective of source order."""
+def crossings(root: ET.Element, elements: dict) -> list[tuple[ET.Element, str]]:
+    """A 380/220 crossing always hops with the 380-kV line, irrespective of source order.
+    Returns the crossings that cannot be understood, with the reason."""
+    wrong: list[tuple[ET.Element, str]] = []
     nodes = {node.get('id'): node for node in root.iter() if node.get('id')}
+    colours: dict[str, str] = {}  # of the upper element, looked up once
     for node in root.iter():
         if 'crossing' not in node.get('class', '').split():
             continue
         over, under = node.get('data-over', ''), node.get('data-under', '')
         if over not in elements or under not in elements or over == under:
-            raise error_type(f"Kreuzung {node.get('id') or node.get('transform', '')!r}: data-over={over!r} und data-under={under!r} müssen zwei vorhandene, unterschiedliche Betriebsmittel-IDs sein.")
+            wrong.append((node, f"Kreuzung {node.get('id') or node.get('transform', '')!r}: data-over={over!r} und data-under={under!r} müssen zwei vorhandene, unterschiedliche Betriebsmittel-IDs sein."))
+            continue
         if elements[over].type not in ('SK', 'SKZ', 'BEIN') or elements[under].type not in ('SK', 'SKZ', 'BEIN'):
-            raise error_type('data-over und data-under einer Kreuzung müssen auf Leitungen, Beine oder Abschnitte verweisen.')
+            wrong.append((node, 'data-over und data-under einer Kreuzung müssen auf Leitungen, Beine oder Abschnitte verweisen.'))
+            continue
         if elements[over].voltage != 220 or elements[under].voltage != 380:
             continue
         node.set('data-over', under)
@@ -77,7 +82,10 @@ def crossings(root: ET.Element, elements: dict, error_type) -> None:
                 yield stroke
             for child in shape:
                 yield from strokes(child)
-        colour = next(strokes(upper), '#D62027')
+        if under not in colours:
+            colours[under] = next(strokes(upper), '#D62027')
+        colour = colours[under]
         for shape in node.iter():
             if shape.tag.rsplit('}', 1)[-1] in ('path', 'line', 'polyline'):
                 shape.set('stroke', colour)
+    return wrong

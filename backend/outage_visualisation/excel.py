@@ -11,19 +11,17 @@ import io
 import re
 import zipfile
 from datetime import date, datetime, time
-from typing import Any, Iterable, Optional
+from typing import Any, Iterable, Iterator, Optional
 
-from defusedxml.ElementTree import iterparse
 from openpyxl import Workbook, load_workbook
 from openpyxl.cell.cell import Cell
 from openpyxl.styles import Alignment, Font, PatternFill
-from openpyxl.utils.cell import range_boundaries
+from openpyxl.utils.cell import get_column_letter
 from openpyxl.worksheet.datavalidation import DataValidation
 
 from .model import (MEASURE_STATUSES, PROJECT_PALETTE, PROJECT_STATUSES, TIMEZONE, Issue, Measure, Plan,
                     Project, Target)
 from .svg_map import MapIndex
-from .xlsx_parts import sheet_paths
 
 # column key: (header written to the template, other accepted headers)
 MEASURE_COLUMNS: dict[str, tuple[str, ...]] = {
@@ -60,17 +58,32 @@ _STATUS_GERMAN = {
     "abgestimmt": "Coordinated", "bestätigt": "Confirmed", "in durchführung": "In Progress",
     "abgeschlossen": "Completed", "verschoben": "Postponed", "abgelehnt": "Rejected", "storniert": "Cancelled",
 }
-MAX_ROWS = 20_000
-MAX_COLUMNS = 256  # of the measure sheet
-MAX_TEXT = 20_000_000  # characters in the columns of one sheet that are read
-_MAX_UNPACKED = 80 * 1024 * 1024
-_MAX_CELLS = 2_000_000  # in all sheets together
-_MAX_MERGED = 100_000  # cells covered by merged ranges: a full load creates every one of them
+_STATUS_WORDS = ("Entwurf, Beantragt, In Abstimmung, Abgestimmt, Bestätigt, In Durchführung, Abgeschlossen, "
+                 "Verschoben, Abgelehnt, Storniert")
 MEASURE_SHEETS = ("Massnahmen", "Maßnahmen", "Outage_Visualisation_Outages", "Measures")
 
 
+_DATE = "Datum oder Datum mit Uhrzeit, z. B. 01.03.2027 07:00 (oder eine echte Excel-Datumszelle)"
+_HEADER_SEARCH = 30  # rows looked through for headers that are not in the first one
+
+
 class PlanError(ValueError):
-    """The workbook cannot be read at all."""
+    """The workbook cannot be taken over. ``issues`` says why, one entry per place."""
+
+    def __init__(self, message: str, issues: list[Issue] | None = None) -> None:
+        super().__init__(message)
+        self.issues = issues or [Issue(severity="error", sheet="Arbeitsmappe", message=message)]
+
+
+def shown(value: Any) -> str:
+    """The content of a cell, as one would read it."""
+    if value is None or (isinstance(value, str) and not value.strip()):
+        return "(leer)"
+    if isinstance(value, datetime):
+        return f"{value:%d.%m.%Y %H:%M}"
+    if isinstance(value, date):
+        return f"{value:%d.%m.%Y}"
+    return str(value).strip()
 
 
 def _key(value: Any) -> str:
@@ -87,8 +100,11 @@ def measure_sheet_name(names: Iterable[str]) -> Optional[str]:
     wanted = {_key(n) for n in MEASURE_SHEETS}
     found = [n for n in names if _key(n) in wanted]
     if len(found) > 1:
-        raise PlanError("Die Arbeitsmappe enthält mehrere Maßnahmenblätter ("
-                        + ", ".join(repr(n) for n in found) + "). Bitte nur eines behalten.")
+        listed = ", ".join(repr(n) for n in found)
+        message = f"Die Arbeitsmappe enthält mehrere Maßnahmenblätter ({listed}). Bitte nur eines behalten."
+        raise PlanError(message, [Issue(severity="error", sheet="Arbeitsmappe", message=message, found=listed,
+                                        expected="genau ein Blatt mit Maßnahmen",
+                                        fix="Die anderen Blätter umbenennen oder löschen.")])
     return found[0] if found else None
 
 
@@ -97,37 +113,80 @@ class _Sheet:
 
     def __init__(self, worksheet, columns: dict[str, tuple[str, ...]], issues: list[Issue]) -> None:
         self.name, self.issues = worksheet.title, issues
+        self.columns = columns
         self.titles = {k: names[0] for k, names in columns.items()}
         rows = worksheet.iter_rows(values_only=True)
         header = next(rows, ()) or ()
+        self.header = header
         positions = {_key(cell): i for i, cell in enumerate(header) if cell is not None}
         self.positions = {}
         for key, names in columns.items():
             found = next((positions[_key(n)] for n in names if _key(n) in positions), None)
             if found is not None:
                 self.positions[key] = found
+                self.titles[key] = str(header[found]).strip()  # as the file calls it
         self.rows = []
-        text = 0
+        self.values: dict[int, dict] = {}
+        self.first: list[tuple] = []  # to point out headers that stand further down
         for number, row in enumerate(rows, start=2):
-            if number > MAX_ROWS + 1:
-                self.report("error", number, None, f"Mehr als {MAX_ROWS} Zeilen; der Rest wurde nicht gelesen.")
-                break
+            if number <= _HEADER_SEARCH:
+                self.first.append(row)
             values = {k: row[i] if i < len(row) else None for k, i in self.positions.items()}
-            text += sum(len(v) for v in values.values() if isinstance(v, str))
-            if text > MAX_TEXT:
-                raise PlanError(f"Blatt {self.name}: mehr Text, als ein Plan enthalten kann.")
             if any(_clean(v) for v in values.values()):
                 self.rows.append((number, values))
+                self.values[number] = values
 
     def require(self, *keys: str) -> bool:
-        missing = [self.titles[k] for k in keys if k not in self.positions]
+        missing = [k for k in keys if k not in self.positions]
         if missing:
-            self.report("error", 1, None, "Pflichtspalte fehlt: " + ", ".join(missing))
+            self.headers_missing("Pflichtspalte fehlt: " + ", ".join(self.titles[k] for k in missing), missing)
         return not missing
 
+    def headers_missing(self, message: str, keys: list[str]) -> None:
+        present = [repr(_clean(c)) for c in self.header if _clean(c)]
+        expected = "; ".join(self.columns[k][0] + (f" (auch {', '.join(self.columns[k][1:])})"
+                                                   if len(self.columns[k]) > 1 else "") for k in keys)
+        wanted = {_key(n) for names in self.columns.values() for n in names}
+        elsewhere = next((number for number, row in enumerate(self.first, start=2)
+                          if sum(_key(c) in wanted for c in row if c is not None) >= 2), None)
+        fix = (f"Die Spaltenüberschriften stehen offenbar in Zeile {elsewhere}. Die Zeilen darüber löschen, "
+               "damit sie in Zeile 1 stehen." if elsewhere else
+               "Die Spalte in Zeile 1 ergänzen oder umbenennen. Die „Excel-Vorlage“ zeigt den Aufbau.")
+        self.issues.append(Issue(severity="error", sheet=self.name, row=1, message=message, fix=fix,
+                                 expected=f"in Zeile 1: {expected}",
+                                 found="in Zeile 1: " + (", ".join(present) if present else "keine Überschriften")))
+
     def report(self, severity: str, row: Optional[int], key: Optional[str], message: str, **about) -> None:
+        position = self.positions.get(key) if key else None
+        if row and position is not None:
+            about.setdefault("cell", f"{get_column_letter(position + 1)}{row}")
+            about.setdefault("found", shown(self.values.get(row, {}).get(key)))
         self.issues.append(Issue(severity=severity, sheet=self.name, row=row,
                                  column=self.titles.get(key) if key else None, message=message, **about))
+
+
+def _plain(text: str) -> str:
+    return re.sub(r"[\W_]+", "", text.casefold())
+
+
+def _unpadded(text: str) -> str:
+    """The plain spelling without the leading zeros of its numbers."""
+    return _plain(re.sub(r"(?<!\d)0+(?=\d)", "", text))
+
+
+def _typos(text: str, letters: str) -> Iterator[str]:
+    """Every spelling one typing error away: a character missing, too many, wrong or swapped.
+    Looking these up costs the same for a map of any size, unlike comparing with every identifier."""
+    for at in range(len(text) + 1):
+        head, tail = text[:at], text[at:]
+        for letter in letters:
+            yield head + letter + tail
+        if tail:
+            yield head + tail[1:]
+            for letter in letters:
+                yield head + letter + tail[1:]
+        if len(tail) > 1:
+            yield head + tail[1] + tail[0] + tail[2:]
 
 
 class _Resolver:
@@ -147,6 +206,9 @@ class _Resolver:
             self.exact[element_id] = {element_id}
             ids.setdefault(element_id.casefold(), set()).add(element_id)
         self.folded.update(ids)
+        # only needed to explain what was not found
+        self._similar: Optional[tuple[dict, dict, dict, str, int]] = None
+        self._hints: dict[str, str] = {}
 
     def candidates(self, text: str) -> set[str]:
         spellings = (text, text.replace("/", "_"))
@@ -166,32 +228,84 @@ class _Resolver:
             return f"{text!r} ist mehrdeutig: mehrere Betriebsmittel der Karte passen dazu."
         return f"{text!r} ist in der geladenen Karte nicht vorhanden."
 
+    def hint(self, text: str) -> str:
+        """What to enter instead. Suggestions only: nothing is matched by similarity."""
+        if text not in self._hints:
+            self._hints[text] = self._hint(text)
+        return self._hints[text]
+
+    def _hint(self, text: str) -> str:
+        several = self.candidates(text)
+        if len(several) > 1:
+            return "Eine eindeutige id angeben: " + ", ".join(sorted(several)) + "."
+        if self._similar is None:
+            plain, names, unpadded = {}, {}, {}
+            for element in self.index.elements.values():
+                for alias in (element.code, element.id, element.uuid):
+                    if alias:
+                        plain.setdefault(_plain(alias), element)
+                        unpadded.setdefault(_unpadded(alias), {})[element.id] = element
+                if element.name:
+                    names.setdefault(_plain(element.name), []).append(element)
+            letters = "".join(sorted(set().union(*plain))) if plain else ""
+            self._similar = plain, names, unpadded, letters, max(map(len, plain), default=0)
+        plain, names, unpadded, letters, longest = self._similar
+        wanted = _plain(text)
+
+        def label(element) -> str:
+            return f"{element.code!r}" + (f" ({element.name})" if element.name and element.name != element.code else "")
+
+        if wanted in plain:
+            return f"Meinten Sie {label(plain[wanted])}? Die Schreibweise weicht ab."
+        if wanted in names:
+            return ("Das ist der Name. In die Zelle gehört die Kennung: "
+                    + " oder ".join(label(e) for e in names[wanted][:5]) + ".")
+        close = list(unpadded.get(_unpadded(text), {}).values())
+        if not close and wanted and len(wanted) <= longest + 1:  # a longer text is no typing error
+            found = {plain[spelling].id: plain[spelling] for spelling in _typos(wanted, letters) if spelling in plain}
+            close = list(found.values())
+        if close:
+            close.sort(key=lambda element: element.code)
+            return "Ähnliche Kennungen in der Karte: " + ", ".join(label(e) for e in close[:3]) + "."
+        return ("Die Kennung in der Karte nachsehen (Netzgraph oder Blatt „Betriebsmittel“ der Excel-Vorlage) "
+                "oder das Betriebsmittel in der Karte ergänzen.")
+
     def target(self, sheet: _Sheet, row: int, values: dict) -> Optional[str]:
         circuit_text, equipment_text = _clean(values.get("circuit")), _clean(values.get("equipment"))
         entry = _clean(values.get("id") or values.get("project")) or None
+        wanted = "Kennung eines Betriebsmittels der Karte (id, data-code oder data-uuid)"
 
-        def fail(kind: str, key: str, text: str, message: str) -> None:
-            sheet.report("error", row, key, message, kind=kind, reference=text, entry=entry)
+        def fail(kind: str, key: str, text: str, message: str, fix: str, expected: str = wanted) -> None:
+            sheet.report("error", row, key, message, kind=kind, reference=text, entry=entry, fix=fix,
+                         expected=expected)
 
         if not circuit_text and not equipment_text:
-            sheet.report("error", row, "equipment", "Weder Stromkreis_ID noch Equipment_ID angegeben.", entry=entry)
+            sheet.report("error", row, "equipment" if "equipment" in sheet.positions else "circuit",
+                         "Weder Stromkreis_ID noch Equipment_ID angegeben.", entry=entry, expected=wanted,
+                         fix="Mindestens eine der beiden Zellen ausfüllen.")
             return None
         circuit = None
         if circuit_text:
             circuit = self.find(circuit_text)
             if circuit is None:
-                return fail("missing", "circuit", circuit_text, self.unknown(circuit_text))
+                return fail("missing", "circuit", circuit_text, self.unknown(circuit_text), self.hint(circuit_text))
             if self.index.elements[circuit].type != "SK":
-                return fail("mismatch", "circuit", circuit_text, f"{circuit_text!r} ist kein Stromkreis.")
+                return fail("mismatch", "circuit", circuit_text, f"{circuit_text!r} ist kein Stromkreis.",
+                            "Einzelne Teile gehören in die Spalte Equipment_ID.", "Kennung eines Stromkreises (SK)")
         found, key, text = circuit, "circuit", circuit_text
         if equipment_text:
             found, key, text = self.find(equipment_text), "equipment", equipment_text
             if found is None:
-                return fail("missing", key, text, self.unknown(text))
+                return fail("missing", key, text, self.unknown(text), self.hint(text))
             if circuit and self.index.elements[found].circuit != circuit:
-                return fail("mismatch", key, text, f"{text!r} gehört nicht zum Stromkreis {circuit_text!r}.")
+                belongs = self.index.elements[found].circuit
+                return fail("mismatch", key, text, f"{text!r} gehört nicht zum Stromkreis {circuit_text!r}.",
+                            f"Laut Karte gehört es zu {belongs!r}." if belongs
+                            else "Es gehört zu keinem Stromkreis: Stromkreis_ID leer lassen.",
+                            f"ein Teil des Stromkreises {circuit_text!r}")
         if not self.index.elements[found].drawn:
-            return fail("undrawn", key, text, f"{text!r} steht in der Karte, hat dort aber kein Symbol.")
+            return fail("undrawn", key, text, f"{text!r} steht in der Karte, hat dort aber kein Symbol.",
+                        "In der Karte eine Form (path, line, …) in die Gruppe dieses Betriebsmittels legen.")
         return found
 
 
@@ -224,46 +338,64 @@ def _status(text: str, allowed: Iterable[str]) -> Optional[str]:
 
 
 def _dates(sheet: _Sheet, row: int, values: dict, need_start: bool, need_end: bool):
+    """Both dates are checked, so that a row says at once everything that is wrong with them."""
     found: dict[str, Optional[datetime]] = {"start": None, "end": None}
+    usable = True
     for key, required in (("start", need_start), ("end", need_end)):
-        if not _clean(values.get(key)):
+        value = values.get(key)
+        if not _clean(value):
             if required:
-                sheet.report("error", row, key, "Datum fehlt.")
-                return None
+                if key in sheet.positions:
+                    sheet.report("error", row, key, "Datum fehlt.", expected=_DATE,
+                                 fix="Datum eintragen. Steht dort eine Formel, die Datei in Excel öffnen und speichern.")
+                else:
+                    sheet.headers_missing(f"Pflichtspalte fehlt: {sheet.titles[key]}", [key])
+                usable = False
             continue
         try:
-            found[key] = _moment(values[key], key == "end")
+            found[key] = _moment(value, key == "end")
         except ValueError as error:
-            sheet.report("error", row, key, str(error))
-            return None
-    if found["start"] and found["end"] and found["end"] < found["start"]:
-        sheet.report("error", row, "end", "Ende liegt vor Beginn.")
-        return None
-    return found
+            number = isinstance(value, (int, float))
+            sheet.report("error", row, key, str(error), expected=_DATE,
+                         fix="Die Zelle ist eine Zahl. In Excel die Zelle als Datum formatieren." if number
+                         else "Als Datum im Format TT.MM.JJJJ oder TT.MM.JJJJ HH:MM eintragen.")
+            usable = False
+    if usable and found["start"] and found["end"] and found["end"] < found["start"]:
+        sheet.report("error", row, "end", "Ende liegt vor Beginn.",
+                     found=f"Beginn {shown(found['start'])} · Ende {shown(found['end'])}",
+                     expected="Ende gleich oder nach dem Beginn", fix="Beginn oder Ende korrigieren.")
+        usable = False
+    return found if usable else None
 
 
 def _inspect(archive: zipfile.ZipFile) -> None:
-    """Bound what unpacking and loading the workbook can cost, before anything does it."""
-    items = archive.infolist()
-    if any(i.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED) for i in items):
+    """A workbook is packed the way Excel packs it. There is no limit on its size."""
+    if any(i.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED) for i in archive.infolist()):
         raise PlanError("Die Arbeitsmappe verwendet ein unübliches Kompressionsverfahren.")
-    if sum(i.file_size for i in items) > _MAX_UNPACKED:
-        raise PlanError("Die Arbeitsmappe ist entpackt zu groß.")
-    cells = merged = 0
-    for path in sheet_paths(archive).values():
-        with archive.open(path) as stream:
-            for _, node in iterparse(stream):
-                tag = node.tag.rsplit("}", 1)[-1]
-                if tag == "c":
-                    cells += 1
-                elif tag == "mergeCell":
-                    first_col, first_row, last_col, last_row = range_boundaries(node.get("ref", ""))
-                    merged += (last_col - first_col + 1) * (last_row - first_row + 1)
-                node.clear()
-                if cells > _MAX_CELLS:
-                    raise PlanError("Die Arbeitsmappe enthält zu viele Zellen.")
-                if merged > _MAX_MERGED:
-                    raise PlanError("Die Arbeitsmappe enthält zu große verbundene Zellen.")
+
+
+def _what(data: bytes, error: Exception) -> str:
+    """What a file is that cannot be opened as a workbook."""
+    if not data:
+        return "leer (0 Bytes)"
+    start = data[:512].lstrip().lower()
+    if data.startswith(b"\xd0\xcf\x11\xe0"):
+        return "eine alte .xls-Datei oder eine mit Kennwort geschützte Mappe"
+    if start.startswith((b"<html", b"<!doctype html", b"<table")):
+        return "eine HTML-Seite (Export aus dem Browser), keine Excel-Mappe"
+    if start.startswith(b"<?xml"):
+        return "eine XML-Datei, keine .xlsx-Mappe"
+    if data.startswith(b"PK"):
+        try:
+            with zipfile.ZipFile(io.BytesIO(data)) as archive:
+                if "xl/workbook.xml" not in archive.namelist():
+                    return "ein ZIP-Archiv ohne Excel-Inhalt (zum Beispiel .ods oder .numbers)"
+        except Exception:
+            return "ein beschädigtes oder unvollständig heruntergeladenes Paket"
+        return f"beschädigt ({type(error).__name__}: {error})"
+    if b"\x00" not in data[:4096] and any(mark in data[:4096] for mark in (b";", b",", b"\t")):
+        return "eine Text- oder CSV-Datei, die nur auf .xlsx umbenannt wurde"
+    return "in keinem bekannten Excel-Format"
 
 
 def _open(data: bytes):
@@ -274,7 +406,12 @@ def _open(data: bytes):
     except PlanError:
         raise
     except Exception as error:
-        raise PlanError("Die Datei ist keine lesbare Excel-Arbeitsmappe (.xlsx).") from error
+        message = f"Die Datei ist keine lesbare Excel-Arbeitsmappe (.xlsx): sie ist {_what(data, error)}."
+        raise PlanError(message, [Issue(
+            severity="error", sheet="Arbeitsmappe", message=message, found=_what(data, error),
+            expected="eine Excel-Arbeitsmappe (.xlsx) ohne Kennwort",
+            fix="In Excel öffnen und mit „Speichern unter → Excel-Arbeitsmappe (*.xlsx)“ neu speichern, "
+                "ein Kennwort vorher entfernen.")]) from error
 
 
 def read_plan(data: bytes, filename: str, index: MapIndex, imported_at: Optional[datetime] = None) -> Plan:
@@ -291,7 +428,12 @@ def read_plan(data: bytes, filename: str, index: MapIndex, imported_at: Optional
     projects_sheet = sheet(PROJECT_COLUMNS, "Projekte", "Outage_Visualisation_Projects", "Projects")
     links_sheet = sheet(LINK_COLUMNS, "Projekt_Equipment", "Project_Equipment")
     if measures_sheet is None and projects_sheet is None:
-        raise PlanError("Die Arbeitsmappe enthält weder ein Blatt 'Massnahmen' noch 'Projekte'.")
+        message = "Die Arbeitsmappe enthält weder ein Blatt 'Massnahmen' noch 'Projekte'."
+        raise PlanError(message, [Issue(
+            severity="error", sheet="Arbeitsmappe", message=message,
+            found="Blätter: " + ", ".join(repr(n) for n in book.sheetnames),
+            expected="ein Blatt „Massnahmen“ (auch: " + ", ".join(MEASURE_SHEETS[1:]) + ") oder „Projekte“",
+            fix="Das Blatt mit den Maßnahmen in „Massnahmen“ umbenennen.")])
     resolver = _Resolver(index)
     projects = _read_projects(projects_sheet, links_sheet, resolver)
     measures = _read_measures(measures_sheet, resolver, {p.id for p in projects})
@@ -300,8 +442,11 @@ def read_plan(data: bytes, filename: str, index: MapIndex, imported_at: Optional
     try:
         from .myop_excel import restore
         restore(book, plan, measures_sheet.name if measures_sheet else None)
+    except PlanError as error:  # it names its place; what was found before stays part of the answer
+        raise PlanError(str(error), [*error.issues, *issues]) from error
     except (ValueError, TypeError, KeyError, IndexError) as error:
-        raise PlanError(f"MYOP-Daten können nicht verlustfrei gelesen werden: {error}") from error
+        message = f"MYOP-Daten können nicht verlustfrei gelesen werden: {error}"
+        raise PlanError(message, [Issue(severity="error", sheet="MYOP-Daten", message=message), *issues]) from error
     finally:
         book.close()
     return plan
@@ -311,26 +456,33 @@ def _read_measures(sheet: Optional[_Sheet], resolver: _Resolver, project_ids: se
     if sheet is None or not sheet.require("id", "type", "start"):
         return []
     if "circuit" not in sheet.positions and "equipment" not in sheet.positions:
-        sheet.report("error", 1, None, "Es fehlt die Spalte Stromkreis_ID oder Equipment_ID.")
+        sheet.headers_missing("Es fehlt die Spalte Stromkreis_ID oder Equipment_ID.", ["circuit", "equipment"])
         return []
     measures: dict[tuple, Measure] = {}
     types: dict[str, str] = {}
     for row, values in sheet.rows:
         identifier = _clean(values.get("id"))
         if not identifier:
-            sheet.report("error", row, "id", "Massnahme_ID fehlt.")
+            sheet.report("error", row, "id", "Massnahme_ID fehlt.", expected="eine eigene Kennung, z. B. FS-2027-001",
+                         fix="Kennung eintragen; leere Reste der Zeile sonst löschen.")
             continue
         kind = _TYPES.get(_clean(values.get("type")).casefold())
         if kind is None:
-            sheet.report("error", row, "type", f"Unbekannter Typ {_clean(values.get('type'))!r} (FS, ABN oder IBN).")
+            sheet.report("error", row, "type", f"Unbekannter Typ {_clean(values.get('type'))!r} (FS, ABN oder IBN).",
+                         expected="FS, ABN oder IBN (auch: Freischaltung, Außerbetriebnahme, Inbetriebnahme)",
+                         fix="Einen dieser Werte eintragen.")
             continue
         if types.setdefault(identifier, kind) != kind:
-            sheet.report("error", row, "type", f"{identifier} ist bereits als {types[identifier]} geführt.")
+            sheet.report("error", row, "type", f"{identifier} ist bereits als {types[identifier]} geführt.",
+                         expected=f"in allen Zeilen von {identifier} derselbe Typ",
+                         fix="Den Typ angleichen oder eine eigene Massnahme_ID vergeben.")
             continue
         text = _clean(values.get("status"))
         status = _status(text, MEASURE_STATUSES) if text else "Draft"
         if status is None:
-            sheet.report("error", row, "status", f"Unbekannter Status {text!r}.")
+            sheet.report("error", row, "status", f"Unbekannter Status {text!r}.",
+                         expected=", ".join(MEASURE_STATUSES) + f" (auch deutsch: {_STATUS_WORDS}) oder leer",
+                         fix="Einen dieser Werte eintragen.")
             continue
         if not text:
             sheet.report("warning", row, "status", "Kein Status; als Draft geführt.")
@@ -363,10 +515,12 @@ def _read_projects(sheet: Optional[_Sheet], links: Optional[_Sheet], resolver: _
         for row, values in sheet.rows:
             identifier = _clean(values.get("id"))
             if not identifier:
-                sheet.report("error", row, "id", "Projekt_ID fehlt.")
+                sheet.report("error", row, "id", "Projekt_ID fehlt.", expected="eine eigene Kennung",
+                             fix="Kennung eintragen; leere Reste der Zeile sonst löschen.")
                 continue
             if identifier in projects:
-                sheet.report("error", row, "id", f"Projekt {identifier!r} ist doppelt.")
+                sheet.report("error", row, "id", f"Projekt {identifier!r} ist doppelt.",
+                             expected="jede Projekt_ID in genau einer Zeile", fix="Die doppelte Zeile löschen.")
                 continue
             color = _clean(values.get("color"))
             if color and not re.fullmatch(r"#[0-9A-Fa-f]{6}", color):
@@ -375,7 +529,8 @@ def _read_projects(sheet: Optional[_Sheet], links: Optional[_Sheet], resolver: _
             text = _clean(values.get("status"))
             status = _status(text, PROJECT_STATUSES) if text else "In Planning"
             if status is None:
-                sheet.report("error", row, "status", f"Unbekannter Projektstatus {text!r}.")
+                sheet.report("error", row, "status", f"Unbekannter Projektstatus {text!r}.",
+                             expected=", ".join(PROJECT_STATUSES) + " oder leer", fix="Einen dieser Werte eintragen.")
                 continue
             found = _dates(sheet, row, values, need_start=False, need_end=False)
             if found is None:
@@ -388,7 +543,10 @@ def _read_projects(sheet: Optional[_Sheet], links: Optional[_Sheet], resolver: _
         for row, values in links.rows:
             identifier = _clean(values.get("project"))
             if identifier not in projects:
-                links.report("error", row, "project", f"Projekt {identifier!r} steht nicht im Blatt Projekte.")
+                links.report("error", row, "project", f"Projekt {identifier!r} steht nicht im Blatt Projekte.",
+                             expected="eine Projekt_ID aus dem Blatt Projekte"
+                             + (": " + ", ".join(projects) if projects and len(projects) <= 20 else ""),
+                             fix="Das Projekt im Blatt Projekte anlegen (fehlerfreie Zeile) oder die Kennung korrigieren.")
                 continue
             target = resolver.target(links, row, values)
             if target and target not in projects[identifier].element_ids:

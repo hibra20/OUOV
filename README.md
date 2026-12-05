@@ -59,7 +59,7 @@ Jeder Push auf `main` veröffentlicht auf GitHub ein Release:
 | committen und pushen | **Dev-Release** (als „Pre-release“ markiert), z. B. `v1.2.1-dev.45` nach `v1.2.0` |
 | Version in `backend/outage_visualisation/__init__.py` hochzählen, committen, pushen | **Release**, z. B. `v1.3.0` |
 
-Von Hand geht es auch: **Actions → Release → Run workflow** (mit Versionsnummer), oder `git tag v1.3.0 && git push
+Von Hand geht es auch: **Actions → Release → Run workflow** auf `main` (mit Versionsnummer), oder `git tag v1.3.0 && git push
 origin v1.3.0`. Mit `[skip ci]` in der Commit-Nachricht entsteht nichts. Mehrere Commits in einem Push ergeben ein
 Dev-Release für den neuesten Stand.
 
@@ -68,7 +68,10 @@ Probe und legt das Release mit `SHA256SUMS.txt` an. Pull Requests durchlaufen da
 (`ci.yml`), montags läuft es zusätzlich von selbst.
 
 Die Paketversionen stehen in `release/constraints.txt`, die Version und Prüfsumme des Windows-Pythons in
-`release/build.py`.
+`release/build.py`, die Versionen von Python, Node und den Build-Rechnern in `.github/workflows/build.yml`.
+Veröffentlicht werden nur genau die sieben Dateien, die die Paket-Jobs gebaut haben (Prüfsummen werden
+verglichen). Der Veröffentlichungsschritt läuft in der GitHub-Umgebung `release`; Freigaberegeln dafür sowie
+Schutz für `main` und `v*`-Tags stellt der Eigentümer in den Repository-Einstellungen ein.
 
 ## Ablauf
 
@@ -147,6 +150,49 @@ Nichts wird stillschweigend übergangen oder erraten:
   den Grund (ausgeblendet, entfernt, außerhalb von Zeitraum oder Filtern).
 - Findet die Suche nichts, steht das darunter.
 
+## Wenn eine Datei nicht passt
+
+Der Dialog **Datei prüfen** nennt unter **Warum die SVG nicht passt** bzw. **Warum die Excel-Datei nicht
+passt** den ersten Fehler mit allem, was zum Korrigieren nötig ist:
+
+- **Wo:** bei Excel Blatt, Zeile, Zelle und Spalte; bei der SVG die Zeile in der Datei und die Kennung.
+- **Gefunden** und **Erwartet:** was dort steht und was dort stehen müsste.
+- **Abhilfe:** was zu tun ist. Bei einer unbekannten Kennung nennt sie ähnliche Kennungen der Karte (abweichende
+  Schreibweise, führende Nullen, ein Tippfehler) oder weist darauf hin, dass der Name statt der Kennung
+  eingetragen ist. Übernommen wird nur, was wirklich in der Datei steht; ähnliche Kennungen sind Vorschläge.
+
+Darunter steht das **Prüfprotokoll** mit allen Fehlern und Hinweisen, filter- und durchsuchbar. **Bericht
+kopieren** legt es als Text in die Zwischenablage. **Datei als Tabelle ansehen** markiert die fehlerhaften
+Zellen der Arbeitsmappe, **Struktur als Graph ansehen** zeigt den Aufbau der SVG – auch wenn die Datei
+abgewiesen wurde. Passt eine neue Karte nicht zum geladenen Plan, lässt sich auch dieser mit markierten Zeilen
+öffnen.
+
+**Prüfung nicht möglich** heißt dagegen: Die Datei wurde gar nicht geprüft, etwa weil das Programm nicht
+antwortet. **Keine Verbindung zur Sitzung** erscheint, wenn die Seite nicht mehr zum laufenden Programm gehört,
+zum Beispiel nach einem Neustart oder Update: GridHorizon beenden und über das Startprogramm neu öffnen.
+
+## Plan als Tabelle und Netzgraph
+
+Beide öffnen sich über die Knöpfe oben in einem Fenster neben der Anwendung. Es lässt sich verschieben, in der
+Größe ändern, vergrößern und mit **×** oder Esc schließen.
+
+**Plan als Tabelle** zeigt die geladene Arbeitsmappe mit allen Blättern: Suche über alle Spalten, Sortieren per
+Klick auf die Spaltenüberschrift, auf Wunsch **nur Zeilen mit Meldungen**. Ein Klick auf eine Zeile im Blatt
+`Massnahmen` zeigt die Betriebsmittel der Maßnahme auf der Karte.
+
+**Netzgraph** bildet aus der Struktur der SVG einen Graphen zum Erforschen:
+
+| Bedienung | Wirkung |
+|---|---|
+| **Netz** / **SVG-Struktur** | Anlagen und ihre Verbindungen, oder jede Gruppe der Datei mit allen Verweisen |
+| **Wie in der Karte** / **Entzerrt** | Lage wie in der Zeichnung, oder frei angeordnet |
+| **Umgebung der Auswahl** | Nur zeigen, was 1, 2 oder 4 Schritte von der Auswahl entfernt ist |
+| Suche (Name, Code, id) | Treffer anklicken: Die Auswahl wird hervorgehoben und ins Bild geholt |
+| Klick auf einen Knoten | Verbindungen, Beziehungen, Attribute im SVG und Zeile in der Datei |
+| **ohne Verbindung**, **auffällige Gruppen** | Listen dessen, was in der Karte vermutlich nicht stimmt |
+
+Gestrichelt umrandet ist, worauf verwiesen wird, was aber in der Datei fehlt.
+
 ## MYOP Meeting Mode
 
 **Besprechung starten** erfasst Datum, Titel, Bearbeiter und optional Teilnehmer. Die laufende
@@ -192,7 +238,9 @@ Sehr lange Kommentarzusammenstellungen werden in Übersichts-Zellen gekürzt; di
 Einträge bleiben im Historienblatt erhalten.
 
 Beim Import eines älteren Stands derselben FS-IDs bleiben bekannte Historieneinträge und neuere
-MYOP-Revisionen erhalten. Widersprüchliche Einträge werden mit einer Meldung zurückgewiesen.
+MYOP-Revisionen erhalten. Widersprüchliche Einträge werden mit einer Meldung zurückgewiesen, ebenso neue
+Einträge in beendeten Besprechungen und MYOP-Termine ohne passenden bestätigten Historieneintrag. Die Prüfung
+vor dem Import listet unter „MYOP-Abgleich“, was die Datei am abgestimmten Stand ändert.
 Beim Schließen oder Ersetzen eines besprochenen Plans wird der vollständige MYOP-Stand unter
 `history/` archiviert.
 
@@ -274,6 +322,9 @@ ladbare Karte.
 (cd frontend && npm run dev)
 ```
 
+Der Modus `--dev` hat keinen Zugangsschutz; jeder Benutzer des Rechners erreicht ihn. Feste Versionen der
+Testwerkzeuge stehen in `release/constraints-test.txt`.
+
 ## Gestaltung
 
 Farben, Schrift, Buttons und die gefederte Auswahlmarke folgen dem Designsystem „Matte Liquid UI“ von
@@ -285,10 +336,25 @@ ihrer Lizenz (SIL Open Font License 1.1) in `frontend/src/assets/`.
 - Alles bleibt auf dem Rechner. Der Server hört nur auf `127.0.0.1`; das Programm sperrt jede andere
   Verbindung seines Python-Codes, und die Sicherheitsrichtlinie der Seite (CSP) erlaubt ihr nur das Programm
   selbst. Was Browser oder WebView2 von sich aus im Hintergrund senden, steuert das Werkzeug nicht.
-- Zugang hat nur, wer die Startadresse bekommt: Ihr Schlüssel gilt einmal und wird gegen ein Cookie getauscht.
-  Ist der Browser ganz geschlossen worden und die Seite verlangt das Startprogramm, einfach neu starten.
-- Anfragen mit fremdem Hostnamen, ändernde Anfragen anderer Webseiten und übergroße Uploads werden abgewiesen.
+- Zugang hat nur, wer die Startadresse bekommt: Ihr Schlüssel gilt einmal und wird gegen ein Cookie und ein
+  Sitzungstoken getauscht, das nur die Oberfläche selbst mitschickt. Unter Linux kann außerdem kein anderer
+  Benutzer des Rechners den Schlüssel einlösen. Meldet die Seite „Keine Verbindung zur Sitzung“, GridHorizon neu starten.
+- Gespeicherte Karten, Pläne und das Archiv `history/` sind unter Linux und macOS nur für das eigene
+  Benutzerkonto lesbar. Unter Windows gelten die Rechte des Ordners im Benutzerprofil.
+- Anfragen mit fremdem Hostnamen und ändernde Anfragen anderer Webseiten werden abgewiesen.
+- Karten und Pläne dürfen beliebig groß sein; das Programm setzt keine Größen- oder Zeilengrenzen. Grenzen setzen
+  nur Arbeitsspeicher und Geduld: Eine sehr große oder beschädigte Datei kann den Rechner stark belasten. Dann das
+  Programm beenden; vor dem Übernehmen wurde noch nichts geändert.
 - Von geladenen SVG-Dateien bleiben nur erlaubte Elemente und Attribute übrig (keine Skripte, keine externen
-  Verweise, auch nicht verschleiert).
+  Verweise, auch nicht verschleiert). Namen, die mit `outage-visualisation-` beginnen, sind dem Programm
+  vorbehalten.
+- **Exportierte Excel-Dateien** behalten Formeln, externe Verweise und Datenverbindungen der importierten
+  Mappe, damit der Rückweg nach SharePoint funktioniert. Sie werden nicht bereinigt wie die Karte; Mappen aus
+  fremder Quelle entsprechend behandeln. Verbundene Zellen im Bereich der Datentabelle werden beim Speichern
+  aufgelöst, weil eine Excel-Tabelle keine enthalten kann.
+- **SVG- und PNG-Export** zeigen die Ansicht: Entfernte oder ausgeblendete Betriebsmittel sind nicht in der
+  Datei, blass dargestellte schon. Alle sichtbaren Betriebsmittel stehen mit Namen und Kennungen darin.
+- Jede importierte Datei bleibt unter `history/`, auch nach „Plan schließen“. Wer vertrauliche Stände
+  entfernen will, löscht sie dort selbst.
 - Für eine Person gedacht. SharePoint-Dateien werden lokal geprüft und bearbeitet; der Rückweg nach SharePoint erfolgt über den Excel-Export und manuellen Upload.
 - Aus OpenStreetMap abgeleitete Karten unterliegen der ODbL 1.0. Ihre Topologie ist ungeprüft.

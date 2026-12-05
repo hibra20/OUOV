@@ -23,11 +23,12 @@ permissions:
 
 jobs:
   plan:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     outputs:
       version: ${{ steps.plan.outputs.version }}
       kind: ${{ steps.plan.outputs.kind }}
       previous: ${{ steps.plan.outputs.previous }}
+      latest: ${{ steps.plan.outputs.latest }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -46,14 +47,25 @@ jobs:
 
   publish:
     needs: [plan, build]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    # protection rules for this environment are set in the repository settings
+    environment: release
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v8
         with:
+          pattern: "{quellcode,python,windows-browser,windows-setup,macos-arm64,macos-x64,linux-amd64}"
           path: dist
           merge-multiple: true
+      - name: Only the packages that were built, unchanged
+        env:
+          DIGESTS: ${{ needs.build.outputs.digests }}
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: python3 release/verify_artifacts.py verify dist
       - name: Checksums
         run: sha256sum GridHorizon-* > SHA256SUMS.txt
         working-directory: dist
@@ -64,6 +76,7 @@ jobs:
           VERSION: ${{ needs.plan.outputs.version }}
           KIND: ${{ needs.plan.outputs.kind }}
           PREVIOUS: ${{ needs.plan.outputs.previous }}
+          LATEST: ${{ needs.plan.outputs.latest }}
         run: |
           if gh release view "v$VERSION" >/dev/null 2>&1; then
             echo "::notice::v$VERSION gibt es schon; nichts zu veröffentlichen."
@@ -99,5 +112,5 @@ jobs:
               --notes-file notes.md --prerelease --latest=false
           else
             gh release create "v$VERSION" dist/* --target "$GITHUB_SHA" --title "v$VERSION" \
-              --notes-file notes.md --generate-notes --latest ${PREVIOUS:+--notes-start-tag "$PREVIOUS"}
+              --notes-file notes.md --generate-notes --latest="$LATEST" ${PREVIOUS:+--notes-start-tag "$PREVIOUS"}
           fi

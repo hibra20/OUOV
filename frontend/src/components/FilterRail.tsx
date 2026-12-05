@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { PaneToggle } from './PaneToggle';
-import { KIND_DE, STATUS_DE, TYPE_DE } from '../format';
+import { KIND_DE, STATUS_DE, typeName } from '../format';
 import type { Equipment, Kind, Meta, Plan, ViewFilter } from '../types';
 import { Liquid } from './Liquid';
 import { Section } from './Section';
@@ -64,7 +64,7 @@ export function FilterRail({ meta, plan, elements, filter, planStart, ghost, onC
               <li key={e.id}>
                 <button onClick={() => { onPick(e.id); setQuery(''); }}>
                   <span>{e.name}</span>
-                  <small>{TYPE_DE[e.type] ?? e.type} · <code>{e.id}</code></small>
+                  <small>{typeName(e.type)} · <code>{e.id}</code></small>
                 </button>
               </li>
             ))}

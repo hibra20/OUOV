@@ -26,7 +26,7 @@ class DiscussionRequest(BaseModel):
     meeting_id: str
     kind: Literal["confirmed", "proposal", "open", "comment"] = "confirmed"
     comment: str = Field(default="", max_length=12000)
-    changes: list[DateChange] = Field(default_factory=list, max_length=20_000)
+    changes: list[DateChange] = Field(default_factory=list)
     fs_id: Optional[str] = None
     project_id: Optional[str] = None
 

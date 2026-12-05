@@ -64,7 +64,7 @@ def version(wanted: str | None) -> str:
     text = VERSION_FILE.read_text(encoding="utf-8")
     if wanted:
         wanted = wanted.removeprefix("v")
-        if not re.fullmatch(r"\d+\.\d+\.\d+([.-]?[0-9A-Za-z]+)*", wanted):
+        if not re.fullmatch(r"\d+\.\d+\.\d+(?:[.-]?[0-9A-Za-z])*", wanted):
             raise SystemExit(f"Keine Versionsnummer: {wanted!r} (erwartet z. B. 1.2.0)")
         text = re.sub(r'__version__ = "[^"]*"', f'__version__ = "{wanted}"', text)
         VERSION_FILE.write_text(text, encoding="utf-8", newline="\n")
@@ -82,8 +82,22 @@ def text(path: Path, content: str, windows: bool) -> None:
     path.write_text(content, encoding="utf-8", newline="\r\n" if windows else "\n")
 
 
+def tracked(folder: Path) -> list[Path]:
+    """The files under version control in ``folder``; all of them where there is no git."""
+    try:
+        listed = subprocess.run(["git", "ls-files", "-z", "--", "."], cwd=folder, check=True,
+                                capture_output=True).stdout.decode("utf-8")
+    except (OSError, subprocess.CalledProcessError):
+        return [p for p in folder.rglob("*") if p.is_file()]
+    return [folder / name for name in listed.split("\0") if name and (folder / name).is_file()]
+
+
 def extras(bundle: Path, start: str, windows: bool) -> None:
-    shutil.copytree(ROOT / "beispiele", bundle / "beispiele")
+    # examples are what the repository holds: never a workbook somebody tried out there
+    for path in tracked(ROOT / "beispiele"):
+        target = bundle / "beispiele" / path.relative_to(ROOT / "beispiele")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(path, target)
     shutil.copy(ROOT / "LICENSE", bundle / "LICENSE.txt")
     shutil.copy(ROOT / "frontend" / "src" / "assets" / "Manrope-LICENSE.txt", bundle / "Manrope-LICENSE.txt")
     guide = (ROOT / "release" / "LIESMICH.txt").read_text(encoding="utf-8")
@@ -98,8 +112,11 @@ def runtime_requirements() -> list[str]:
 
 def copy_tool(app: Path) -> None:
     """Our code with the built interface inside it."""
-    shutil.copytree(ROOT / "backend" / "outage_visualisation", app / "outage_visualisation",
-                    ignore=shutil.ignore_patterns("__pycache__", "web"))
+    code = ROOT / "backend" / "outage_visualisation"
+    for path in code.rglob("*.py"):  # nothing else that may lie in a working copy
+        target = app / "outage_visualisation" / path.relative_to(code)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(path, target)
     shutil.copytree(WEB, app / "outage_visualisation" / "web")
 
 
@@ -150,6 +167,8 @@ PYTHONPATH=app exec .venv/bin/python -m outage_visualisation "$@"
 START_CMD = """@echo off
 title GridHorizon
 cd /d "%~dp0"
+rem search for py and python only in PATH, not in the folder of this file
+set "NoDefaultCurrentDirectoryInExePath=1"
 if exist ".venv\\bereit" goto start
 set "PY="
 for %%v in (3.14 3.13 3.12) do if not defined PY py -%%v -c "" >nul 2>&1 && set "PY=py -%%v"
@@ -261,13 +280,14 @@ def desktop(release: str) -> Path:
 
 
 def selftest(program: Path, window: bool = True) -> None:
-    try:
-        run(program, "--selftest", *(["--window"] if window else []), timeout=180)
-    except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
-        log = Path(tempfile.gettempdir()) / NAME / "protokoll.txt"  # a window program has no console
-        if log.exists():
-            print(log.read_text(encoding="utf-8", errors="replace"), flush=True)
-        raise
+    with tempfile.TemporaryDirectory(prefix="gridhorizon-protokoll-") as folder:
+        try:
+            run(program, "--selftest", "--workspace", folder, *(["--window"] if window else []), timeout=180)
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+            log = Path(folder) / "protokoll.txt"  # a window program has no console
+            if log.exists():
+                print(log.read_text(encoding="utf-8", errors="replace"), flush=True)
+            raise
 
 
 def numbers(release: str) -> str:

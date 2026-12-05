@@ -7,15 +7,19 @@ security policy (see ``security``).
 
 from __future__ import annotations
 
+import ipaddress
 import sys
-
-_LOCAL = {"localhost", "::1"}
 
 
 def _local(host) -> bool:
     if isinstance(host, bytes):
         host = host.decode("ascii", "replace")
-    return host in _LOCAL or host.startswith("127.")
+    if host == "localhost":
+        return True
+    try:  # a name that merely begins like an address is a name
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
 
 
 def _check(event: str, args: tuple) -> None:
@@ -26,10 +30,12 @@ def _check(event: str, args: tuple) -> None:
         if not isinstance(address, tuple):  # a socket file, or a message on a connected socket
             return
         host = address[0]
-    elif event in ("socket.getaddrinfo", "socket.gethostbyname"):
+    elif event in ("socket.getaddrinfo", "socket.gethostbyname", "socket.gethostbyaddr"):
         host = args[0]
         if host is None:
             return
+    elif event == "socket.getnameinfo":
+        host = args[0][0]
     else:
         return
     if not _local(host):

@@ -2,7 +2,8 @@
 
 * The version in the sources was counted up (it is above every release): a release of it.
 * Any other push: a dev release of the next patch, e.g. 1.2.1-dev.45 after 1.2.0.
-* A pushed tag ``vX.Y.Z`` or a number typed into "Run workflow": a release of that.
+* A pushed tag ``vX.Y.Z``, or a number typed into "Run workflow" on main: a release of that.
+* Only the highest release is marked as the latest one.
 """
 
 from __future__ import annotations
@@ -49,6 +50,8 @@ def decide(source: str, tags: Iterable[str], ref: str, wanted: str, run: str) ->
     if ref.startswith("refs/tags/"):
         return release(required(ref.removeprefix("refs/tags/")))
     if wanted.strip():
+        if ref != "refs/heads/main":
+            raise SystemExit("Eine Version wird nur auf main oder mit einem Tag veröffentlicht.")
         version = required(wanted)
         if version in released:
             raise SystemExit(f"Version {_name(version)} ist schon veröffentlicht.")
@@ -58,6 +61,12 @@ def decide(source: str, tags: Iterable[str], ref: str, wanted: str, run: str) ->
         return release(version)
     major, minor, patch = max([*released, version]) if released else version
     return f"{major}.{minor}.{patch + 1}-dev.{run}", "dev", ""
+
+
+def is_latest(version: str, tags: Iterable[str]) -> bool:
+    """Whether a release of ``version`` is above everything released before."""
+    own = parse(version)
+    return own is not None and all(own > other for other in filter(None, map(parse, tags)))
 
 
 def main() -> None:
@@ -70,7 +79,8 @@ def main() -> None:
                                      os.environ["GITHUB_RUN_NUMBER"])
     print(f"{kind}: {version}")
     with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
-        out.write(f"version={version}\nkind={kind}\nprevious={previous}\n")
+        latest = "true" if kind == "release" and is_latest(version, tags) else "false"
+        out.write(f"version={version}\nkind={kind}\nprevious={previous}\nlatest={latest}\n")
 
 
 if __name__ == "__main__":

@@ -19,27 +19,31 @@ HOST = "127.0.0.1"  # local only; do not bind to a network address
 PORT = 47615  # kept if free, so that the browser finds its remembered settings again
 
 
-def _bind(wanted: int) -> socket.socket:
-    for port in (wanted, 0):  # 0: any free port
+def _bind(wanted: int, strict: bool = False) -> socket.socket:
+    """``strict``: this port or none."""
+    for port in (wanted,) if strict else (wanted, 0):  # 0: any free port
         listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        if sys.platform != "win32":  # on Windows this would allow two programs on one port
+        if sys.platform == "win32":  # nobody else gets the same port while we hold it
+            listener.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        else:  # on Windows this option would allow two programs on one port
             listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
             listener.bind((HOST, port))
             return listener
         except OSError:
             listener.close()
-            if port == 0:
+            if strict or port == 0:
                 raise
     raise AssertionError("unreachable")
 
 
 class Server:
     def __init__(self, workspace: Workspace, port: int = PORT, key: bool = True,
-                 save: Optional[Callable[[str, bytes], bool]] = None) -> None:
+                 save: Optional[Callable[[str, bytes], bool]] = None, strict: bool = False) -> None:
         self.workspace = workspace
-        self.socket = _bind(port)
+        self.socket = _bind(port, strict)
         self.port: int = self.socket.getsockname()[1]
+        self.moved = bool(port) and self.port != port  # somebody else holds the usual port
         self.key: Optional[str] = secrets.token_urlsafe(32) if key else None
         self._app = create_app(workspace, web_dir(), key=self.key, port=self.port, save=save)
         self._server = uvicorn.Server(uvicorn.Config(

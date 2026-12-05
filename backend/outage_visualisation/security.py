@@ -1,21 +1,25 @@
 """What stands between a browser and the application.
 
-* Nothing larger than the largest file the tool accepts is taken in.
 * With a key set, only who was handed the entry address gets in. It works once and is
-  exchanged for a cookie, so that other users of the same machine cannot read the plan.
+  exchanged for two things, so that other users of the same machine cannot read the plan:
+  a cookie, and a token the interface keeps for its own origin and sends as a header. The
+  browser sends cookies to every port of an address; the token goes only where the
+  interface sends it.
 * Every answer forbids the page to load or contact anything but this program.
 """
 
 from __future__ import annotations
 
 import secrets
-from http.cookies import SimpleCookie
 from typing import Optional
 from urllib.parse import parse_qs
 
 from starlette.datastructures import Headers, MutableHeaders
-from starlette.responses import PlainTextResponse, RedirectResponse
+from starlette.requests import cookie_parser
+from starlette.responses import JSONResponse, PlainTextResponse, RedirectResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
+
+from . import peers
 
 POLICY = "; ".join((
     "default-src 'self'",
@@ -37,31 +41,35 @@ _HEADERS = {
     "Cross-Origin-Opener-Policy": "same-origin",
     "Cross-Origin-Resource-Policy": "same-origin",
 }
-_REFUSED = "Bitte die Anwendung über ihr Startprogramm öffnen."
+_REFUSED = ("Diese Seite ist nicht mit dem laufenden GridHorizon verbunden (neu gestartet, anderer Tab oder "
+            "nicht über die Startadresse geöffnet). GridHorizon beenden und über das Startprogramm neu öffnen.")
+TOKEN_HEADER = "X-Outage-Visualisation-Session"
 
 
-class _TooLarge(Exception):
-    pass
+def _same(given: str, wanted: str) -> bool:
+    return secrets.compare_digest(given.encode("utf-8", "replace"), wanted.encode("utf-8"))
 
 
 class Guard:
-    def __init__(self, app: ASGIApp, max_body: int, key: Optional[str] = None, port: int = 0) -> None:
-        self.app, self.max_body = app, max_body
+    def __init__(self, app: ASGIApp, key: Optional[str] = None, port: int = 0) -> None:
+        self.app = app
         self.entry = key  # spent with its first use
         self.session = secrets.token_urlsafe(32) if key else None
+        self.token = secrets.token_urlsafe(32) if key else None
         self.cookie = f"ov_session_{port}"  # cookies are shared between the ports of a host
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] != "http":
+        if scope["type"] == "lifespan":
             await self.app(scope, receive, send)
             return
+        if scope["type"] != "http":  # there are no other connections; none gets in unchecked
+            await receive()
+            await send({"type": "websocket.close", "code": 1008})
+            return
         path = scope["path"]
-        started = False
 
         async def reply(message: Message) -> None:
-            nonlocal started
             if message["type"] == "http.response.start":
-                started = True
                 headers = MutableHeaders(scope=message)
                 for name, value in _HEADERS.items():
                     headers[name] = value
@@ -78,39 +86,25 @@ class Guard:
                 await refusal(scope, receive, reply)
                 return
 
-        too_large = PlainTextResponse("Die Anfrage ist zu groß.", 413)
-        length = headers.get("content-length", "")
-        if length.isdigit() and int(length) > self.max_body:
-            await too_large(scope, receive, reply)
-            return
-        taken = 0
-
-        async def limited() -> Message:
-            nonlocal taken
-            message = await receive()
-            taken += len(message.get("body", b""))
-            if taken > self.max_body:
-                raise _TooLarge
-            return message
-
-        try:
-            await self.app(scope, limited, reply)
-        except _TooLarge:
-            if started:
-                raise
-            await too_large(scope, receive, reply)
+        await self.app(scope, receive, reply)
 
     def _admit(self, scope: Scope, headers: Headers):
         """None if the request may pass, otherwise the answer it gets instead."""
+        path = scope["path"]
+        api = path == "/api" or path.startswith("/api/")
+        refused = (JSONResponse({"detail": _REFUSED}, 401) if api else PlainTextResponse(_REFUSED, 401))
         given = parse_qs(scope.get("query_string", b"").decode("latin-1")).get("key", [""])[0]
-        if scope["path"] == "/" and given and self.entry and secrets.compare_digest(given.encode(), self.entry.encode()):
+        if path == "/" and given and self.entry and _same(given, self.entry):
+            if not peers.same_user(scope.get("client"), scope.get("server")):
+                return refused  # the key stays good for its owner
             self.entry = None
-            response = RedirectResponse("/", 303)
+            # what follows "#" is not sent to any server; the interface takes it from the address
+            response = RedirectResponse(f"/#sitzung={self.token}", 303)
             response.set_cookie(self.cookie, self.session, max_age=7 * 24 * 3600, httponly=True, samesite="strict")
             return response
-        cookies = SimpleCookie()
-        cookies.load(headers.get("cookie", ""))
-        held = cookies[self.cookie].value if self.cookie in cookies else ""
-        if secrets.compare_digest(held.encode(), self.session.encode()):
-            return None
-        return PlainTextResponse(_REFUSED, 401)
+        held = cookie_parser(headers.get("cookie", "")).get(self.cookie, "")
+        if not _same(held, self.session):
+            return refused
+        if api and not _same(headers.get(TOKEN_HEADER, ""), self.token):
+            return refused
+        return None

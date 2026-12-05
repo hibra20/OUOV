@@ -1,4 +1,4 @@
-import type { DiscussionRequest, ImportReport, MapData, Meeting, Meta, Plan, Scene, ViewFilter } from './types';
+import type { DiscussionRequest, GraphData, ImportReport, MapData, Meeting, Meta, Plan, Scene, Tables, ViewFilter } from './types';
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
@@ -6,13 +6,55 @@ export class ApiError extends Error {
   }
 }
 
+const SESSION = 'gridhorizon.session';
+
+const watchers = new Set<(reason: string) => void>();
+
+/** Called with the reason when the program no longer accepts this page. */
+export function onSessionLost(watch: (reason: string) => void): () => void {
+  watchers.add(watch);
+  return () => { watchers.delete(watch); };
+}
+
+/**
+ * The entry address ends with a token after "#". It is kept for this origin only (a cookie
+ * would also go to other ports of this computer) and taken out of the address at once.
+ */
+export function takeSession() {
+  const found = /^#sitzung=([\w-]+)$/.exec(window.location.hash);
+  if (!found) return;
+  try {
+    localStorage.setItem(SESSION, found[1]);
+  } catch {
+    return; // the address stays, so that a reload still works
+  }
+  window.history.replaceState(null, '', window.location.pathname + window.location.search);
+}
+
+function session(): string | null {
+  try {
+    return localStorage.getItem(SESSION);
+  } catch {
+    return /^#sitzung=([\w-]+)$/.exec(window.location.hash)?.[1] ?? null;
+  }
+}
+
 async function send(path: string, init: RequestInit = {}): Promise<Response> {
   const headers = new Headers(init.headers);
   headers.set('X-Outage-Visualisation-Client', 'web');
-  const response = await fetch(`/api${path}`, { ...init, headers });
+  const token = session();
+  if (token) headers.set('X-Outage-Visualisation-Session', token);
+  let response: Response;
+  try {
+    response = await fetch(`/api${path}`, { ...init, headers });
+  } catch (error) {
+    if (init.signal?.aborted) throw error;
+    throw new ApiError(0, 'Das Programm antwortet nicht. Läuft GridHorizon noch? Falls nicht, über das Startprogramm neu öffnen.');
+  }
   if (!response.ok) {
     const body = await response.json().catch(() => null);
     const detail = typeof body?.detail === 'string' ? body.detail : `Anfrage fehlgeschlagen (${response.status}).`;
+    if (response.status === 401) watchers.forEach((watch) => watch(detail));
     throw new ApiError(response.status, detail);
   }
   return response;
@@ -57,6 +99,10 @@ export const api = {
   rowOrder: (fs_ids: string[]) => request<Plan>('/myop/order', {
     method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fs_ids }),
   }),
+  planTable: () => request<Tables>('/plan/table'),
+  fileTable: (file: File) => upload<Tables>('/table', file),
+  mapGraph: () => request<GraphData>('/map/graph'),
+  fileGraph: (file: File) => upload<GraphData>('/graph', file),
   meta: () => request<Meta>('/meta'),
   map: () => optional<MapData>('/map'),
   plan: () => request<Plan | null>('/plan'),

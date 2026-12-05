@@ -14,8 +14,10 @@ from openpyxl.styles import Font, PatternFill
 from openpyxl.utils.cell import get_column_letter, range_boundaries
 from openpyxl.worksheet.table import Table, TableColumn, TableStyleInfo
 
-from .excel import MAX_COLUMNS, MAX_ROWS, measure_sheet_name
-from .model import TIMEZONE, DiscussionEntry, Meeting, Plan
+from pydantic import ValidationError
+
+from .excel import PlanError, measure_sheet_name, shown
+from .model import TIMEZONE, DiscussionEntry, Issue, Meeting, Plan
 from .xlsx_parts import NS, shared_strings, sheet_paths
 
 GROUP = "Discussed in MYOP"
@@ -25,8 +27,6 @@ HISTORY = "MYOP Discussion History"
 MEETINGS = "MYOP Meetings"
 ORDER = "MYOP Row Order"
 SUMMARY = "MYOP Meeting Summary"
-MAX_HISTORY = 100_000
-MAX_MEETINGS = 2_000
 _QUERY_PART = re.compile(r"xl/queryTables/(queryTable\d+\.xml|_rels/queryTable\d+\.xml\.rels)")
 # the tables of the sheets that are written anew; nothing of the source belongs to them
 _OWN_TABLE = re.compile(r"(%s)(_\d+)?" % "|".join(n.replace(" ", "_") for n in (HISTORY, MEETINGS, ORDER, SUMMARY)),
@@ -159,8 +159,18 @@ def _structured_table(book, sheet, name, last_column, last_row):
             existing.autoFilter.ref = f"{get_column_letter(a)}{b}:{get_column_letter(new_last)}{d}"
         return
     headers = [sheet.cell(1, c).value for c in range(1, last_column + 1)]
-    if any(not isinstance(h, str) or not h.strip() for h in headers) or len(set(headers)) != len(headers):
-        raise ValueError(f"Blatt {sheet.title}: Für eine Excel-Tabelle sind eindeutige, nicht leere Spaltenüberschriften erforderlich.")
+    empty = [get_column_letter(c) for c, h in enumerate(headers, 1) if not isinstance(h, str) or not h.strip()]
+    seen: set = set()
+    twice = sorted({h for h in headers if isinstance(h, str) and (h in seen or seen.add(h))})
+    if empty or twice:
+        message = f"Blatt {sheet.title}: Für eine Excel-Tabelle sind eindeutige, nicht leere Spaltenüberschriften erforderlich."
+        found = "; ".join(filter(None, (
+            f"ohne Text in Zeile 1: Spalte(n) {', '.join(empty)}" if empty else "",
+            "doppelt: " + ", ".join(repr(h) for h in twice) if twice else "")))
+        raise PlanError(message, [Issue(
+            severity="error", sheet=sheet.title, row=1, cell=f"{empty[0]}1" if empty else None, message=message,
+            found=found, expected="über jeder benutzten Spalte eine eigene Überschrift",
+            fix="Überschriften ergänzen bzw. umbenennen, oder die überzähligen Spalten löschen.")])
     used = {t.displayName.casefold() for ws in book for t in ws.tables.values()}
     candidate, suffix = name, 2
     while candidate.casefold() in used:
@@ -181,23 +191,58 @@ def _record_sheet(book, name: str):
     return book[found[0]] if found else None
 
 
-def _entries(sheet, width: int, limit: int):
-    count = 0
-    for row in sheet.iter_rows(min_row=2, max_col=width, values_only=True):
+def _entries(sheet, width: int):
+    """(row number, values) of every row that holds something."""
+    for number, row in enumerate(sheet.iter_rows(min_row=2, max_col=width, values_only=True), 2):
         if any(v is not None for v in row):
-            count += 1
-            if count > limit:
-                raise ValueError(f"Blatt {sheet.title}: mehr als {limit} Einträge.")
-            yield row
+            yield number, row
 
 
-def _in_berlin(model, *fields: str) -> None:
-    for field in fields:
-        value = getattr(model, field)
+_ZONED = "Zeitpunkt mit Zeitzone, z. B. 2027-03-01T07:00:00+01:00"
+_EXPECTED = {
+    "date": "ein Datum, z. B. 2027-03-01", "meeting_date": "ein Datum, z. B. 2027-03-01",
+    "revision": "eine ganze Zahl ab 0", "kind": "original, proposal, confirmed, open oder comment",
+    "recorded_at": _ZONED, "ended_at": _ZONED + " oder leer", "previous_start": _ZONED, "previous_end": _ZONED,
+    "new_start": _ZONED, "new_end": _ZONED, "id": "eine Kennung (Text)", "title": "ein Text",
+    "modified_by": "ein Text", "participants": "ein Text oder leer", "comment": "ein Text oder leer",
+    "fs_id": "eine FS-ID (Text)", "project_id": "eine Projekt_ID (Text) oder leer",
+    "meeting_id": "eine Besprechungs-ID (Text) oder leer",
+}
+_RECORD_FIX = ("Diese Blätter schreibt GridHorizon selbst. Den Wert wiederherstellen oder einen unveränderten "
+               "Export verwenden (Ordner history).")
+
+
+def _broken(sheet: str, message: str, row: int | None = None, column: str | None = None,
+            cell: str | None = None, found: str | None = None, expected: str | None = None,
+            fix: str = _RECORD_FIX) -> PlanError:
+    """A fault in the MYOP records, with the place it is in."""
+    place = sheet + (f", Zeile {row}" if row else "") + (f", Spalte „{column}“" if column else "")
+    return PlanError(f"MYOP-Daten können nicht verlustfrei gelesen werden: {place}: {message}",
+                     [Issue(severity="error", sheet=sheet, row=row, column=column, cell=cell, message=message,
+                            found=found, expected=expected, fix=fix)])
+
+
+def _record(sheet, row: int, headers: list[str], model, values: dict, *zoned: str):
+    """One row of a record sheet as its model; times are brought to Berlin."""
+
+    def fault(field: str, message: str) -> PlanError:
+        position = list(model.model_fields).index(field)
+        header = headers[position]
+        return _broken(sheet.title, message, row, header, f"{get_column_letter(position + 1)}{row}",
+                       shown(values.get(field)), _EXPECTED.get(field))
+
+    try:
+        entry = model.model_validate(values)
+    except ValidationError as error:
+        field = str(error.errors()[0]["loc"][0])
+        raise fault(field, f"{shown(values.get(field))!r} passt nicht in diese Spalte.") from error
+    for field in zoned:
+        value = getattr(entry, field)
         if value is not None:
             if value.tzinfo is None:
-                raise ValueError(f"Zeitangaben in den MYOP-Blättern benötigen eine Zeitzone ({field}).")
-            setattr(model, field, value.astimezone(TIMEZONE))
+                raise fault(field, f"Zeitangaben in den MYOP-Blättern benötigen eine Zeitzone ({field}).")
+            setattr(entry, field, value.astimezone(TIMEZONE))
+    return entry
 
 
 def _measure_rows(sheet, plan: Plan) -> tuple[dict, dict]:
@@ -215,55 +260,110 @@ def _measure_rows(sheet, plan: Plan) -> tuple[dict, dict]:
     return found, positions
 
 
+def _agreed(sheet, plan: Plan) -> None:
+    """The MYOP cells next to the measures."""
+    rows, positions = _measure_rows(sheet, plan)
+    empty = (None,) * len(COLUMNS)
+
+    def fault(row: int, number: int, message: str, expected: str, fix: str = _RECORD_FIX) -> PlanError:
+        header = COLUMNS[number]
+        position = positions.get(header)
+        cell = f"{get_column_letter(position + 1)}{row}" if position is not None else None
+        return _broken(sheet.title, message, row, header, cell, shown(rows.get(row, empty)[number]), expected, fix)
+
+    for m in plan.measures:
+        if not m.targets:
+            continue
+        row = m.targets[0].row
+        snapshot = rows.get(row, empty)
+        for target in m.targets[1:]:
+            other = rows.get(target.row, empty)
+            if other != snapshot:
+                number = next(i for i in range(len(COLUMNS)) if other[i] != snapshot[i])
+                raise fault(target.row, number, f"Widersprüchliche MYOP-Daten für {m.id}.",
+                            f"wie in Zeile {row}: {shown(snapshot[number])}",
+                            "In allen Zeilen derselben Maßnahme dieselben MYOP-Werte eintragen.")
+        fs_id, start, end, status, _, _, _, revision = snapshot
+        m.fs_id = str(fs_id or "")
+        times = []
+        for number, value in ((1, start), (2, end)):
+            try:
+                moment = datetime.fromisoformat(str(value)) if value else None
+            except ValueError as error:
+                raise fault(row, number, f"Ungültiger MYOP-Zeitraum für {m.id}: {shown(value)!r} ist kein Zeitpunkt.",
+                            _ZONED) from error
+            if moment is not None and moment.tzinfo is None:
+                raise fault(row, number, f"Ungültiger MYOP-Zeitraum für {m.id}: die Zeitzone fehlt.", _ZONED)
+            times.append(moment)
+        m.myop_start, m.myop_end = times
+        m.myop_status = str(status or "")
+        try:
+            m.revision = int(revision or 0)
+        except (ValueError, TypeError) as error:
+            raise fault(row, 7, f"MYOP-Revision von {m.id} ist keine Zahl.", "eine ganze Zahl ab 0") from error
+        if m.revision < 0:
+            raise fault(row, 7, f"Eine MYOP-Revision darf nicht negativ sein ({m.id}).", "eine ganze Zahl ab 0")
+        if bool(start) != bool(end):
+            raise fault(row, 2 if start else 1, f"Ungültiger MYOP-Zeitraum für {m.id}: Beginn und Ende gehören zusammen.",
+                        "beide Zellen ausgefüllt oder beide leer")
+        if start:
+            if m.myop_end < m.myop_start:
+                raise fault(row, 2, f"Ungültiger MYOP-Zeitraum für {m.id}: das Ende liegt vor dem Beginn.",
+                            f"ein Zeitpunkt nach {shown(m.myop_start)}")
+            if m.type != "FS" or m.end is None:
+                raise fault(row, 1, f"MYOP-Termine sind nur für Freischaltungen mit Ende möglich ({m.id}).",
+                            "leer")
+            m.myop_start, m.myop_end = m.myop_start.astimezone(TIMEZONE), m.myop_end.astimezone(TIMEZONE)
+
+
 def restore(book, plan: Plan, measure_sheet: str | None) -> None:
     from .myop import initialize
     if measure_sheet:
-        rows, _ = _measure_rows(book[measure_sheet], plan)
-        for m in plan.measures:
-            snapshots = [rows.get(t.row, (None,) * len(COLUMNS)) for t in m.targets]
-            if any(s != snapshots[0] for s in snapshots):
-                raise ValueError(f"Widersprüchliche MYOP-Daten für {m.id}.")
-            if not snapshots:
-                continue
-            fs_id, start, end, status, _, _, _, revision = snapshots[0]
-            m.fs_id = str(fs_id or "")
-            m.myop_start = datetime.fromisoformat(str(start)) if start else None
-            m.myop_end = datetime.fromisoformat(str(end)) if end else None
-            m.myop_status, m.revision = str(status or ""), int(revision or 0)
-            if bool(start) != bool(end) or (start and (m.myop_start.tzinfo is None or m.myop_end.tzinfo is None or m.myop_end < m.myop_start)):
-                raise ValueError(f"Ungültiger MYOP-Zeitraum für {m.id}.")
-            if start:
-                if m.type != "FS" or m.end is None:
-                    raise ValueError(f"MYOP-Termine sind nur für Freischaltungen mit Ende möglich ({m.id}).")
-                _in_berlin(m, "myop_start", "myop_end")
+        _agreed(book[measure_sheet], plan)
+    seen_entries: dict[str, int] = {}
     if (history := _record_sheet(book, HISTORY)) is not None:
-        for row in _entries(history, len(HISTORY_FIELDS), MAX_HISTORY):
+        for number, row in _entries(history, len(HISTORY_FIELDS)):
             values = dict(zip(HISTORY_FIELDS, row))
             values['comment'] = values.get('comment') or ''
-            entry = DiscussionEntry.model_validate(values)
-            _in_berlin(entry, "recorded_at", "previous_start", "previous_end", "new_start", "new_end")
+            entry = _record(history, number, HISTORY_HEADERS, DiscussionEntry, values,
+                            "recorded_at", "previous_start", "previous_end", "new_start", "new_end")
+            if entry.id in seen_entries:
+                raise _broken(history.title, "Doppelte MYOP-Historieneinträge.", number, HISTORY_HEADERS[0],
+                              f"A{number}", f"{entry.id} steht schon in Zeile {seen_entries[entry.id]}",
+                              "jede Event ID einmal")
+            seen_entries[entry.id] = number
             plan.discussion_history.append(entry)
     if (meetings := _record_sheet(book, MEETINGS)) is not None:
-        for row in _entries(meetings, len(Meeting.model_fields), MAX_MEETINGS):
+        seen_meetings: dict[str, int] = {}
+        still_open: int | None = None
+        for number, row in _entries(meetings, len(Meeting.model_fields)):
             if row[0]:
                 values = dict(zip(Meeting.model_fields, row))
                 values['participants'] = values.get('participants') or ''
-                meeting = Meeting.model_validate(values)
-                _in_berlin(meeting, "ended_at")
+                meeting = _record(meetings, number, MEETING_HEADERS, Meeting, values, "ended_at")
+                if meeting.id in seen_meetings:
+                    raise _broken(meetings.title, "Eine Besprechungs-ID ist mehrfach vergeben.", number,
+                                  MEETING_HEADERS[0], f"A{number}",
+                                  f"{meeting.id} steht schon in Zeile {seen_meetings[meeting.id]}", "jede ID einmal")
+                seen_meetings[meeting.id] = number
+                if meeting.ended_at is None:
+                    if still_open:
+                        raise _broken(meetings.title, "Die Datei enthält mehrere offene Besprechungen.", number,
+                                      MEETING_HEADERS[5], f"F{number}",
+                                      f"offen in Zeile {still_open} und Zeile {number}", "höchstens eine ohne Ended At")
+                    still_open = number
                 plan.meetings.append(meeting)
-        if len({m.id for m in plan.meetings}) != len(plan.meetings):
-            raise ValueError("Eine Besprechungs-ID ist mehrfach vergeben.")
-        if sum(m.ended_at is None for m in plan.meetings) > 1:
-            raise ValueError("Die Datei enthält mehrere offene Besprechungen.")
     if (order := _record_sheet(book, ORDER)) is not None:
-        plan.row_order = [str(row[0]) for row in _entries(order, 1, MAX_ROWS) if row[0]]
-    initialize(plan)
+        plan.row_order = [str(row[0]) for _, row in _entries(order, 1) if row[0]]
+    try:
+        initialize(plan)
+    except ValueError as error:
+        raise _broken(measure_sheet or "Massnahmen", str(error), expected="jede FS_ID gehört zu genau einer Maßnahme",
+                      fix="Die Spalte FS_ID bei der kopierten Zeile leeren oder unterschiedlich lassen.") from error
     # after initialize: it adds entries with ids that a file could have used itself
     if len({e.id for e in plan.discussion_history}) != len(plan.discussion_history):
-        raise ValueError("Doppelte MYOP-Historieneinträge.")
+        raise _broken(HISTORY, "Doppelte MYOP-Historieneinträge.", expected="jede Event ID einmal")
     # Historic records may refer to equipment absent from the current map. Keep them intact.
-    if any(m.revision < 0 for m in plan.measures):
-        raise ValueError("Eine MYOP-Revision darf nicht negativ sein.")
 
 
 def _extent(sheet) -> tuple[int, int]:
@@ -272,21 +372,25 @@ def _extent(sheet) -> tuple[int, int]:
     return max((r for r, _ in filled), default=1), max((c for _, c in filled), default=1)
 
 
+def _unmerge(sheet, last_row: int, last_column: int) -> None:
+    """An Excel table cannot hold merged cells: dissolve those in its area. The value of a
+    merged range stays in its first cell."""
+    for merged in list(sheet.merged_cells.ranges):
+        if merged.min_row <= last_row and merged.min_col <= last_column:
+            sheet.unmerge_cells(merged.coord)
+
+
 def export(data: bytes, plan: Plan) -> bytes:
     book = load_workbook(io.BytesIO(data), data_only=False)
     name = measure_sheet_name(book.sheetnames)
     sheet = book[name] if name else None
     if sheet is not None:
         last_row, last_column = _extent(sheet)
-        if last_row > MAX_ROWS + 1:
-            raise ValueError(f"Blatt {sheet.title}: mehr als {MAX_ROWS} Zeilen.")
-        if last_column > MAX_COLUMNS:
-            raise ValueError(f"Blatt {sheet.title}: mehr als {MAX_COLUMNS} Spalten.")
         headers = [sheet.cell(1, c).value for c in range(1, last_column + 1)]
+        headers += [c for c in COLUMNS if c not in headers]
+        _unmerge(sheet, last_row, len(headers))
         positions = {}
         for header in COLUMNS:
-            if header not in headers:
-                headers.append(header)
             col = headers.index(header) + 1
             positions[header] = col
             cell = sheet.cell(1, col, header)

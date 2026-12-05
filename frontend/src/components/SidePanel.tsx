@@ -1,5 +1,6 @@
+import { Facts } from './IssueList';
 import { Fragment, useMemo } from 'react';
-import { STATUS_DE, TYPE_DE, showDay, showPeriod } from '../format';
+import { STATUS_DE, showDay, showPeriod, typeName } from '../format';
 import { LIMITS } from '../layout';
 import type { DiscussionRequest, Equipment, Gone, Measure, Meta, Plan, Scene } from '../types';
 import { DiscussionPanel } from './Myop';
@@ -109,7 +110,7 @@ export function SidePanel({ meta, plan, scene, elements, selected, manuallyHidde
           <div className="detail-head">
             <nav aria-label="Zugehörigkeit">
               {path.map((p) => (
-                <button key={p.id} aria-current={p.id === element.id} onClick={() => onSelect(p.id)}>{TYPE_DE[p.type] ?? p.type}</button>
+                <button key={p.id} aria-current={p.id === element.id} onClick={() => onSelect(p.id)}>{typeName(p.type)}</button>
               ))}
             </nav>
             <button className="close" onClick={() => onSelect(null)} aria-label="Auswahl aufheben"><Icon name="close" /></button>
@@ -233,7 +234,7 @@ export function SidePanel({ meta, plan, scene, elements, selected, manuallyHidde
                   <Growing as="tr" items={issues} resetKey={plan} render={(issue) => (
                     <tr className={issue.severity}>
                       <td>{issue.sheet}</td><td>{issue.row}</td>
-                      <td>{issue.column && <b>{issue.column}: </b>}{issue.message}</td>
+                      <td>{issue.column && <b>{issue.column}: </b>}{issue.message}<Facts issue={issue} /></td>
                     </tr>
                   )} />
                 </tbody>

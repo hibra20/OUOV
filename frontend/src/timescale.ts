@@ -8,13 +8,24 @@ export type Range = [number, number];
 const MONTHS = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
 const WEEKDAYS = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
 
+/** Smallest and largest of many numbers; `Math.min(...list)` overflows with large plans. */
+export function bounds(values: number[]): [number, number] {
+  let low = Infinity, high = -Infinity;
+  for (const value of values) {
+    if (value < low) low = value;
+    if (value > high) high = value;
+  }
+  return [low, high];
+}
+
 /** All days any dated entry of the plan touches, with a small margin. */
 export function extent(plan: Plan): Range | null {
   const days = [...plan.measures, ...plan.projects].flatMap((e) => [e.start, e.end]).filter(Boolean)
     .map((iso) => dayNumber(iso!));
   if (!days.length) return null;
-  const first = Math.floor(Math.min(...days));
-  const end = Math.floor(Math.max(...days)) + 1;
+  const [low, high] = bounds(days);
+  const first = Math.floor(low);
+  const end = Math.floor(high) + 1;
   const margin = Math.max(1, Math.round((end - first) * 0.02));
   return [first - margin, end + margin];
 }
@@ -57,7 +68,7 @@ export function defaultWindow(plan: Plan, today: string): { start: string; end: 
   if (!plan.measures.length) return null;
   const now = dayNumber(today);
   const upcoming = plan.measures.filter((m) => dayNumber(m.end ?? m.start) >= now);
-  const first = Math.floor(Math.min(...(upcoming.length ? upcoming : plan.measures).map((m) => dayNumber(m.start))));
+  const first = Math.floor(bounds((upcoming.length ? upcoming : plan.measures).map((m) => dayNumber(m.start)))[0]);
   const start = upcoming.length ? Math.max(first, now) : first;
   return { start: isoDay(start), end: isoDay(start + 29) };
 }

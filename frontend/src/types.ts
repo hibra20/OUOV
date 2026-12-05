@@ -47,6 +47,52 @@ export interface Issue {
   kind: 'missing' | 'mismatch' | 'undrawn' | null;
   reference: string | null;
   entry: string | null;
+  // what is needed to correct the file
+  cell?: string | null; // of a workbook, e.g. "E7"
+  line?: number | null; // of a map file
+  found?: string | null;
+  expected?: string | null;
+  fix?: string | null;
+}
+
+export interface TableSheet {
+  name: string;
+  measures?: boolean; // the sheet the measures are read from
+  headers: string[];
+  rows: [number, string[]][]; // the row number of Excel and the cells
+}
+
+export interface Tables {
+  filename: string;
+  sheets: TableSheet[];
+}
+
+export interface GraphNode {
+  key: string;
+  id: string | null;
+  type: string | null;
+  code: string | null;
+  name: string;
+  voltage: number | null;
+  line: number | null;
+  x: number | null;
+  y: number | null;
+  state: 'ok' | 'problem' | 'unvollstaendig' | 'fehlt';
+  attributes: Record<string, string>;
+  problems: string[];
+}
+
+export interface GraphEdge {
+  source: string;
+  target: string;
+  kind: 'teil' | 'stromkreis' | 'von' | 'nach';
+}
+
+export interface GraphData {
+  title: string;
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+  problems: Issue[];
 }
 
 export interface Measure {
@@ -167,6 +213,7 @@ export interface Scene {
 
 export interface Meta {
   workspace?: string;
+  problem?: string | null; // why stored files could not be restored
   window: boolean; // runs in its own window instead of a browser
   statuses: string[];
   colours: Record<Kind, string>;

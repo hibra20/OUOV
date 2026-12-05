@@ -12,7 +12,7 @@ from pathlib import Path
 import webview
 
 from .server import PORT, Server
-from .workspace import Workspace
+from .workspace import Workspace, tighten
 
 TITLE = "GridHorizon – Multi-Year Outage Coordination"
 
@@ -45,13 +45,16 @@ def run(workspace: Workspace, port: int = PORT, selftest: bool = False) -> bool:
     """Show the window until it is closed. For the self test: whether the page came up."""
     window = _Window()
     server = Server(workspace, port=port, save=window.save)
-    server.start()
-    window.view = webview.create_window(TITLE, server.address, width=1440, height=900, min_size=(900, 600),
-                                        text_select=True, hidden=selftest)
     outcome: list = []
     try:
+        server.start()
+        window.view = webview.create_window(TITLE, server.address, width=1440, height=900, min_size=(900, 600),
+                                            text_select=True, hidden=selftest)
+        storage = workspace.root / "fenster"  # what the web view remembers, the session token included
+        storage.mkdir(mode=0o700, exist_ok=True)
+        tighten(storage, 0o700)
         webview.start(_check if selftest else None, (window.view, server, outcome) if selftest else None,
-                      private_mode=False, storage_path=str(workspace.root / "fenster"))
+                      private_mode=False, storage_path=str(storage))
     finally:
         server.stop()
     return not selftest or outcome == [True]

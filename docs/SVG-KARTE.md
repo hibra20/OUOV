@@ -480,7 +480,6 @@ Mauszeiger; darunter stehen Kennung und Spannung.
 | In `path` nur `M`, `L`, `C`, `Z` mit absoluten Koordinaten. Keine `H`, `V`, `A`, keine Kleinbuchstaben | Sonst springt „zur Auswahl zoomen“ an die falsche Stelle |
 | Kein `transform` auf Betriebsmitteln (bei Kreuzungen erlaubt), keine `ellipse` | Gleicher Grund |
 | Betriebsmittel des Planungsmodells: `data-voltage="380"` oder `"220"` | 110/52 kV nur als Zeichenkontext ohne Betriebsmittelattribute mitführen; dafür gibt es keine eigenen Planungsfilter |
-| Datei höchstens 30 MB | |
 
 Erlaubte Elemente: `svg`, `g`, `path`, `line`, `circle`, `ellipse`, `rect`, `polygon`, `polyline`, `text`,
 `tspan`, `title`, `desc`, `defs`, `filter`, `feGaussianBlur`. **Alles andere wird samt Inhalt entfernt**, zum
@@ -509,9 +508,17 @@ flowchart TD
     G --> OK["Karte wird angezeigt"]
 ```
 
+Wird die Datei abgewiesen, nennt GridHorizon alle gefundenen Fehler auf einmal, jeweils mit Zeile, Fundstelle,
+Erwartung und Abhilfe. Lücken, die das Laden nicht verhindern (etwa ein Abschnitt, dessen Ende auf ein
+fehlendes Betriebsmittel zeigt, eine unvollständige Gruppe oder ein entferntes Element), stehen als Hinweise im
+Prüfprotokoll.
+
 ## 8. Eigene Karte prüfen
 
-Im Projektordner:
+In der Anwendung: Datei auswählen und **Struktur als Graph ansehen**, oder bei geladener Karte **Netzgraph**.
+Die Ansicht listet Knoten ohne Verbindung und auffällige Gruppen und zeigt zu jeder Gruppe ihre Attribute.
+
+Ohne Oberfläche, im Projektordner:
 
 ```sh
 .venv/bin/python -c '

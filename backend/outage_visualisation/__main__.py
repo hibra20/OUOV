@@ -21,6 +21,8 @@ from .places import NAME, data_dir
 from .server import PORT, Server
 from .workspace import Workspace
 
+DEV_PORT = 8000  # where the development server of the interface looks (frontend/vite.config.ts)
+
 
 def _arguments(argv: list[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="GridHorizon", description=__doc__,
@@ -38,11 +40,21 @@ def _arguments(argv: list[str] | None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
+def _private_file(path: Path):
+    """A new file for its owner only. What was there is removed, not written through."""
+    try:
+        path.unlink(missing_ok=True)
+        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+        return open(os.open(path, flags, 0o600), "w", encoding="utf-8", buffering=1)
+    except OSError:  # held by another copy of the program: do without
+        return open(os.devnull, "w", encoding="utf-8")
+
+
 def _keep_output(folder: Path) -> None:
     """A program without a console has nowhere to write; keep it in a file."""
     if sys.stdout is None or sys.stderr is None:
-        folder.mkdir(parents=True, exist_ok=True)
-        log = open(folder / "protokoll.txt", "w", encoding="utf-8", buffering=1)
+        folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+        log = _private_file(folder / "protokoll.txt")
         sys.stdout = sys.stdout or log
         sys.stderr = sys.stderr or log
 
@@ -58,16 +70,20 @@ def _system_libraries() -> None:
 
 def _in_browser(server: Server, announce: bool, console: bool) -> None:
     server.start()
-    if announce:
-        webbrowser.open(server.address)
+    opened = announce and webbrowser.open(server.address)
+    note = ("\n\nHinweis: Der gewohnte Anschluss war belegt. Alte Lesezeichen und Tabs führen zu "
+            "einem anderen Programm; bitte schließen." if server.moved else "")
     if not console and sys.platform == "win32":
         import ctypes
 
         ctypes.windll.user32.MessageBoxW(
-            None, "Das Werkzeug läuft jetzt im Browser.\n\nMit OK wird es beendet.", NAME, 0x40)
+            None, f"Das Werkzeug läuft jetzt im Browser.\n\nMit OK wird es beendet.{note}", NAME, 0x40)
     else:
-        print(f"{NAME} läuft. Adresse (gilt einmal):\n  {server.address}\n"
-              "Zum Beenden dieses Fenster schließen oder Strg+C drücken.", flush=True)
+        # without a console this goes into the log: there the key belongs only if it is needed
+        where = ("Es wurde im Browser geöffnet." if opened and not console
+                 else f"Adresse (gilt einmal):\n  {server.address}")
+        print(f"{NAME} läuft. {where}\n"
+              f"Zum Beenden dieses Fenster schließen oder Strg+C drücken.{note}", flush=True)
         try:
             threading.Event().wait()
         except KeyboardInterrupt:
@@ -89,15 +105,22 @@ def main(argv: list[str] | None = None) -> None:
     if args.selftest:
         from .selftest import run
 
-        _keep_output(Path(tempfile.gettempdir()) / NAME)
+        # a window program has no console: whoever wants to read the log says where it goes
+        if sys.stdout is None or sys.stderr is None:
+            _keep_output(args.workspace or Path(tempfile.mkdtemp(prefix="gridhorizon-protokoll-")))
         sys.exit(run(window=args.window))
+    if args.dev and getattr(sys, "frozen", False):
+        sys.exit("--dev gibt es nur beim Start aus dem Quellcode.")
     folder = args.workspace or data_dir()
     _keep_output(folder)
     workspace = Workspace(folder)
     if args.map:
         workspace.set_map(args.map.read_bytes(), args.map.name)
     if args.dev:
-        Server(workspace, port=8000, key=False).run()
+        server = Server(workspace, port=DEV_PORT, key=False, strict=True)  # the proxy knows only this one
+        print(f"Entwicklungsmodus ohne Sitzungsschlüssel auf Anschluss {server.port}: jeder Benutzer und "
+              "jedes Programm dieses Rechners kann die Daten lesen und ändern.", file=sys.stderr, flush=True)
+        server.run()
         return
     # a packaged program is a window program unless asked otherwise; the Linux package has no window
     packaged_window = getattr(sys, "frozen", False) and not sys.platform.startswith("linux")

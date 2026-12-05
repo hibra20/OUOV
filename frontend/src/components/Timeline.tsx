@@ -305,9 +305,9 @@ export function Timeline({ meta, plan, elements, filter, active, selected, today
                       {editable && m.type === 'FS' ? <MyopBar measure={original} group={group} range={range} color={meta.colours[m.type]}
                         preview={previews.get(key)} onPreview={setPreview} onChange={(changes) => onChange?.(changes)} onPick={pick}
                         onSelect={() => { if (!selection.has(key)) setSelection(new Set([key])); }} /> : <>
-                        {filter.planning_state !== 'original' && original.myop_start && dayNumber(original.start) < range[1] && dayNumber(original.end!) >= range[0] && <span className="myop-reference" style={place(range, Math.max(dayNumber(original.start), range[0]), Math.min(dayNumber(original.end!), range[1]))} />}
+                        {filter.planning_state !== 'original' && original.myop_start && original.end && dayNumber(original.start) < range[1] && dayNumber(original.end) >= range[0] && <span className="myop-reference" style={place(range, Math.max(dayNumber(original.start), range[0]), Math.min(dayNumber(original.end), range[1]))} />}
                         <Bar measure={m} range={range} width={width} color={meta.colours[m.type]} title={`${title}\nGemeldet: ${showPeriod(original.start, original.end)}\nMYOP: ${showPeriod(original.myop_start ?? original.start, original.myop_end ?? original.end)}`} onClick={pick}
-                          badge={filter.planning_state !== 'original' && original.myop_start ? deviation(original, m.start, m.end!) : undefined} />
+                          badge={filter.planning_state !== 'original' && original.myop_start && original.end && m.end ? deviation(original, m.start, m.end) : undefined} />
                       </>}
                     </div>
                   </div>

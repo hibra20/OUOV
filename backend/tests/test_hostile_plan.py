@@ -1,8 +1,10 @@
 """Workbooks that must not damage what is stored (security audit 2026-12-04, points 1 to 9)."""
 
 import io
+import os
 import zipfile
 from datetime import datetime
+from pathlib import Path
 from uuid import NAMESPACE_URL, uuid5
 from xml.etree import ElementTree as ET
 
@@ -17,7 +19,7 @@ from outage_visualisation.myop_excel import HISTORY, MEETINGS
 from outage_visualisation.workspace import Workspace
 
 from .conftest import fs, workbook
-from .test_api import CLIENT, upload
+from .test_api import CLIENT, local, upload
 from .test_myop import change, loaded, post, start
 
 NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
@@ -208,30 +210,9 @@ def test_a_text_formula_with_a_shared_string_result_survives_the_rewrite(tmp_pat
     assert cached == "s499"
 
 
-@pytest.mark.parametrize("cell, words", [("BZZ2", "Spalten"), ("A30000", "Zeilen")])
-def test_a_measure_sheet_that_reaches_too_far_is_refused(tmp_path, cell, words):
-    client, _ = loaded(tmp_path)
-    refused(client, edited(demo_plan(), lambda book: book["Massnahmen"].__setitem__(cell, "x")), words)
-
-
-def test_a_huge_merged_range_is_refused_before_the_workbook_is_loaded_in_full(tmp_path):
-    client, _ = loaded(tmp_path)
-
-    def merged(value):
-        return value.replace(b"</sheetData>", b'</sheetData><mergeCells count="1"><mergeCell ref="N1:CZ3000"/></mergeCells>')
-
-    refused(client, rewritten(demo_plan(), {"xl/worksheets/sheet1.xml": merged}), "verbundene Zellen")
-
-
 def test_only_the_usual_zip_methods_are_unpacked(tmp_path):
     client, _ = loaded(tmp_path)
     refused(client, rewritten(demo_plan(), {}, zipfile.ZIP_BZIP2), "Kompressionsverfahren")
-
-
-def test_text_beyond_any_real_plan_is_refused(index, monkeypatch):
-    monkeypatch.setattr("outage_visualisation.excel.MAX_TEXT", 200)
-    with pytest.raises(PlanError, match="Text"):
-        read_plan(demo_plan(), "p.xlsx", index)
 
 
 def test_another_plan_that_only_shares_a_project_gets_nothing_of_this_one(tmp_path):
@@ -405,3 +386,31 @@ def test_equipment_addresses_that_differ_only_in_case_are_not_guessed(index):
     assert resolver.find("Ab") is None  # could mean either
     assert resolver.find("y") == "y"  # an id wins over another element's UUID
     assert resolver.find("EINS") == "ab"
+
+
+def test_the_direct_routes_refuse_what_the_check_refuses(tmp_path):
+    client, _ = loaded(tmp_path)
+    before = client.get("/api/plan").json()
+    unknown = workbook(measures=[fs("FS-UNBEKANNT", circuit="GIBT-ES-NICHT")])
+    assert upload(client, "/api/plan", "fehler.xlsx", unknown).status_code == 422
+    assert upload(client, "/api/plan", "leer.xlsx", workbook()).status_code == 422
+    other_map = (b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9" data-schema="gridplanner-svg/1">'
+                 b'<g id="A" data-type="UA" data-code="A"><circle r="1"/></g></svg>')
+    assert upload(client, "/api/map", "fremd.svg", other_map).status_code == 422
+    assert client.get("/api/plan").json() == before
+    assert client.get("/api/map").json()["title"].startswith("Beispielnetz")
+
+
+def test_the_interface_learns_why_stored_data_is_missing_without_the_home_folder_name(tmp_path, monkeypatch):
+    loaded(tmp_path)
+    (tmp_path / "plan.xlsx").write_bytes(b"defekt")
+    monkeypatch.setattr(Path, "home", classmethod(lambda cls: tmp_path.parent))
+    meta = local(tmp_path).get("/api/meta").json()
+    assert "Plan" in meta["problem"]
+    assert meta["workspace"] == "~" + os.sep + tmp_path.name
+
+
+def test_every_view_request_names_its_client(tmp_path):
+    client, _ = loaded(tmp_path)
+    assert client.post("/api/scene", json={}).status_code == 403
+    assert client.post("/api/scene", json={}, headers=CLIENT).status_code == 200

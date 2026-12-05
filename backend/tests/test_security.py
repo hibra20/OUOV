@@ -7,7 +7,7 @@ import sys
 import pytest
 from fastapi.testclient import TestClient
 
-from outage_visualisation.api import MAX_MAP, create_app
+from outage_visualisation.api import create_app
 from outage_visualisation.svg_map import MapError, load_map
 from outage_visualisation.workspace import Workspace
 
@@ -69,20 +69,17 @@ def test_every_answer_forbids_foreign_content(tmp_path):
     assert headers["cache-control"] == "no-store"
 
 
-def test_an_oversized_body_is_refused_before_it_is_read(tmp_path):
-    response = client(tmp_path).post("/api/map", content=b"x" * (MAX_MAP + 2 * 1024 * 1024))
-    assert response.status_code == 413
-
-
 def test_with_a_key_only_who_holds_it_gets_in(tmp_path):
     app = client(tmp_path, key="s3cret", port=4711)
     assert app.get("/api/health").status_code == 401
     assert app.get("/?key=wrong", follow_redirects=False).status_code == 401
     entry = app.get("/?key=s3cret", follow_redirects=False)
-    assert entry.status_code == 303 and entry.headers["location"] == "/"
+    assert entry.status_code == 303 and entry.headers["location"].startswith("/#sitzung=")
     cookie = entry.headers["set-cookie"].lower()
     assert "httponly" in cookie and "samesite=strict" in cookie and "4711" in cookie
-    assert app.get("/api/health").status_code == 200  # the client keeps the cookie
+    token = entry.headers["location"].split("=", 1)[1]
+    session = {"X-Outage-Visualisation-Session": token}
+    assert app.get("/api/health", headers=session).status_code == 200  # the client keeps the cookie
     app.cookies.clear()
     assert app.get("/?key=s3cret", follow_redirects=False).status_code == 401  # works once
 

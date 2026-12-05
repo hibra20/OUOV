@@ -8,8 +8,8 @@ export const ENTRY_LABELS: Record<DiscussionEntry['kind'], string> = {
   open: 'Offener Klärungsbedarf', comment: 'Kommentar',
 };
 
-export function MyopDialog({ title, children, onClose, busy = false }: {
-  title: string; children: ReactNode; onClose: () => void; busy?: boolean;
+export function MyopDialog({ title, children, onClose, busy = false, className }: {
+  title: string; children: ReactNode; onClose: () => void; busy?: boolean; className?: string;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -17,7 +17,7 @@ export function MyopDialog({ title, children, onClose, busy = false }: {
     node.showModal();
     return () => node.close();
   }, []);
-  return <dialog ref={dialog} className="dialog myop-dialog" aria-labelledby="myop-dialog-title"
+  return <dialog ref={dialog} className={`dialog myop-dialog${className ? ` ${className}` : ''}`} aria-labelledby="myop-dialog-title"
     onCancel={(e) => { e.preventDefault(); if (!busy) onClose(); }}>
     <div className="myop-dialog-head"><h2 id="myop-dialog-title">{title}</h2>
       <button onClick={onClose} disabled={busy} aria-label="Dialog schließen">×</button></div>

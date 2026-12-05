@@ -127,3 +127,130 @@ def test_the_debian_package_installs_a_command_and_a_menu_entry(tmp_path):
     assert (tree / "opt/gridhorizon/GridHorizon").is_file()
     entry = (tree / "usr/share/applications/gridhorizon.desktop").read_text(encoding="utf-8")
     assert "Exec=/opt/gridhorizon/GridHorizon --browser\n" in entry
+
+
+verifier = load("verify_artifacts")
+
+LEGS = {"quellcode": "quellcode.zip", "python": "python.zip", "windows-browser": "windows-browser.zip",
+        "windows-setup": "windows-setup.exe", "macos-arm64": "macos-arm64.dmg", "macos-x64": "macos-x64.dmg",
+        "linux-amd64": "linux-amd64.deb"}
+
+
+def packages(folder, version="1.2.0"):
+    """What the seven package jobs leave behind, and the digests they report."""
+    folder.mkdir()
+    digests = []
+    for leg, ending in LEGS.items():
+        own = folder.parent / leg
+        own.mkdir()
+        (own / f"GridHorizon-{version}-{ending}").write_bytes(leg.encode())
+        digests.append(verifier.record(own, leg))
+        (folder / f"GridHorizon-{version}-{ending}").write_bytes(leg.encode())
+    return "\n".join(line.partition("=")[2] for line in digests)
+
+
+def test_exactly_the_packages_that_were_built_are_published(tmp_path):
+    folder = tmp_path / "dist"
+    digests = packages(folder)
+    verifier.verify(folder, digests, "1.2.0")
+
+
+@pytest.mark.parametrize("change", [
+    lambda folder: (folder / "GridHorizon-marker").write_bytes(b"x"),
+    lambda folder: (folder / "GridHorizon-1.2.0-python.zip").write_bytes(b"vertauscht"),
+    lambda folder: (folder / "GridHorizon-1.2.0-linux-amd64.deb").unlink(),
+    lambda folder: (folder / "unter").mkdir(),
+])
+def test_anything_else_is_not_published(tmp_path, change):
+    folder = tmp_path / "dist"
+    digests = packages(folder)
+    change(folder)
+    with pytest.raises(SystemExit):
+        verifier.verify(folder, digests, "1.2.0")
+
+
+@pytest.mark.parametrize("spoil", [
+    lambda lines: lines[:-1],  # a job reported nothing
+    lambda lines: lines + [lines[0]],
+    lambda lines: [lines[0].replace("quellcode.zip", "anderes.zip"), *lines[1:]],
+])
+def test_the_report_of_the_jobs_has_to_be_complete(tmp_path, spoil):
+    folder = tmp_path / "dist"
+    lines = packages(folder).split("\n")
+    with pytest.raises(SystemExit):
+        verifier.verify(folder, "\n".join(spoil(lines)), "1.2.0")
+
+
+def test_a_package_job_has_to_leave_exactly_one_file(tmp_path):
+    (tmp_path / "a").write_bytes(b"1")
+    (tmp_path / "b").write_bytes(b"2")
+    with pytest.raises(SystemExit):
+        verifier.record(tmp_path, "python")
+
+
+def test_a_release_cannot_be_asked_for_from_another_branch():
+    with pytest.raises(SystemExit):
+        decide("1.2.0", ["v1.2.0"], ref="refs/heads/versuch", wanted="2.0.0")
+
+
+def test_only_the_highest_version_is_marked_as_latest():
+    assert planner.is_latest("2.0.0", ["v1.2.0"]) and planner.is_latest("1.2.0", [])
+    assert not planner.is_latest("1.0.1", ["v1.2.0"])
+    assert not planner.is_latest("1.2.1-dev.4", ["v1.2.0"])
+
+
+def test_the_workflows_use_fixed_tools_and_check_what_they_publish():
+    workflows = RELEASE.parent / ".github" / "workflows"
+    build = (workflows / "build.yml").read_text(encoding="utf-8")
+    release = (workflows / "release.yml").read_text(encoding="utf-8")
+    assert "-latest" not in build and 'PYTHON_VERSION: "3.13.17"' in build and 'NODE_VERSION: "26.13.1"' in build
+    assert build.count("release/constraints-test.txt") == 1
+    for leg in LEGS:
+        assert f"steps.digest.outputs.{leg} " in build and f"jobs.package.outputs.{leg} " in build
+    assert "environment: release" in release and "verify_artifacts.py verify" in release
+    assert "--latest=\"$LATEST\"" in release and "persist-credentials: false" in release.split("publish:")[1]
+
+
+def test_starting_from_the_sources_installs_no_test_tools():
+    script = (RELEASE.parent / "start.sh").read_text(encoding="utf-8")
+    assert "[test]" not in script and "constraints.txt" in script
+
+
+def test_files_somebody_left_in_the_folders_do_not_end_up_in_a_package(tmp_path):
+    build = load("build")
+    root = tmp_path / "repo"
+    for name in ("beispiele/beispielplan.xlsx", "beispiele/echter-plan.xlsx", "backend/outage_visualisation/__init__.py",
+                 "backend/outage_visualisation/geheim.xlsx", "LICENSE", "release/LIESMICH.txt",
+                 "frontend/src/assets/Manrope-LICENSE.txt", "web/index.html"):
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        (root / name).write_text(name, encoding="utf-8")
+    build.ROOT, build.WEB = root, root / "web"
+    build.tracked = lambda folder: [root / "beispiele" / "beispielplan.xlsx"]
+    bundle = tmp_path / "bundle"
+    build.copy_tool(bundle / "app")
+    build.extras(bundle, "Start", windows=False)
+    found = {p.relative_to(bundle).as_posix() for p in bundle.rglob("*") if p.is_file()}
+    assert "beispiele/beispielplan.xlsx" in found and "app/outage_visualisation/__init__.py" in found
+    assert not [n for n in found if "geheim" in n or "echter" in n]
+
+
+@pytest.mark.parametrize("given", ["1.2.3", "v1.2.3", "1.2.1-dev.45", "1.2.3rc1"])
+def test_usual_version_numbers_are_accepted(tmp_path, given):
+    build = load("build")
+    build.VERSION_FILE = tmp_path / "__init__.py"
+    build.VERSION_FILE.write_text('__version__ = "0"\n', encoding="utf-8")
+    assert build.version(given) == given.removeprefix("v")
+
+
+@pytest.mark.parametrize("given", ["1.2", "1.2.3 x", '1.2.3"', "1.2.3-" + "a" * 40 + "!"])
+def test_other_version_texts_are_refused_quickly(tmp_path, given):
+    build = load("build")
+    build.VERSION_FILE = tmp_path / "__init__.py"
+    build.VERSION_FILE.write_text('__version__ = "0"\n', encoding="utf-8")
+    with pytest.raises(SystemExit):
+        build.version(given)
+
+
+def test_the_start_file_for_windows_does_not_search_its_own_folder_for_python():
+    command = load("build").START_CMD
+    assert command.index("NoDefaultCurrentDirectoryInExePath=1") < command.index("py -%%v")

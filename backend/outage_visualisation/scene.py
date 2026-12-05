@@ -14,6 +14,7 @@ All planning rules live here. The browser only draws the result.
 from __future__ import annotations
 
 from datetime import date, datetime, time
+from heapq import heappop, heappush
 from itertools import combinations
 from typing import Literal, Optional
 
@@ -198,39 +199,87 @@ def _lifecycle(index: MapIndex, plan: Plan, view: ViewFilter,
     return states
 
 
-def _together(a: Measure, b: Measure) -> bool:
-    (s1, e1), (s2, e2) = _span(a), _span(b)
-    return s1 <= e2 and s2 <= e1
+_ONE_BY_ONE = 25  # up to this many measures running into one another, every pair is named
+
+
+def _chains(entries: list[tuple]):
+    """Entries sorted by start, cut wherever nothing runs from the ones before into the next."""
+    chain: list[tuple] = []
+    reach = None
+    for entry in entries:
+        if chain and entry[0] > reach:
+            yield chain
+            chain = []
+        reach = max(reach, entry[1]) if chain else entry[1]
+        chain.append(entry)
+    if chain:
+        yield chain
 
 
 def _overlap_hints(index: MapIndex, in_view) -> list[Hint]:
-    """Measures that run at the same time on the same equipment, or on a part of it."""
+    """Measures that run at the same time on the same equipment, or on a part of it.
+
+    Every pair gets a hint of its own. Where very many run into one another on the same
+    equipment, the pairs would grow with the square of their number; those get one hint
+    together that lists them all."""
     direct: dict[str, list[int]] = {}
+    below: dict[str, list[tuple[int, str]]] = {}  # holder -> (measure, the part it takes)
     for position, (_, _, targets) in enumerate(in_view):
         for target in targets:
             direct.setdefault(target, []).append(position)
+            for holder in index.ancestors(target):
+                below.setdefault(holder, []).append((position, target))
     pairs: dict[tuple[int, int], set[str]] = {}
-    for position, (_, measure, targets) in enumerate(in_view):
-        for target in targets:
-            for holder in (target, *index.ancestors(target)):
-                for other in direct.get(holder, ()):
-                    if in_view[other][1].id != measure.id and _together(measure, in_view[other][1]):
-                        pairs.setdefault(tuple(sorted((position, other))), set()).add(target)
+    gathered: list[Hint] = []
+    for holder, own in sorted(direct.items()):
+        entries = [(*_span(in_view[p][1]), p, holder, True) for p in own]
+        entries += [(*_span(in_view[p][1]), p, part, False) for p, part in below.get(holder, ())]
+        entries.sort(key=lambda e: (e[0], e[2]))
+        for chain in _chains(entries):
+            if not any(e[4] for e in chain) or len({in_view[e[2]][1].id for e in chain}) < 2:
+                continue
+            if len(chain) > _ONE_BY_ONE:
+                names = list(dict.fromkeys(in_view[p][1].id for p in sorted({e[2] for e in chain})))
+                gathered.append(Hint(
+                    kind="overlap", measure_ids=names, element_ids=sorted({e[3] for e in chain}),
+                    message=f"{len(names)} Maßnahmen auf {index.elements[holder].name} mit zeitlichen "
+                            f"Überschneidungen zwischen {chain[0][0]:%d.%m.%Y} und "
+                            f"{max(e[1] for e in chain):%d.%m.%Y}"))
+                continue
+            for part_start, part_end, first, part, _ in chain:
+                for start, end, second, _, held in chain:
+                    if (held and in_view[first][1].id != in_view[second][1].id
+                            and part_start <= end and start <= part_end):
+                        pairs.setdefault(tuple(sorted((first, second))), set()).add(part)
     hints = []
     for (first, second), shared in sorted(pairs.items()):
         a, b = in_view[first][1], in_view[second][1]
         names = ", ".join(index.elements[e].name for e in sorted(shared)[:3])
         hints.append(Hint(kind="overlap", measure_ids=[a.id, b.id], element_ids=sorted(shared),
                           message=f"{a.type} {a.id} und {b.type} {b.id} überschneiden sich: {names}"))
-    return hints
+    return hints + gathered
 
 
 def _simultaneous(options: list[list[Measure]]) -> Optional[list[Measure]]:
-    """One measure of every list such that all of them run at one common moment."""
+    """One measure of every list such that all of them run at one common moment: the earliest
+    such moment, and of every list the first measure in it that runs then."""
+    queued = [sorted(range(len(group)), key=lambda i: _span(group[i])[0]) for group in options]
+    begun = [0] * len(options)
+    running: list[list[int]] = [[] for _ in options]  # heaps of positions in the list
     for moment in sorted({m.start for group in options for m in group}):
-        chosen = [next((m for m in group if _span(m)[0] <= moment <= _span(m)[1]), None) for group in options]
-        if all(chosen):
-            return chosen
+        chosen = []
+        for n, group in enumerate(options):
+            while begun[n] < len(group) and _span(group[queued[n][begun[n]]])[0] <= moment:
+                heappush(running[n], queued[n][begun[n]])
+                begun[n] += 1
+            while running[n] and _span(group[running[n][0]])[1] < moment:
+                heappop(running[n])  # moments only get later: it stays over
+            if not running[n]:
+                break
+            chosen.append(group[running[n][0]])
+        else:
+            if chosen:
+                return chosen
     return None
 
 
@@ -279,10 +328,15 @@ def _network_hints(index: MapIndex, in_view) -> list[Hint]:
 
 
 def _dangling(index: MapIndex, gone: set[str]) -> list[Hint]:
+    ending: dict[str, list[str]] = {}  # station -> circuits that still end there
+    if gone:
+        for element in index.elements.values():
+            if element.type == "SK" and element.id not in gone:
+                for station in element.stations:
+                    ending.setdefault(station, []).append(element.id)
     hints = []
     for station in sorted(e for e in gone if index.elements[e].type == "UA"):
-        left = sorted(e.id for e in index.elements.values()
-                      if e.type == "SK" and station in e.stations and e.id not in gone)
+        left = sorted(ending.get(station, ()))
         if left:
             hints.append(Hint(kind="dangling", measure_ids=[], element_ids=[station, *left],
                               message=f"{index.elements[station].name} ist ausgeblendet, "

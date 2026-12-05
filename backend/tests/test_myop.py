@@ -161,8 +161,8 @@ def test_scene_uses_selected_planning_state_and_order_survives_roundtrip(tmp_pat
     i = plan['measures'].index(m)
     assert post(client, meeting, [change(m, 1000)]).status_code == 200
     view = {'start': m['start'][:10], 'end': m['end'][:10]}
-    original = client.post('/api/scene', json={**view, 'planning_state': 'original'}).json()
-    discussed = client.post('/api/scene', json={**view, 'planning_state': 'myop'}).json()
+    original = client.post('/api/scene', json={**view, 'planning_state': 'original'}, headers=CLIENT).json()
+    discussed = client.post('/api/scene', json={**view, 'planning_state': 'myop'}, headers=CLIENT).json()
     assert i in original['active'] and i not in discussed['active']
     order = [m['fs_id'] for m in reversed(plan['measures'])]
     response = client.put('/api/myop/order', headers=CLIENT, json={'fs_ids': order})

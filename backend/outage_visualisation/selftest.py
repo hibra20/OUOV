@@ -11,6 +11,7 @@ import traceback
 from contextlib import contextmanager
 from pathlib import Path
 
+from .security import TOKEN_HEADER
 from .server import HOST, Server
 from .workspace import Workspace
 
@@ -42,11 +43,11 @@ def _scratch():
 
 
 def _http(server: Server) -> None:
-    cookie = ""
+    cookie = token = ""
 
     def ask(method: str, path: str, body: bytes = b"", expect: int = 200, **headers) -> tuple[bytes, dict]:
         connection = http.client.HTTPConnection(HOST, server.port, timeout=30)  # never through a proxy
-        connection.request(method, path, body or None, {"Cookie": cookie, **headers})
+        connection.request(method, path, body or None, {"Cookie": cookie, TOKEN_HEADER: token, **headers})
         response = connection.getresponse()
         data = response.read()
         check(response.status == expect, f"{method} {path}: {response.status} {data[:200]!r}")
@@ -55,7 +56,10 @@ def _http(server: Server) -> None:
         return data, found
 
     ask("GET", "/api/health", expect=401)
-    cookie = ask("GET", f"/?key={server.key}", expect=303)[1]["set-cookie"].split(";")[0]
+    entry = ask("GET", f"/?key={server.key}", expect=303)[1]
+    cookie = entry["set-cookie"].split(";")[0]
+    ask("GET", "/api/health", expect=401)  # the cookie alone is not enough
+    token = entry["location"].split("#sitzung=")[1]
     page = ask("GET", "/")[0].decode()
     check('id="root"' in page, "the interface is missing")
     script = page.split('src="', 1)[1].split('"', 1)[0]
@@ -64,7 +68,7 @@ def _http(server: Server) -> None:
     loaded = json.loads(ask("POST", "/api/demo", **client)[0])
     check(len(loaded["elements"]) > 40, "the example map is incomplete")
     view = json.dumps({"start": "2027-04-06", "end": "2027-04-06"}).encode()
-    scene = json.loads(ask("POST", "/api/scene", view, **{"Content-Type": "application/json"})[0])
+    scene = json.loads(ask("POST", "/api/scene", view, **client, **{"Content-Type": "application/json"})[0])
     check(scene["highlights"], "nothing highlighted")
     check(ask("GET", "/api/template.xlsx")[0][:2] == b"PK", "the template is not a workbook")
 

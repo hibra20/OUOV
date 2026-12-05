@@ -18,7 +18,7 @@ function Table({ rows }: { rows: Issue[] }) {
       <tbody>
         <Growing as="tr" items={rows} resetKey={rows.length} render={(i) => (
           <tr className="error">
-            <td><code>{i.entry ?? '–'}</code></td><td><code>{i.reference}</code></td><td>{REASON[i.kind!]}</td><td>{i.sheet}, {i.row}</td>
+            <td><code>{i.entry ?? '–'}</code></td><td><code>{i.reference}</code></td><td>{REASON[i.kind!]}{i.fix && <small className="issue-hint">{i.fix}</small>}</td><td>{i.sheet}, {i.row}</td>
           </tr>
         )} />
       </tbody>
@@ -45,7 +45,7 @@ export function ProblemDialog({ filename, problems, onClose, onDetails }: Props)
           {others.length > 0 && (
             <>
               {equipment.length > 0 && <p>Außerdem {others.length} Zeilen mit anderen Fehlern:</p>}
-              <ul>{others.slice(0, 20).map((i, n) => <li key={n}>{i.sheet}, Zeile {i.row}: {i.column && `${i.column}: `}{i.message}</li>)}</ul>
+              <ul><Growing items={others} resetKey={others.length} render={(i) => <li>{i.sheet}, Zeile {i.row}: {i.column && `${i.column}: `}{i.message}{i.fix && <small className="issue-hint">{i.fix}</small>}</li>} /></ul>
             </>
           )}
         </div>

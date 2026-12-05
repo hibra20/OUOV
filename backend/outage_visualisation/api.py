@@ -1,8 +1,8 @@
 """HTTP interface for the browser. Meant for the local machine only.
 
 Changing requests need the header ``X-Outage-Visualisation-Client``: another web page cannot send it without
-a CORS permission, which this server never gives. Unknown host names are refused. Size
-limit, session key and response headers are in ``security``.
+a CORS permission, which this server never gives. Unknown host names are refused. Session
+key and response headers are in ``security``. Files have no size limit.
 """
 
 from __future__ import annotations
@@ -14,6 +14,7 @@ from urllib.parse import quote
 from fastapi import APIRouter, Depends, FastAPI, File, Header, HTTPException, Request, Response, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.gzip import GZipMiddleware
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
@@ -24,17 +25,17 @@ from .model import COLOURS, MEASURE_STATUSES, Plan
 from .scene import Scene, ViewFilter, compute
 from .security import Guard
 from .svg_map import MapError
+from .svg_structure import graph as map_graph
+from .tables import workbook_tables
 from .workspace import Workspace, safe_name
 from .myop import DiscussionRequest, MeetingRequest, active_meeting, discuss, start_meeting
 from .model import TIMEZONE
 from datetime import datetime
 from pydantic import BaseModel
-from .import_validation import ImportValidation
+from .import_validation import ImportValidation, rejection
 
-MAX_MAP = 30 * 1024 * 1024
-MAX_PLAN = 10 * 1024 * 1024
-MAX_BODY = MAX_MAP + 1024 * 1024  # the file plus the envelope of the upload
 _XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+_EXPORTS = (".svg", ".png", ".xlsx")  # what the interface offers to save
 
 
 class RowOrder(BaseModel):
@@ -46,11 +47,25 @@ def _client(x_outage_visualisation_client: Optional[str] = Header(default=None))
         raise HTTPException(403, "Header X-Outage-Visualisation-Client fehlt.")
 
 
-async def _read(upload: UploadFile, limit: int) -> bytes:
-    data = await upload.read(limit + 1)
-    if len(data) > limit:
-        raise HTTPException(413, f"Die Datei ist größer als {limit // (1024 * 1024)} MB.")
-    return data
+def _refuse(plan: Plan) -> None:
+    reason = rejection(plan)
+    if reason:
+        raise PlanError(reason)
+
+
+def _named(upload: UploadFile, suffix: str) -> str:
+    name = safe_name(upload.filename or "datei")
+    if not name.lower().endswith(suffix):
+        raise HTTPException(422, f"Erwartet wird eine {suffix}-Datei.")
+    return name
+
+
+def _without_home(path: Path) -> str:
+    """For display: the name of the user's home folder is nobody's business."""
+    try:
+        return str(Path("~") / path.resolve().relative_to(Path.home().resolve()))
+    except (ValueError, RuntimeError, OSError):
+        return str(path.resolve())
 
 
 def create_app(workspace: Workspace, frontend: Optional[Path] = None, key: Optional[str] = None,
@@ -60,9 +75,15 @@ def create_app(workspace: Workspace, frontend: Optional[Path] = None, key: Optio
     app = FastAPI(title="GridHorizon – Multi-Year Outage Coordination", version=__version__,
                   docs_url=None, redoc_url=None, openapi_url=None)
     app.add_middleware(GZipMiddleware, minimum_size=10_000, compresslevel=1)
-    app.add_middleware(Guard, max_body=MAX_BODY, key=key, port=port)
+    app.add_middleware(Guard, key=key, port=port)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
     app.state.page_seen = False
+
+    @app.exception_handler(Exception)
+    async def unexpected(request: Request, error: Exception) -> JSONResponse:
+        """A fault of the program still says what happened; the details go to the log."""
+        return JSONResponse({"detail": f"Unerwarteter Fehler im Programm ({type(error).__name__}: {error})."}, 500)
+
     api = APIRouter(prefix="/api")
     imports = ImportValidation(workspace)
 
@@ -85,11 +106,13 @@ def create_app(workspace: Workspace, frontend: Optional[Path] = None, key: Optio
     def meta() -> dict:
         app.state.page_seen = True  # only the running interface asks for this
         return {"statuses": list(MEASURE_STATUSES), "colours": COLOURS, "window": save is not None,
-                "workspace": str(workspace.root.resolve())}
+                "workspace": _without_home(workspace.root), "problem": workspace.problem}
 
     if save is not None:
         @api.post("/save", dependencies=[Depends(_client)])
         async def store(name: str, request: Request) -> dict:
+            if not safe_name(name).lower().endswith(_EXPORTS):
+                raise HTTPException(422, "Gespeichert werden nur SVG, PNG und Excel-Dateien.")
             data = await request.body()
             return {"saved": await run_in_threadpool(save, safe_name(name), data)}
 
@@ -99,8 +122,10 @@ def create_app(workspace: Workspace, frontend: Optional[Path] = None, key: Optio
 
     @api.post("/map", dependencies=[Depends(_client)])
     async def put_map(file: UploadFile = File(...)) -> dict:
+        name, data = _named(file, ".svg"), await file.read()
         try:
-            workspace.set_map(await _read(file, MAX_MAP), file.filename or "karte.svg")
+            # same rule as the check before an import; parsing and locking stay off the event loop
+            await run_in_threadpool(workspace.set_map, data, name, _refuse)
         except (MapError, PlanError) as error:
             raise HTTPException(422, str(error)) from error
         return map_payload()
@@ -111,8 +136,9 @@ def create_app(workspace: Workspace, frontend: Optional[Path] = None, key: Optio
 
     @api.post("/plan", dependencies=[Depends(_client)])
     async def put_plan(file: UploadFile = File(...)) -> Plan:
+        name, data = _named(file, ".xlsx"), await file.read()
         try:
-            return workspace.set_plan(await _read(file, MAX_PLAN), file.filename or "plan.xlsx")
+            return await run_in_threadpool(workspace.set_plan, data, name, _refuse)
         except PlanError as error:
             raise HTTPException(422, str(error)) from error
 
@@ -128,7 +154,7 @@ def create_app(workspace: Workspace, frontend: Optional[Path] = None, key: Optio
 
     @api.post("/imports/validate/{kind}", dependencies=[Depends(_client)])
     async def validate_import(kind: Literal['map', 'plan'], file: UploadFile = File(...)) -> dict:
-        data = await _read(file, MAX_MAP if kind == 'map' else MAX_PLAN)
+        data = await file.read()
         return await run_in_threadpool(imports.check, kind, data, file.filename or 'datei')
 
     @api.post("/imports/{token}/apply", dependencies=[Depends(_client)])
@@ -144,14 +170,47 @@ def create_app(workspace: Workspace, frontend: Optional[Path] = None, key: Optio
         with workspace.lock:
             imports.pending.pop(token, None)
 
+    def tables(filename: str, data: bytes) -> JSONResponse:
+        try:
+            # answered directly: large workbooks need not be walked a second time for it
+            return JSONResponse({"filename": filename, "sheets": workbook_tables(data)})
+        except PlanError as error:
+            raise HTTPException(422, str(error)) from error
+
+    @api.get("/plan/table")
+    def plan_table() -> JSONResponse:
+        stored = workspace.stored_plan()
+        if stored is None:
+            raise HTTPException(404, "Kein Plan importiert.")
+        return tables(*stored)
+
+    @api.post("/table", dependencies=[Depends(_client)])
+    async def file_table(file: UploadFile = File(...)) -> JSONResponse:
+        data = await file.read()
+        return await run_in_threadpool(tables, safe_name(file.filename or "datei"), data)
+
+    @api.get("/map/graph")
+    def loaded_graph() -> JSONResponse:
+        data = workspace.stored_map()
+        if data is None:
+            raise HTTPException(404, workspace.problem or "Keine Netzkarte geladen.")
+        return JSONResponse(map_graph(data))
+
+    @api.post("/graph", dependencies=[Depends(_client)])
+    async def file_graph(file: UploadFile = File(...)) -> JSONResponse:
+        data = await file.read()
+        return JSONResponse(await run_in_threadpool(map_graph, data))
+
     @api.post("/demo", dependencies=[Depends(_client)])
     def load_demo() -> dict:
-        workspace.clear_plan()
-        workspace.set_map(demo_map(), "beispielnetz.svg")
-        workspace.set_plan(demo_plan(), "beispielplan.xlsx")
-        return map_payload()
+        with workspace.lock:
+            workspace.reset()  # what was loaded is copied to history first
+            workspace.set_map(demo_map(), "beispielnetz.svg")
+            workspace.set_plan(demo_plan(), "beispielplan.xlsx")
+            imports.pending.clear()
+            return map_payload()
 
-    @api.post("/scene")
+    @api.post("/scene", dependencies=[Depends(_client)])
     def scene(view: ViewFilter) -> Scene:
         index = need_map()
         if workspace.plan is None:

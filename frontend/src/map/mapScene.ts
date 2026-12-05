@@ -3,6 +3,7 @@
  * through `display`, grey paint for what does not exist at the time shown. All of it is
  * undone before the next view is drawn.
  */
+import { bounds } from '../timescale';
 import type { Scene } from '../types';
 import type { Box } from './viewbox';
 
@@ -52,7 +53,9 @@ export function byId(svg: Element, id: string): Element | null {
   return found && svg.contains(found) ? found : svg.querySelector(`[id="${CSS_ESCAPE(id)}"]`);
 }
 
-const CSS_ESCAPE = (value: string) => value.replace(/["\\]/g, '\\$&');
+/** For a quoted attribute selector: quotes, backslashes and line breaks would end it. */
+const CSS_ESCAPE = (value: string) => value.replace(/["\\\u0000-\u001f\u007f]/g,
+  (c) => (c === '"' || c === '\\' ? `\\${c}` : `\\${c.charCodeAt(0).toString(16)} `));
 
 function referenced(svg: Element, value: string): Element | null {
   let aliases = REFERENCES.get(svg);
@@ -73,7 +76,9 @@ function drawingRoots(svg: Element, id: string): Element[] {
     children = new Map();
     for (const node of svg.querySelectorAll('g[data-parent]')) {
       const parent = node.getAttribute('data-parent')!;
-      children.set(parent, [...(children.get(parent) ?? []), node]);
+      const known = children.get(parent);
+      if (known) known.push(node);
+      else children.set(parent, [node]);
     }
     PARENTS.set(svg, children);
   }
@@ -88,7 +93,12 @@ function drawingRoots(svg: Element, id: string): Element[] {
       for (const child of children.get(node.id) ?? []) if (!seen.has(child)) roots.push(child);
     }
   }
-  return roots.filter((node, i) => roots.indexOf(node) === i && !roots.some((other) => other !== node && other.contains(node)));
+  // without those that lie inside another one; walking up is quick also with many parts
+  const chosen = new Set(roots);
+  return Array.from(chosen).filter((node) => {
+    for (let above = node.parentElement; above; above = above.parentElement) if (chosen.has(above)) return false;
+    return true;
+  });
 }
 
 /** Turn the (server sanitised) text of a map into an element ready for drawing. */
@@ -100,6 +110,7 @@ export function createMap(text: string): SVGSVGElement {
   svg.setAttribute('data-size', `${svg.getAttribute('width') ?? ''} ${svg.getAttribute('height') ?? ''}`);
   svg.removeAttribute('width');
   svg.removeAttribute('height');
+  svg.removeAttribute('class'); // a map must not borrow the styles of the program
   // An exported map may already contain the renderer's definitions.
   byId(svg, 'outage-visualisation-selection')?.remove();
   byId(svg, 'outage-visualisation-defs')?.remove();
@@ -109,7 +120,7 @@ export function createMap(text: string): SVGSVGElement {
   if (!layer) {
     layer = make('g', { id: 'highlights' });
     const background = byId(svg, 'background');
-    svg.insertBefore(layer, background ? background.nextSibling : svg.firstChild);
+    svg.insertBefore(layer, background?.parentNode === svg ? background.nextSibling : svg.firstChild);
   }
   layer.setAttribute('pointer-events', 'none');
   layer.parentNode!.insertBefore(make('g', { id: 'outage-visualisation-selection', 'pointer-events': 'none' }), layer);
@@ -159,6 +170,11 @@ function band(shape: Element, spread: number, colour: string, root: Element): SV
 function visibleShapes(svg: Element, id: string): Element[] {
   return drawingRoots(svg, id).flatMap((element) => Array.from(element.querySelectorAll(DRAWABLE)))
     .filter((shape) => !shape.closest('[data-outage-visualisation-hidden]'));
+}
+
+/** `append(...nodes)` overflows the stack when there are very many. */
+function appendAll(parent: Element, nodes: Node[]) {
+  for (const node of nodes) parent.appendChild(node);
 }
 
 function bands(svg: Element, id: string, spread: number, colour: string): SVGElement[] {
@@ -351,7 +367,7 @@ export function applyScene(svg: Element, scene: Scene | null, options: DrawOptio
     const shadows = bands(svg, id, SPREAD * scale, ABSENT_SHADOW);
     if (!shadows.length) continue;
     const group = make('g', { 'data-target': id, 'data-kind': 'ABSENT' });
-    group.append(...shadows);
+    appendAll(group, shadows);
     drawn.push({ spread: SPREAD * scale, node: group });
   }
   for (const highlight of scene?.highlights ?? []) {
@@ -364,7 +380,7 @@ export function applyScene(svg: Element, scene: Scene | null, options: DrawOptio
       const group = make('g', {
         'data-target': highlight.element_id, 'data-kind': ring.kind, 'data-sources': ring.sources.join(' '),
       });
-      group.append(...bands(svg, highlight.element_id, spread, blend(ring.color)));
+      appendAll(group, bands(svg, highlight.element_id, spread, blend(ring.color)));
       drawn.push({ spread, node: group });
     });
     const abn = highlight.rings.find((ring) => ring.kind === 'ABN');
@@ -372,13 +388,14 @@ export function applyScene(svg: Element, scene: Scene | null, options: DrawOptio
   }
   // widest first, so that no outer ring covers the inner ring of a neighbouring line
   drawn.sort((a, b) => b.spread - a.spread);
-  layer.append(...drawn.map((d) => d.node));
+  appendAll(layer, drawn.map((d) => d.node));
   if (drawn.length) layer.setAttribute('filter', 'url(#outage-visualisation-soft)');
 }
 
 export function drawSelection(svg: Element, id: string | null) {
   const layer = byId(svg, 'outage-visualisation-selection')!;
-  layer.replaceChildren(...(id ? bands(svg, id, 12 * lineScale(svg), SELECTION) : []));
+  layer.replaceChildren();
+  if (id) appendAll(layer, bands(svg, id, 12 * lineScale(svg), SELECTION));
 }
 
 /** The map rectangle the given equipment covers. */
@@ -408,9 +425,9 @@ export function boundsOf(svg: Element, ids: string[]): Box | null {
     }
   }
   if (!xs.length) return null;
-  const x = Math.min(...xs);
-  const y = Math.min(...ys);
-  return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
+  const [x, right] = bounds(xs);
+  const [y, bottom] = bounds(ys);
+  return { x, y, w: right - x, h: bottom - y };
 }
 
 /** The id of the equipment (or of what a name belongs to) that a DOM node is part of. */
@@ -426,10 +443,13 @@ export function equipmentAt(svg: Element, node: Element | null): string | null {
   return node.closest('g[data-code]')?.id ?? null;
 }
 
-/** The whole map with the current highlights, as a stand-alone SVG file. */
+/** The map as shown, with the current highlights, as a stand-alone SVG file. */
 export function exportSvg(svg: Element): { text: string; width: number; height: number } {
   const copy = svg.cloneNode(true) as Element;
   byId(copy, 'outage-visualisation-selection')?.remove();
+  // a picture of the view: what is not shown does not travel along with its names and data
+  for (const node of copy.querySelectorAll('[data-outage-visualisation-hidden][display="none"]')) node.remove();
+  for (const node of copy.querySelectorAll('[data-sources]')) node.removeAttribute('data-sources');
   copy.setAttribute('viewBox', copy.getAttribute('data-full-view')!);
   const box = viewBoxOf(copy);
   const given = Number((copy.getAttribute('data-size') ?? '').split(' ')[0]);

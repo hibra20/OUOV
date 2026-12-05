@@ -241,3 +241,11 @@ data/exports/
 data/backups/
 *.dump
 .playwright-cli/*
+
+# keys and real planning files must not slip into the repository (examples excepted)
+*.pem
+*.key
+*.p12
+*.pfx
+*.xlsx
+!beispiele/*.xlsx

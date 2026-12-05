@@ -139,6 +139,11 @@ def read(data: bytes) -> Optional[Structure]:
 def _warnings(structure: Structure) -> Iterator[tuple[Optional[str], Issue]]:
     """(key of the item it is about, the warning)"""
 
+    busbars_by_parent: dict[Item, list[str]] = {}
+    for item in structure.equipment:
+        if item.get("data-type") == "SS" and item.parent is not None:
+            busbars_by_parent.setdefault(item.parent, []).append(item.get("data-code"))
+
     def warning(message: str, node: Optional[Node] = None, reference: Optional[str] = None, **about) -> Issue:
         return Issue(severity="warning", sheet=SHEET, message=message, line=node.line if node else None,
                      reference=reference, **about)
@@ -200,8 +205,7 @@ def _warnings(structure: Structure) -> Iterator[tuple[Optional[str], Issue]]:
                     continue
                 shown = f'{side}="{value}"'
                 if target:
-                    busbars = [i.get("data-code") for i in structure.equipment
-                               if i.get("data-type") == "SS" and i.parent is target]
+                    busbars = busbars_by_parent.get(target, [])
                     yield item.key, warning(
                         f"Abschnitt {name!r}: {side} zeigt auf {TYPES.get(target.get('data-type'), 'ein anderes Betriebsmittel')}, "
                         "nicht auf eine Sammelschiene oder einen Knoten.", item.node, name, found=shown,

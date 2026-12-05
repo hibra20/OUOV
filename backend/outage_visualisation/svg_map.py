@@ -338,10 +338,12 @@ def _index(root: ET.Element, problems: _Problems) -> tuple[dict[str, Element], d
                          expected="jeder data-code gehört zu genau einem Betriebsmittel",
                          fix="Einem der beiden Betriebsmittel einen eigenen data-code geben.")
         codes.setdefault(code, identifier)
+    # All codes must be indexed before checking references, including forward references.
+    for identifier, attributes in raw.items():
         parent = attributes.get('data-parent')
         if parent:
             if parent not in elements:
-                by_code = next((i for i, a in raw.items() if a["data-code"] == parent), None)
+                by_code = codes.get(parent)
                 problems.add(f"data-parent von {identifier!r} verweist auf die unbekannte ID {parent!r}.",
                              reference=identifier, found=f'data-parent="{parent}"',
                              expected="die id eines Betriebsmittels der Karte",

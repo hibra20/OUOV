@@ -42,7 +42,7 @@ def test_a_voltage_that_is_no_number_is_just_missing(voltage):
     assert index.elements["B"].voltage is None
 
 
-@pytest.mark.parametrize("attribute", ["id", "data-for", "data-over", "data-code", "data-parent"])
+@pytest.mark.parametrize("attribute", ["id", "data-for", "data-code", "data-parent"])
 def test_identifiers_with_control_characters_are_refused(attribute):
     other = "" if attribute == "id" else 'id="t" '
     with pytest.raises(MapError, match="Steuerzeichen"):
@@ -73,15 +73,13 @@ def test_equipment_cannot_be_the_highlight_layer():
         load_map(drawing('<g id="highlights" data-type="UA" data-code="H"><circle r="1"/></g>'))
 
 
-def test_many_crossings_of_one_large_line_are_painted_quickly():
-    parts = "".join(f'<path d="M{n} 0 L{n} 1"/>' for n in range(3000))
-    lines = (f'<g id="U" data-type="SK" data-code="U" data-voltage="380"><g>{parts}<path d="M0 0" stroke="#D62027"/></g></g>'
-             '<g id="L" data-type="SK" data-code="L" data-voltage="220"><path d="M0 1" stroke="#008A45"/></g>')
-    crossing = '<g class="crossing" data-over="L" data-under="U"><path d="M0 0" stroke="#008A45"/></g>'
+def test_many_hops_of_older_maps_are_dropped_quickly():
+    line = '<g id="U" data-type="SK" data-code="U" data-voltage="380"><path d="M0 0 L9 0"/></g>'
+    hop = '<g class="crossing"><path d="M0 0" stroke="#008A45"/></g>'
     started = perf_counter()
-    svg, _ = load_map(drawing(lines + crossing * 3000))
+    svg, _ = load_map(drawing(line + hop * 30_000))
     assert perf_counter() - started < 3
-    assert svg.count('data-over="U"') == 3000
+    assert "crossing" not in svg
 
 
 def test_a_long_chain_of_logical_parents_is_connected_quickly():

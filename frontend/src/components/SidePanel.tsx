@@ -117,10 +117,11 @@ export function SidePanel({ meta, plan, scene, elements, selected, manuallyHidde
           </div>
           <h3>{element.name}</h3>
           <dl>
-            <dt>ID</dt><dd><code>{element.id}</code></dd>
+            <dt>Kennung</dt><dd><code>{element.code}</code></dd>
+            {element.id !== element.code && <><dt>ID</dt><dd><code>{element.id}</code></dd></>}
             {element.voltage && <><dt>Spannung</dt><dd>{element.voltage} kV</dd></>}
             {element.operator && <><dt>Betreiber</dt><dd>{element.operator}</dd></>}
-            {element.uuid && <><dt>UUID</dt><dd><code>{element.uuid}</code></dd></>}
+            {element.uuid && `_${element.uuid}` !== element.id && <><dt>UUID</dt><dd><code>{element.uuid}</code></dd></>}
             {state && <><dt>Zustand</dt><dd>{goneText(state)} · {state.measure_id}</dd></>}
           </dl>
           <div className="chips">

@@ -16,9 +16,12 @@ import webbrowser
 from pathlib import Path
 
 from .demo import demo_map, demo_plan
+from .figma_tree import check, restructure
 from .offline import forbid_network
 from .places import NAME, data_dir
 from .server import PORT, Server
+from .svg_map import MapError, load_map
+from .svg_structure import warnings
 from .workspace import Workspace
 
 DEV_PORT = 8000  # where the development server of the interface looks (frontend/vite.config.ts)
@@ -34,6 +37,10 @@ def _arguments(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--workspace", type=Path, help="where loaded files are kept")
     parser.add_argument("--map", type=Path, help="load this SVG map at start")
     parser.add_argument("--examples", type=Path, help="write example map and workbook into this folder and exit")
+    parser.add_argument("--figma", type=Path, nargs=2, metavar=("EINGABE", "AUSGABE"),
+                        help="sort a map into the Figma layer tree, check it and exit")
+    parser.add_argument("--figma-check", type=Path, metavar="DATEI",
+                        help="check XML, layer tree and ids of a map and exit")
     parser.add_argument("--no-browser", action="store_true", help="only serve; print the address")
     parser.add_argument("--dev", action="store_true", help="port 8000 without key, for the development server")
     parser.add_argument("--selftest", action="store_true", help="check that this copy works, then exit")
@@ -91,9 +98,50 @@ def _in_browser(server: Server, announce: bool, console: bool) -> None:
     server.stop()
 
 
+def _report(issues) -> None:
+    for issue in issues:
+        place = f"Zeile {issue.line}: " if issue.line else ""
+        print(f"{'Fehler' if issue.severity == 'error' else 'Hinweis'} – {place}{issue.message}")
+
+
+def _check_tree(path: Path, data: bytes) -> None:
+    """XML structure, layer tree, unique ids and whether the program can load the file."""
+    found = check(data)
+    if not found:
+        try:
+            load_map(data)
+        except MapError as error:
+            found = error.issues
+        else:
+            found = [i for i in warnings(data) if i.severity == "warning"]
+            _report(found)
+            print(f"{path}: XML, Ebenenstruktur und ids sind in Ordnung.")
+            return
+    _report(found)
+    print(f"{path}: {len(found)} Fehler.")
+    raise SystemExit(1)
+
+
+def _figma(source: Path, target: Path) -> None:
+    if target.exists() and target.samefile(source):
+        raise SystemExit("Die Ausgabe würde die Eingabe überschreiben; bitte einen anderen Namen wählen.")
+    try:
+        result = restructure(source.read_bytes())
+    except MapError as error:
+        _report(error.issues)
+        raise SystemExit(1) from None
+    target.write_bytes(result.svg)
+    _report(result.notes)
+    _check_tree(target, result.svg)
+
+
 def main(argv: list[str] | None = None) -> None:
     args = _arguments(argv)
     console = sys.stdout is not None
+    if args.figma:
+        return _figma(*args.figma)
+    if args.figma_check:
+        return _check_tree(args.figma_check, args.figma_check.read_bytes())
     if args.examples:
         args.examples.mkdir(parents=True, exist_ok=True)
         (args.examples / "beispielnetz.svg").write_bytes(demo_map())

@@ -1,7 +1,7 @@
 """Build what users download. Every release has three kinds of files:
 
     python release/build.py source            # the sources
-    python release/build.py python            # for an installed Python: sources, built interface, wheels
+    python release/build.py python            # Python sources, frontend/dist and venv start scripts
     python release/build.py windows-browser   # the same with the signed Python from python.org (Windows)
     python release/build.py desktop           # an installable program: Windows setup, macOS disk image
                                               # or Debian package, depending on the system it runs on
@@ -37,14 +37,6 @@ WEB = ROOT / "frontend" / "dist"
 CONSTRAINTS = ROOT / "release" / "constraints.txt"
 ICONS = ROOT / "release" / "icons"
 
-# the Python versions the "python" package brings wheels for, and the systems it runs on
-PYTHONS = ("3.12", "3.13", "3.14")
-SYSTEMS = (
-    ("win_amd64",),
-    ("macosx_11_0_arm64",),
-    ("macosx_11_0_x86_64",),
-    ("manylinux2014_x86_64", "manylinux_2_17_x86_64", "manylinux_2_28_x86_64"),
-)
 # pinned in constraints.txt but only needed for the program with its own window
 WINDOW_ONLY = ("bottle", "proxy_tools", "pywebview", "pyobjc")
 
@@ -110,13 +102,18 @@ def runtime_requirements() -> list[str]:
     return [pin for pin in pins if pin and not pin.startswith(("#", *WINDOW_ONLY))]
 
 
-def copy_tool(app: Path) -> None:
-    """Our code with the built interface inside it."""
+def copy_backend(app: Path) -> None:
+    """Only Python sources, without local data or interpreter caches."""
     code = ROOT / "backend" / "outage_visualisation"
     for path in code.rglob("*.py"):  # nothing else that may lie in a working copy
         target = app / "outage_visualisation" / path.relative_to(code)
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(path, target)
+
+
+def copy_tool(app: Path) -> None:
+    """Our code with the built interface inside it."""
+    copy_backend(app)
     shutil.copytree(WEB, app / "outage_visualisation" / "web")
 
 
@@ -133,18 +130,9 @@ def source(release: str) -> Path:
     return target
 
 
-def download_wheels(folder: Path, requirements: Path) -> None:
-    """Every dependency for every supported system, so that setting up needs no network."""
-    for python in PYTHONS:
-        for platforms in SYSTEMS:
-            run(sys.executable, "-m", "pip", "download", "--quiet", "--dest", folder, "--only-binary=:all:",
-                "--no-deps", "--implementation", "cp", "--python-version", python,
-                *(part for name in platforms for part in ("--platform", name)), "-r", requirements)
-
-
 START_SH = """#!/bin/sh
-# Startet das Werkzeug mit dem installierten Python. Beim ersten Mal wird aus den
-# mitgelieferten Paketen im Ordner "wheels" eine Umgebung angelegt, ohne Netz.
+# Beim ersten Start werden eine virtuelle Umgebung angelegt und die Abhängigkeiten
+# mit pip installiert. Danach startet das Werkzeug im Browser.
 set -e
 cd "$(dirname "$0")"
 if [ ! -f .venv/bereit ]; then
@@ -156,12 +144,13 @@ if [ ! -f .venv/bereit ]; then
     fi
   done
   [ -n "$PY" ] || { echo "Python 3.12 bis 3.14 wird gebraucht (python.org)."; exit 1; }
+  echo "Erste Einrichtung: virtuelle Umgebung und Python-Abhängigkeiten installieren …"
   rm -rf .venv
   "$PY" -m venv .venv
-  .venv/bin/python -m pip install -q --no-index --find-links wheels -r requirements.txt
+  .venv/bin/python -m pip install -r requirements.txt
   : > .venv/bereit
 fi
-PYTHONPATH=app exec .venv/bin/python -m outage_visualisation "$@"
+PYTHONPATH=backend exec .venv/bin/python -m outage_visualisation --browser "$@"
 """
 
 START_CMD = """@echo off
@@ -174,13 +163,14 @@ set "PY="
 for %%v in (3.14 3.13 3.12) do if not defined PY py -%%v -c "" >nul 2>&1 && set "PY=py -%%v"
 if not defined PY python -c "import sys; sys.exit(not (3, 12) <= sys.version_info[:2] <= (3, 14))" >nul 2>&1 && set "PY=python"
 if not defined PY goto missing
+echo Erste Einrichtung: virtuelle Umgebung und Python-Abhaengigkeiten installieren ...
 if exist .venv rmdir /s /q .venv
 %PY% -m venv .venv || goto failed
-.venv\\Scripts\\python.exe -m pip install -q --no-index --find-links wheels -r requirements.txt || goto failed
+.venv\\Scripts\\python.exe -m pip install -r requirements.txt || goto failed
 type nul > .venv\\bereit
 :start
-set "PYTHONPATH=%~dp0app"
-.venv\\Scripts\\python.exe -m outage_visualisation %*
+set "PYTHONPATH=%~dp0backend"
+.venv\\Scripts\\python.exe -m outage_visualisation --browser %*
 if errorlevel 1 goto failed
 exit /b 0
 :missing
@@ -192,12 +182,13 @@ exit /b 1
 
 
 def python_package(release: str) -> Path:
-    """For a computer that has Python: nothing to compile, nothing to download."""
+    """Python source and the built frontend; dependencies are installed on first start."""
     bundle = fresh(BUILD / "python") / NAME
-    copy_tool(bundle / "app")
+    copy_backend(bundle / "backend")
+    shutil.copy(ROOT / "backend" / "pyproject.toml", bundle / "backend" / "pyproject.toml")
+    shutil.copytree(WEB, bundle / "frontend" / "dist")
     requirements = bundle / "requirements.txt"
     text(requirements, "\n".join(runtime_requirements()) + "\n", windows=False)
-    download_wheels(bundle / "wheels", requirements)
     text(bundle / "Starten.cmd", START_CMD, windows=True)
     for name, content in (("start.sh", START_SH),
                           ("Starten.command", '#!/bin/sh\nexec "$(dirname "$0")/start.sh" "$@"\n')):
@@ -205,7 +196,9 @@ def python_package(release: str) -> Path:
         (bundle / name).chmod(0o755)
     extras(bundle, "Python 3.12 bis 3.14 muss installiert sein. ZIP vollständig entpacken, dann\n"
                    "Windows: Starten.cmd   Mac: Starten.command   Linux: ./start.sh\n"
-                   "Beim ersten Start wird aus dem Ordner \"wheels\" eine Umgebung angelegt, ohne Netz.", windows=False)
+                   "Beim ersten Start wird .venv angelegt und pip installiert die Abhängigkeiten aus\n"
+                   "requirements.txt. Dafür ist Internetzugang oder ein konfigurierter Paketserver nötig.\n"
+                   "Danach öffnet sich die Anwendung im Browser. Node.js wird nicht benötigt.", windows=False)
     return zipped(bundle, f"{NAME}-{release}-python")
 
 

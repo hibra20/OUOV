@@ -12,7 +12,6 @@ const MAP = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 200" width
   <g id="VS-1" data-code="VS-1" data-type="VS"><circle cx="50" cy="50" r="8" fill="#D62027"/></g>
  </g>
 </g>
-<g id="crossings"><g class="crossing" data-over="SK-1_2" data-under="SK-9_1" transform="translate(70 30)"><rect x="-6" y="-2" width="12" height="4" fill="#FFFFFF"/></g></g>
 <g id="labels"><text data-for="VS-1">VS</text><text data-for="SK-1/2">Name</text></g>
 </svg>`;
 
@@ -46,12 +45,11 @@ describe('map drawing', () => {
     expect(layer().querySelector('circle')!.getAttribute('stroke-width')).toBe('16');
   });
 
-  it('removes equipment with its names and crossing, and brings everything back', () => {
+  it('removes equipment with its names, and brings everything back', () => {
     const hidden = [{ element_id: 'SK-1_B2', reason: 'decommissioned' as const, measure_id: 'm', since: '' }];
     applyScene(svg, scene({ hidden, highlights: [{ element_id: 'SK-1_2', rings: [ring('FS', '#F59E0B')] }] }), options);
     expect(byId(svg, 'SK-1_B2')!.getAttribute('display')).toBe('none');
     expect(byId(svg, 'SK-1_B1')!.hasAttribute('display')).toBe(false);
-    expect(svg.querySelector('g.crossing')!.getAttribute('display')).toBe('none');
     expect(Array.from(svg.querySelectorAll('text[display="none"]'), (t) => t.textContent)).toEqual(['Name']);
     expect(layer().children).toHaveLength(0);
     applyScene(svg, scene({}), options);
@@ -174,12 +172,11 @@ describe('equipment that does not exist yet or any more', () => {
       <line x1="20" y1="30" x2="180" y2="30"/><circle cx="20" cy="30" r="8" fill="#FFFFFF" stroke="#D62027"/></g></g>
     <g id="other" data-code="SK-2" data-type="SK"><line x1="20" y1="90" x2="180" y2="90" stroke="#008A45"/></g>
     <text data-for="SK-1" fill="#1A1F27">Leitung</text>
-    <g class="crossing" data-over="line" data-under="other"><path d="M0 0 L5 5" fill="none" stroke="#008A45"/></g>
   </svg>`;
   const gone = scene({ absent: [{ element_id: 'line', reason: 'not_yet_commissioned', measure_id: 'IBN-1', since: '2027-07-01T07:00:00+02:00' }] });
   const paint = (svg: Element, selector: string, name: string) => svg.querySelector(selector)!.getAttribute(name);
 
-  it('paints it grey with its name and hop, and gives the colours back from the next view', () => {
+  it('paints it grey with its name, and gives the colours back from the next view', () => {
     const svg = createMap(drawing);
     const before = svg.innerHTML;
     applyScene(svg, gone, options);
@@ -188,7 +185,6 @@ describe('equipment that does not exist yet or any more', () => {
     expect(paint(svg, '#line circle', 'fill')).toBe('#FFFFFF');
     expect(paint(svg, '#line line', 'fill')).toBeNull();
     expect(paint(svg, 'text', 'fill')).toBe('#9AA0A8');
-    expect(paint(svg, '.crossing path', 'stroke')).toBe('#9AA0A8');
     expect(paint(svg, '#other line', 'stroke')).toBe('#008A45');
     expect(equipmentAt(svg, svg.querySelector('#line line'))).toBe('line'); // still there to be selected
     applyScene(svg, gone, options);
@@ -276,8 +272,29 @@ describe('Figma paint layers and logical parents', () => {
     applyScene(svg, null, { ...options, stationNames: false });
     expect(byId(svg, 'name')!.getAttribute('display')).toBe('none');
   });
-  it('maps the crossing arc to its upper circuit section', () => {
-    const svg = createMap(MAP);
-    expect(equipmentAt(svg, svg.querySelector('g.crossing rect'))).toBe('SK-1_2');
+});
+
+describe('objects with their parts, as the Figma layer tree holds them', () => {
+  const PARTS = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" data-line-width="3">
+  <g id="Netzkarte-Netz1-SVG"><g id="Leitungen_380"><g id="_aa" data-type="SK" data-code="A">
+    <g id="_380kV" data-name="380kV" data-part="voltage"><path d="M0 10 L90 10" stroke="#D62027" stroke-width="3"/></g>
+    <g id="label" data-part="label"><rect x="1" y="1" width="9" height="9" fill="#FFFFFF"/></g>
+    <g id="mastknoten" data-part="mastknoten"><g id="Rectangle" data-part="rectangle"><rect x="40" y="5" width="12" height="10" fill="#FFFFFF" stroke="#D62027"/></g></g>
+  </g></g></g></svg>`;
+
+  it('shades and selects the line itself, not its label or mast box', () => {
+    const svg = createMap(PARTS);
+    applyScene(svg, scene({ highlights: [{ element_id: '_aa', rings: [ring('FS', '#F59E0B')] }] }), options);
+    drawSelection(svg, '_aa');
+    for (const layer of ['highlights', 'outage-visualisation-selection']) {
+      expect(Array.from(byId(svg, layer)!.querySelectorAll('path,rect'), (e) => e.localName)).toEqual(['path']);
+    }
+    expect(equipmentAt(svg, svg.querySelector('#Rectangle rect'))).toBe('_aa');
+  });
+
+  it('still removes label and mast box together with the line', () => {
+    const svg = createMap(PARTS);
+    applyScene(svg, null, { ...options, manuallyHidden: ['_aa'] });
+    expect(byId(svg, '_aa')!.getAttribute('display')).toBe('none');
   });
 });

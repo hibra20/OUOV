@@ -4,7 +4,7 @@ from datetime import datetime
 import pytest
 from openpyxl import Workbook
 
-from outage_visualisation.demo import demo_map, demo_plan
+from outage_visualisation.demo import drawing, demo_plan
 from outage_visualisation.excel import read_plan
 from outage_visualisation.svg_map import load_map
 
@@ -14,7 +14,7 @@ MEASURE_HEADER = ["Massnahme_ID", "Typ", "Stromkreis_ID", "Equipment_ID", "Begin
 
 @pytest.fixture(scope="session")
 def index():
-    return load_map(demo_map())[1]
+    return load_map(drawing())[1]
 
 
 @pytest.fixture(scope="session")

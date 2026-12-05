@@ -14,7 +14,7 @@ from openpyxl import load_workbook
 
 from outage_visualisation import myop_excel
 from outage_visualisation.demo import demo_plan
-from outage_visualisation.excel import PlanError, read_plan, write_workbook
+from outage_visualisation.excel import PlanError, read_plan
 from outage_visualisation.myop_excel import HISTORY, MEETINGS
 from outage_visualisation.workspace import Workspace
 

@@ -1,10 +1,16 @@
 """Looking into the files: the plan as the table it is, and a map as the graph of its structure."""
 
-from outage_visualisation.demo import demo_map, demo_plan
+from outage_visualisation.demo import drawing, demo_plan
 
 from .conftest import fs, workbook
-from .test_api import CLIENT, local, upload
+from .test_api import local, upload
 from .test_reasons import HEAD, circuit, section, station, svg
+
+
+def network(client):
+    """The demo network as drawn (its ids read as codes) with the demo plan."""
+    assert upload(client, "/api/map", "netz.svg", drawing()).status_code == 200
+    assert upload(client, "/api/plan", "p.xlsx", demo_plan()).status_code == 200
 
 
 def sheet(answer, name):
@@ -14,7 +20,7 @@ def sheet(answer, name):
 def test_the_stored_plan_is_given_as_tables_with_the_row_numbers_of_excel(tmp_path):
     client = local(tmp_path)
     assert client.get("/api/plan/table").status_code == 404
-    client.post("/api/demo", headers=CLIENT)
+    network(client)
     answer = client.get("/api/plan/table").json()
     measures = sheet(answer, "Massnahmen")
     assert measures["measures"] and not sheet(answer, "Projekte")["measures"]
@@ -61,7 +67,7 @@ def joined(graph, source, kind):
 def test_the_loaded_map_is_given_as_a_graph(tmp_path):
     client = local(tmp_path)
     assert client.get("/api/map/graph").status_code == 404
-    client.post("/api/demo", headers=CLIENT)
+    network(client)
     graph = client.get("/api/map/graph").json()
     assert graph["problems"] == [] and graph["title"].startswith("Beispielnetz")
     assert all(n["state"] == "ok" for n in graph["nodes"])
@@ -90,12 +96,12 @@ def test_a_file_that_is_no_xml_gives_no_graph_but_the_reason(tmp_path):
     graph = upload(local(tmp_path), "/api/graph", "k.svg", HEAD.encode() + b"<g>").json()
     assert graph["nodes"] == [] and "kein lesbares SVG" in graph["problems"][0]["message"]
     assert upload(local(tmp_path), "/api/graph", "k.svg", demo_plan()).json()["problems"]
-    assert upload(local(tmp_path), "/api/graph", "k.svg", demo_map()).json()["nodes"]
+    assert upload(local(tmp_path), "/api/graph", "k.svg", drawing()).json()["nodes"]
 
 
 def test_stations_legs_and_sections_take_the_voltage_they_belong_to(tmp_path):
     client = local(tmp_path)
-    client.post("/api/demo", headers=CLIENT)
+    network(client)
     graph = client.get("/api/map/graph").json()
     assert by(graph, "UA-DEMO0001")["voltage"] == 380  # the higher of its busbars
     assert by(graph, "UA-DEMO0005")["voltage"] == 220
@@ -119,7 +125,7 @@ def element(graph, identifier):
 def test_measures_and_projects_are_nodes_joined_to_their_equipment(tmp_path):
     client = local(tmp_path)
     assert client.get("/api/plan/graph").status_code == 404
-    client.post("/api/demo", headers=CLIENT)
+    network(client)
     graph = with_plan(client)
     plan = client.get("/api/plan").json()
     keys = {n["key"] for n in graph["nodes"]}
@@ -145,7 +151,7 @@ def test_a_refused_workbook_shows_in_the_graph_what_leads_nowhere(tmp_path):
     data = workbook([fs("A", circuit="NIX-1", start="bald"), fs("B", circuit="SK-380-DEMO0001") + ["P-NIX"],
                      fs("B", equipment="SS-NIX")])
     assert upload(client, "/api/plan/graph", "p.xlsx", data).status_code == 404  # needs a map
-    client.post("/api/demo", headers=CLIENT)
+    network(client)
     graph = upload(client, "/api/plan/graph", "p.xlsx", data).json()
     first = by(graph, "plan:m:A")
     assert first["state"] == "problem" and any("kein Datum" in p for p in first["problems"])

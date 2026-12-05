@@ -43,7 +43,7 @@ export function FilterRail({ meta, plan, elements, filter, planStart, ghost, onC
     const wanted = query.trim().toLowerCase();
     if (wanted.length < 2) return [];
     return [...elements.values()]
-      .filter((e) => e.type !== 'SKZ' && (e.name.toLowerCase().includes(wanted) || e.id.toLowerCase().includes(wanted)))
+      .filter((e) => e.type !== 'SKZ' && [e.name, e.code, e.id].some((text) => text.toLowerCase().includes(wanted)))
       .slice(0, 30);
   }, [elements, query]);
   const count = (kind: Kind) =>
@@ -64,7 +64,7 @@ export function FilterRail({ meta, plan, elements, filter, planStart, ghost, onC
               <li key={e.id}>
                 <button onClick={() => { onPick(e.id); setQuery(''); }}>
                   <span>{e.name}</span>
-                  <small>{typeName(e.type)} · <code>{e.id}</code></small>
+                  <small>{typeName(e.type)} · <code>{e.code}</code></small>
                 </button>
               </li>
             ))}

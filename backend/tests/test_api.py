@@ -29,7 +29,8 @@ def test_load_map_and_plan_and_compute_a_view(client):
     plan = upload(client, "/api/plan", "p.xlsx", demo_plan()).json()
     assert len(plan["measures"]) == 8 and plan["issues"] == []
     scene = client.post("/api/scene", json={"start": "2027-04-06", "end": "2027-04-06"}, headers=CLIENT).json()
-    assert [h["element_id"] for h in scene["highlights"]][0].startswith(("SK-", "TR-", "UA-"))
+    codes = {e["id"]: e["code"] for e in loaded["elements"]}
+    assert codes[scene["highlights"][0]["element_id"]].startswith(("SK-", "TR-", "UA-"))
     assert client.get("/api/template.xlsx").content[:2] == b"PK"
     assert client.post("/api/scene", json={"start": "2027-04-06", "end": "2027-04-01"}, headers=CLIENT).status_code == 422
 

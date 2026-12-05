@@ -6,6 +6,11 @@ Starten: {START}
 Das Werkzeug arbeitet nur auf diesem Rechner. Es verbindet sich mit keinem Server im Netz;
 die Oberfläche spricht ausschließlich mit dem Programm selbst (127.0.0.1).
 
+Beim Python-Quellcodepaket installiert das Startskript zunächst die benötigten Python-Pakete
+mit pip in .venv. Nur diese erstmalige Einrichtung benötigt Internetzugang oder einen
+konfigurierten Paketserver. Das Paket enthält keine Wheels und benötigt kein Node.js;
+die fertige Oberfläche liegt bereits unter frontend/dist.
+
 Beenden: Fenster schließen. Beim Start im Browser das schwarze Fenster bzw. das Terminal
 schließen.
 

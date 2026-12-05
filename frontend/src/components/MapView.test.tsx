@@ -11,7 +11,7 @@ const item = (id: string, type: string, name: string, parent: string | null = nu
 });
 const elements = new Map([item('line', 'SK', 'Nordhafen – Weidenfeld'), item('part', 'SKZ', 'Abschnitt', 'line')].map((e) => [e.id, e]));
 const map: MapData = { title: 'Testkarte', schema_id: 'gridplanner-svg/1', revision: null, line_width: 3,
-  elements: [...elements.values()], svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 200"><g id="line" data-type="SK" data-code="line"><g id="part" data-type="SKZ" data-code="part"><path d="M10 50 L300 50" stroke="#D62027" stroke-width="3"/></g></g><g class="crossing" data-over="part" data-under="other"><path d="M0 0 L10 0"/></g></svg>' };
+  elements: [...elements.values()], svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 200"><g id="line" data-type="SK" data-code="line"><g id="part" data-type="SKZ" data-code="part"><path d="M10 50 L300 50" stroke="#D62027" stroke-width="3"/></g></g></svg>' };
 const drawing = { ghost: false, manuallyHidden: [], filtered: [], stationNames: true, lineNames: true };
 let root: Root, host: HTMLDivElement;
 beforeEach(() => {
@@ -34,9 +34,5 @@ describe('map hover', () => {
     expect(host.querySelector('[role=tooltip]')!.textContent).toContain('380 kV');
     act(() => host.querySelector('svg')!.dispatchEvent(new MouseEvent('pointerleave')));
     expect(host.querySelector('[role=tooltip]')).toBeNull();
-  });
-  it('resolves hover on the crossing arc to its upper line', () => {
-    render(); move(host.querySelector('g.crossing path')!);
-    expect(host.querySelector('[role=tooltip] b')!.textContent).toBe('Nordhafen – Weidenfeld');
   });
 });

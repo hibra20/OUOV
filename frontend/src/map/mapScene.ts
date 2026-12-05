@@ -167,9 +167,12 @@ function band(shape: Element, spread: number, colour: string, root: Element): SV
   return wrapper;
 }
 
+/** Parts of an object that only name it (see backend figma_tree.py); a shadow follows the equipment. */
+const ANNOTATION = '[data-part="label"],[data-part="mastknoten"]';
+
 function visibleShapes(svg: Element, id: string): Element[] {
   return drawingRoots(svg, id).flatMap((element) => Array.from(element.querySelectorAll(DRAWABLE)))
-    .filter((shape) => !shape.closest('[data-outage-visualisation-hidden]'));
+    .filter((shape) => !shape.closest(`[data-outage-visualisation-hidden],${ANNOTATION}`));
 }
 
 /** `append(...nodes)` overflows the stack when there are very many. */
@@ -268,7 +271,7 @@ function conceal(node: Element, ghost: boolean) {
   node.setAttribute('opacity', '0.15');
 }
 
-/** The groups that draw the equipment, with its names and the crossing symbols on it. */
+/** The groups that draw the equipment, with its names. */
 function belonging(svg: Element, ids: Iterable<string>) {
   const roots: Element[] = [];
   const codes = new Set<string>();
@@ -284,21 +287,16 @@ function belonging(svg: Element, ids: Iterable<string>) {
       roots.push(element);
     }
   }
-  if (!inside.size) return { roots, labels: [], over: [], under: [] };
+  if (!inside.size) return { roots, labels: [] };
   const labels = Array.from(svg.querySelectorAll('[data-for]'))
     .filter((label) => codes.has(label.getAttribute('data-for')!) || inside.has(label.getAttribute('data-for')!));
-  const crossings = Array.from(svg.querySelectorAll('g.crossing'));
-  const over = crossings.filter((crossing) => inside.has(crossing.getAttribute('data-over') ?? ''));
-  const under = crossings.filter((crossing) => inside.has(crossing.getAttribute('data-under') ?? ''));
-  return { roots, labels, over, under };
+  return { roots, labels };
 }
 
-/** Remove equipment from the picture, together with its names and crossing symbols. */
+/** Remove equipment from the picture, together with its names. */
 function hide(svg: Element, ids: Iterable<string>, ghost: boolean) {
-  const { roots, labels, over, under } = belonging(svg, ids);
+  const { roots, labels } = belonging(svg, ids);
   for (const node of [...roots, ...labels]) conceal(node, ghost);
-  // a hop over or under a removed line would leave a hole; never faded, always removed
-  for (const crossing of [...over, ...under]) conceal(crossing, false);
 }
 
 /** The colour a node is painted with, taking what it inherits into account. */
@@ -312,10 +310,9 @@ function paintOf(node: Element, paint: 'stroke' | 'fill'): string {
 
 /** Draw equipment that does not exist at the time shown in grey, with its names. */
 function grey(svg: Element, ids: Iterable<string>) {
-  // a crossing symbol is painted like the line that hops, so only that one turns it grey
-  const { roots, labels, over } = belonging(svg, ids);
+  const { roots, labels } = belonging(svg, ids);
   const painted = `${DRAWABLE},text,tspan`;
-  for (const node of [...roots, ...labels, ...over]) {
+  for (const node of [...roots, ...labels]) {
     for (const shape of [node, ...node.querySelectorAll(painted)].filter((e) => e.matches(painted))) {
       for (const paint of PAINTS) {
         const memory = `data-outage-visualisation-grey-${paint}`;
@@ -438,8 +435,6 @@ export function equipmentAt(svg: Element, node: Element | null): string | null {
   if (marker) return referenced(svg, marker.getAttribute('data-target') ?? '')?.id ?? null;
   const label = node.closest('[data-for]');
   if (label) return referenced(svg, label.getAttribute('data-for')!)?.id ?? null;
-  const crossing = node.closest('g.crossing');
-  if (crossing) return referenced(svg, crossing.getAttribute('data-over') ?? '')?.id ?? null;
   return node.closest('g[data-code]')?.id ?? null;
 }
 

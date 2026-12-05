@@ -1,6 +1,6 @@
 import pytest
 
-from outage_visualisation.demo import CIRCUITS, STATIONS, demo_map
+from outage_visualisation.demo import CIRCUITS, STATIONS, drawing
 from outage_visualisation.svg_map import MapError, load_map
 
 
@@ -33,7 +33,7 @@ def test_the_example_map_keeps_the_drawing_rules():
 
 
 def test_active_content_is_removed_from_uploaded_maps():
-    dirty = demo_map().decode().replace(
+    dirty = drawing().decode().replace(
         '<g id="highlights"></g>',
         '<g id="highlights"></g><script>alert(1)</script><foreignObject><body/></foreignObject>'
         '<image href="http://example.org/x.png"/><a href="javascript:alert(1)"><path d="M0 0"/></a>'
@@ -54,6 +54,6 @@ def test_unusable_files_are_refused(content, message):
 
 
 def test_duplicate_ids_are_refused():
-    broken = demo_map().decode().replace('id="SK-380-DEMO0002"', 'id="SK-380-DEMO0001"')
+    broken = drawing().decode().replace('id="SK-380-DEMO0002"', 'id="SK-380-DEMO0001"')
     with pytest.raises(MapError, match="mehrfach"):
         load_map(broken.encode())

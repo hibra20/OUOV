@@ -164,7 +164,7 @@ jobs:
           path: dist/GridHorizon-*
           if-no-files-found: error
 
-  # the Python package must set itself up without a network on every system it is meant for
+  # The source package creates its venv, installs dependencies and starts on each system.
   python-package:
     needs: package
     strategy:

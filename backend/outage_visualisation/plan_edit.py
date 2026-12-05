@@ -26,7 +26,7 @@ from .import_validation import rejection
 from .model import MEASURE_STATUSES, TIMEZONE, DiscussionEntry, Issue, Measure, Plan
 from .myop import check_records
 from .myop_excel import COLUMNS, _extent, _keep_formula_values, export
-from .tables import _text, workbook_tables
+from .tables import workbook_tables
 from .workspace import Workspace
 
 _PROJECT_SHEETS = ("Projekte", "Outage_Visualisation_Projects", "Projects")

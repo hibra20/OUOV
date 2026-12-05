@@ -1,86 +1,231 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1560 1090" width="1560" height="1090" font-family="Inter, Helvetica, Arial, sans-serif" data-schema="gridplanner-svg/1" data-revision="demo-1" data-line-width="3">
-<title>Beispielnetz (frei erfunden)</title>
-<rect id="background" x="0" y="0" width="1560" height="1090" fill="#FFFFFF"/>
-<g id="highlights"></g>
-<g id="circuits" fill="none">
-<g id="SK-380-DEMO0001" class="circuit" data-type="SK" data-code="SK-380-DEMO0001" data-name="Nordhafen – Weidenfeld 1" data-voltage="380" data-operator="Beispielnetz AG">
-<g id="SK-380-DEMO0001_1" class="branch" data-type="SKZ" data-code="SK-380-DEMO0001/1" data-circuit="SK-380-DEMO0001" data-voltage="380" data-conductor="overhead" data-from="SS-DEMO0001-380" data-to="SS-DEMO0002-380"><path d="M320 200 L344 176 L344 148 L356 136 L704 136 L716 148 L716 176 L740 200" stroke="#D62027" stroke-width="3"/></g>
-</g>
-<g id="SK-380-DEMO0002" class="circuit" data-type="SK" data-code="SK-380-DEMO0002" data-name="Nordhafen – Weidenfeld 2" data-voltage="380" data-operator="Beispielnetz AG">
-<g id="SK-380-DEMO0002_1" class="branch" data-type="SKZ" data-code="SK-380-DEMO0002/1" data-circuit="SK-380-DEMO0002" data-voltage="380" data-conductor="overhead" data-from="SS-DEMO0001-380" data-to="SS-DEMO0002-380"><path d="M276 200 L300 176 L300 128 L312 116 L748 116 L760 128 L760 176 L784 200" stroke="#D62027" stroke-width="3"/></g>
-</g>
-<g id="SK-380-DEMO0003" class="circuit" data-type="SK" data-code="SK-380-DEMO0003" data-name="Weidenfeld – Steinbrück – Hochmoor" data-voltage="380" data-operator="Beispielnetz AG" data-legs="3">
-<g id="SK-380-DEMO0003_B1" class="leg" data-type="BEIN" data-code="SK-380-DEMO0003_B1" data-circuit="SK-380-DEMO0003">
-<g id="SK-380-DEMO0003_1" class="branch" data-type="SKZ" data-code="SK-380-DEMO0003/1" data-circuit="SK-380-DEMO0003" data-voltage="380" data-conductor="overhead" data-from="SS-DEMO0002-380" data-to="VS-DEMO0001"><path d="M780 200 L756 224 L756 396 L732 420 L620 420" stroke="#D62027" stroke-width="3"/></g>
-</g>
-<g id="SK-380-DEMO0003_B2" class="leg" data-type="BEIN" data-code="SK-380-DEMO0003_B2" data-circuit="SK-380-DEMO0003">
-<g id="SK-380-DEMO0003_2" class="branch" data-type="SKZ" data-code="SK-380-DEMO0003/2" data-circuit="SK-380-DEMO0003" data-voltage="380" data-conductor="overhead" data-from="VS-DEMO0001" data-to="SS-DEMO0003-380"><path d="M620 420 L644 444 L1152 444 L1176 468 L1176 596 L1200 620" stroke="#D62027" stroke-width="3"/></g>
-</g>
-<g id="SK-380-DEMO0003_B3" class="leg" data-type="BEIN" data-code="SK-380-DEMO0003_B3" data-circuit="SK-380-DEMO0003">
-<g id="SK-380-DEMO0003_3" class="branch" data-type="SKZ" data-code="SK-380-DEMO0003/3" data-circuit="SK-380-DEMO0003" data-voltage="380" data-conductor="overhead" data-from="VS-DEMO0001" data-to="KUE-DEMO0001"><path d="M620 420 L596 444 L450 444" stroke="#D62027" stroke-width="3"/></g>
-<g id="SK-380-DEMO0003_4" class="branch" data-type="SKZ" data-code="SK-380-DEMO0003/4" data-circuit="SK-380-DEMO0003" data-voltage="380" data-conductor="cable" data-from="KUE-DEMO0001" data-to="SS-DEMO0004-380"><path d="M450 444 L306 444 L294 456 L294 596 L270 620" stroke="#D62027" stroke-width="3" stroke-dasharray="8 5"/></g>
-<g id="KUE-DEMO0001" class="node" data-type="KUE" data-code="KUE-DEMO0001" data-circuit="SK-380-DEMO0003" data-voltage="380"><path d="M450 437 L457 444 L450 451 L443 444 Z" fill="#FFFFFF" stroke="#D62027" stroke-width="3"/><line x1="450" y1="439" x2="450" y2="449" stroke="#D62027" stroke-width="2"/></g>
-</g>
-<g id="VS-DEMO0001" class="node" data-type="VS" data-code="VS-DEMO0001" data-circuit="SK-380-DEMO0003" data-voltage="380"><circle cx="620" cy="420" r="8" fill="#D62027"/></g>
-</g>
-<g id="SK-380-DEMO0004" class="circuit" data-type="SK" data-code="SK-380-DEMO0004" data-name="Hochmoor – Steinbrück" data-voltage="380" data-operator="Beispielnetz AG">
-<g id="SK-380-DEMO0004_1" class="branch" data-type="SKZ" data-code="SK-380-DEMO0004/1" data-circuit="SK-380-DEMO0004" data-voltage="380" data-conductor="overhead" data-from="SS-DEMO0004-380" data-to="SS-DEMO0003-380"><path d="M340 620 L364 596 L364 552 L376 540 L1212 540 L1224 552 L1224 596 L1248 620" stroke="#D62027" stroke-width="3"/></g>
-</g>
-<g id="SK-220-DEMO0001" class="circuit" data-type="SK" data-code="SK-220-DEMO0001" data-name="Nordhafen – Erlenbach 1" data-voltage="220" data-operator="Beispielnetz AG">
-<g id="SK-220-DEMO0001_1" class="branch" data-type="SKZ" data-code="SK-220-DEMO0001/1" data-circuit="SK-220-DEMO0001" data-voltage="220" data-conductor="overhead" data-from="SS-DEMO0001-220" data-to="SS-DEMO0005-220"><path d="M200 300 L176 324 L176 368 L164 380 L108 380 L96 392 L96 768 L108 780 L532 780 L544 792 L544 836 L568 860" stroke="#008A45" stroke-width="3"/></g>
-</g>
-<g id="SK-220-DEMO0002" class="circuit" data-type="SK" data-code="SK-220-DEMO0002" data-name="Nordhafen – Erlenbach 2" data-voltage="220" data-operator="Beispielnetz AG">
-<g id="SK-220-DEMO0002_1" class="branch" data-type="SKZ" data-code="SK-220-DEMO0002/1" data-circuit="SK-220-DEMO0002" data-voltage="220" data-conductor="overhead" data-from="SS-DEMO0001-220" data-to="SS-DEMO0005-220"><path d="M236 300 L212 324 L212 352 L200 364 L92 364 L80 376 L80 784 L92 796 L516 796 L528 808 L528 836 L552 860" stroke="#008A45" stroke-width="3"/></g>
-</g>
-<g id="SK-220-DEMO0003" class="circuit" data-type="SK" data-code="SK-220-DEMO0003" data-name="Erlenbach – Sandberg" data-voltage="220" data-operator="Beispielnetz AG">
-<g id="SK-220-DEMO0003_1" class="branch" data-type="SKZ" data-code="SK-220-DEMO0003/1" data-circuit="SK-220-DEMO0003" data-voltage="220" data-conductor="overhead" data-from="SS-DEMO0005-220" data-to="SS-DEMO0006-220"><path d="M700 860 L724 836 L724 792 L736 780 L868 780 L880 792 L880 876 L904 900" stroke="#008A45" stroke-width="3"/></g>
-</g>
-<g id="SK-220-DEMO0004" class="circuit" data-type="SK" data-code="SK-220-DEMO0004" data-name="Sandberg – Steinbrück (Kabel)" data-voltage="220" data-operator="Beispielnetz AG">
-<g id="SK-220-DEMO0004_1" class="branch" data-type="SKZ" data-code="SK-220-DEMO0004/1" data-circuit="SK-220-DEMO0004" data-voltage="220" data-conductor="cable" data-from="SS-DEMO0006-220" data-to="SS-DEMO0003-220"><path d="M1030 900 L1054 876 L1054 812 L1066 800 L1188 800 L1200 788 L1200 744 L1176 720" stroke="#008A45" stroke-width="3" stroke-dasharray="8 5"/></g>
-</g>
-</g><g id="stations">
-<g id="UA-DEMO0001" class="station" data-type="UA" data-code="UA-DEMO0001" data-name="Nordhafen" data-operator="Beispielnetz AG">
-<g id="TR-DEMO0001" class="transformer" data-type="TR" data-code="TR-DEMO0001" data-name="T1" data-station="UA-DEMO0001" data-hv="SS-DEMO0001-380" data-lv="SS-DEMO0001-220">
-<line x1="350" y1="200" x2="350" y2="231" stroke="#D62027" stroke-width="3"/><circle cx="350" cy="242" r="11" fill="none" stroke="#D62027" stroke-width="3"/>
-<line x1="350" y1="300" x2="350" y2="269" stroke="#008A45" stroke-width="3"/><circle cx="350" cy="258" r="11" fill="none" stroke="#008A45" stroke-width="3"/>
-<text x="366" y="254.8" font-size="16" fill="#1A1F27">T1</text></g>
-<g id="SS-DEMO0001-380" class="busbar" data-type="SS" data-code="SS-DEMO0001-380" data-station="UA-DEMO0001" data-voltage="380"><line x1="150" y1="200" x2="390" y2="200" stroke="#D62027" stroke-width="12"/></g>
-<g id="SS-DEMO0001-220" class="busbar" data-type="SS" data-code="SS-DEMO0001-220" data-station="UA-DEMO0001" data-voltage="220"><line x1="150" y1="300" x2="390" y2="300" stroke="#008A45" stroke-width="12"/></g>
-</g>
-<g id="UA-DEMO0002" class="station" data-type="UA" data-code="UA-DEMO0002" data-name="Weidenfeld" data-operator="Beispielnetz AG">
-<g id="SS-DEMO0002-380" class="busbar" data-type="SS" data-code="SS-DEMO0002-380" data-station="UA-DEMO0002" data-voltage="380"><line x1="690" y1="200" x2="930" y2="200" stroke="#D62027" stroke-width="12"/></g>
-</g>
-<g id="UA-DEMO0003" class="station" data-type="UA" data-code="UA-DEMO0003" data-name="Steinbrück" data-operator="Beispielnetz AG">
-<g id="TR-DEMO0002" class="transformer" data-type="TR" data-code="TR-DEMO0002" data-name="T1" data-station="UA-DEMO0003" data-hv="SS-DEMO0003-380" data-lv="SS-DEMO0003-220">
-<line x1="1292" y1="620" x2="1292" y2="651" stroke="#D62027" stroke-width="3"/><circle cx="1292" cy="662" r="11" fill="none" stroke="#D62027" stroke-width="3"/>
-<line x1="1292" y1="720" x2="1292" y2="689" stroke="#008A45" stroke-width="3"/><circle cx="1292" cy="678" r="11" fill="none" stroke="#008A45" stroke-width="3"/>
-<text x="1308" y="674.8" font-size="16" fill="#1A1F27">T1</text></g>
-<g id="TR-DEMO0003" class="transformer" data-type="TR" data-code="TR-DEMO0003" data-name="T2" data-station="UA-DEMO0003" data-hv="SS-DEMO0003-380" data-lv="SS-DEMO0003-220">
-<line x1="1346" y1="620" x2="1346" y2="651" stroke="#D62027" stroke-width="3"/><circle cx="1346" cy="662" r="11" fill="none" stroke="#D62027" stroke-width="3"/>
-<line x1="1346" y1="720" x2="1346" y2="689" stroke="#008A45" stroke-width="3"/><circle cx="1346" cy="678" r="11" fill="none" stroke="#008A45" stroke-width="3"/>
-<text x="1362" y="674.8" font-size="16" fill="#1A1F27">T2</text></g>
-<g id="SS-DEMO0003-380" class="busbar" data-type="SS" data-code="SS-DEMO0003-380" data-station="UA-DEMO0003" data-voltage="380"><line x1="1140" y1="620" x2="1390" y2="620" stroke="#D62027" stroke-width="12"/></g>
-<g id="SS-DEMO0003-220" class="busbar" data-type="SS" data-code="SS-DEMO0003-220" data-station="UA-DEMO0003" data-voltage="220"><line x1="1140" y1="720" x2="1390" y2="720" stroke="#008A45" stroke-width="12"/></g>
-</g>
-<g id="UA-DEMO0004" class="station" data-type="UA" data-code="UA-DEMO0004" data-name="Hochmoor" data-operator="Beispielnetz AG">
-<g id="SS-DEMO0004-380" class="busbar" data-type="SS" data-code="SS-DEMO0004-380" data-station="UA-DEMO0004" data-voltage="380"><line x1="150" y1="620" x2="390" y2="620" stroke="#D62027" stroke-width="12"/></g>
-</g>
-<g id="UA-DEMO0005" class="station" data-type="UA" data-code="UA-DEMO0005" data-name="Erlenbach" data-operator="Beispielnetz AG">
-<g id="SS-DEMO0005-220" class="busbar" data-type="SS" data-code="SS-DEMO0005-220" data-station="UA-DEMO0005" data-voltage="220"><line x1="500" y1="860" x2="760" y2="860" stroke="#008A45" stroke-width="12"/></g>
-</g>
-<g id="UA-DEMO0006" class="station" data-type="UA" data-code="UA-DEMO0006" data-name="Sandberg" data-operator="Beispielnetz AG">
-<g id="SS-DEMO0006-220" class="busbar" data-type="SS" data-code="SS-DEMO0006-220" data-station="UA-DEMO0006" data-voltage="220"><line x1="850" y1="900" x2="1080" y2="900" stroke="#008A45" stroke-width="12"/></g>
-</g>
-</g><g id="crossings"><g class="crossing" data-over="SK-380-DEMO0004_1" data-under="SK-380-DEMO0003_2" transform="translate(1176 540)"><rect x="-6" y="-2.5" width="12" height="5" fill="#FFFFFF"/><path d="M-6 0 C-6 -3.314 -3.314 -6 0 -6 C3.314 -6 6 -3.314 6 0" fill="none" stroke="#D62027" stroke-width="3"/></g></g>
-<g id="labels">
-<text x="20" y="261.6" font-size="22" fill="#1A1F27" font-weight="600" data-for="UA-DEMO0001">Nordhafen</text>
-<text x="948" y="207.6" font-size="22" fill="#1A1F27" font-weight="600" data-for="UA-DEMO0002">Weidenfeld</text>
-<text x="1404" y="677.6" font-size="22" fill="#1A1F27" font-weight="600" data-for="UA-DEMO0003">Steinbrück</text>
-<text x="150" y="653.6" font-size="22" fill="#1A1F27" font-weight="600" data-for="UA-DEMO0004">Hochmoor</text>
-<text x="500" y="895.6" font-size="22" fill="#1A1F27" font-weight="600" data-for="UA-DEMO0005">Erlenbach</text>
-<text x="850" y="935.6" font-size="22" fill="#1A1F27" font-weight="600" data-for="UA-DEMO0006">Sandberg</text>
-<text x="634" y="400.4" font-size="13" fill="#5B6472" data-for="VS-DEMO0001">VS-DEMO0001</text>
-</g><g id="legend">
-<text x="40" y="1014.4" font-size="18" fill="#1A1F27" font-weight="600">Beispielnetz · frei erfunden, keine realen Anlagen</text>
-<text x="40" y="1041.2" font-size="14" fill="#5B6472">380 kV rot · 220 kV grün · Kabel gestrichelt · Planungsdarstellung, kein Netzführungsdokument</text>
-</g></svg>
+  <title>Beispielnetz (frei erfunden)</title>
+  <rect id="background" x="0" y="0" width="1560" height="1090" fill="#FFFFFF" />
+  <g id="Netzkarte-Netz1-SVG" data-name="Netzkarte-Netz1-SVG">
+    <g id="Leitungen_52" data-name="Leitungen 52" data-layer="lines-52" />
+    <g id="Leitungen_110" data-name="Leitungen 110" data-layer="lines-110" />
+    <g id="Leitungen_220" data-name="Leitungen 220" data-layer="lines-220">
+      <g id="_45c163f7-b005-524a-8d41-0f921bce03bd" class="circuit" data-type="SK" data-code="SK-220-DEMO0001" data-name="Nordhafen – Erlenbach 1" data-voltage="220" data-operator="Beispielnetz AG" fill="none" data-uuid="45c163f7-b005-524a-8d41-0f921bce03bd">
+        <g id="_98be4aac-8f76-5859-8099-8e368c43f9ed" class="branch" data-type="SKZ" data-code="SK-220-DEMO0001/1" data-circuit="_45c163f7-b005-524a-8d41-0f921bce03bd" data-voltage="220" data-conductor="overhead" data-from="SS-DEMO0001-220" data-to="SS-DEMO0005-220" data-alias="SK-220-DEMO0001_1" data-uuid="98be4aac-8f76-5859-8099-8e368c43f9ed">
+          <g id="_220kV" data-name="220kV" data-part="voltage">
+            <path d="M200 300 L176 324 L176 368 L164 380 L108 380 L96 392 L96 768 L108 780 L532 780 L544 792 L544 836 L568 860" stroke="#008A45" stroke-width="3" />
+          </g>
+        </g>
+      </g>
+      <g id="_155e0d0a-79ff-5af3-9d4e-f5d46cf44705" class="circuit" data-type="SK" data-code="SK-220-DEMO0002" data-name="Nordhafen – Erlenbach 2" data-voltage="220" data-operator="Beispielnetz AG" fill="none" data-uuid="155e0d0a-79ff-5af3-9d4e-f5d46cf44705">
+        <g id="_0eca4d08-f61d-561f-8914-f29b89b8f56d" class="branch" data-type="SKZ" data-code="SK-220-DEMO0002/1" data-circuit="_155e0d0a-79ff-5af3-9d4e-f5d46cf44705" data-voltage="220" data-conductor="overhead" data-from="SS-DEMO0001-220" data-to="SS-DEMO0005-220" data-alias="SK-220-DEMO0002_1" data-uuid="0eca4d08-f61d-561f-8914-f29b89b8f56d">
+          <g id="_220kV_2" data-name="220kV" data-part="voltage">
+            <path d="M236 300 L212 324 L212 352 L200 364 L92 364 L80 376 L80 784 L92 796 L516 796 L528 808 L528 836 L552 860" stroke="#008A45" stroke-width="3" />
+          </g>
+        </g>
+      </g>
+      <g id="_c8bb8f26-ad28-5102-aa5e-0ee0c4458ed9" class="circuit" data-type="SK" data-code="SK-220-DEMO0003" data-name="Erlenbach – Sandberg" data-voltage="220" data-operator="Beispielnetz AG" fill="none" data-uuid="c8bb8f26-ad28-5102-aa5e-0ee0c4458ed9">
+        <g id="_e85170d8-e32a-5893-b464-4052528e8cfa" class="branch" data-type="SKZ" data-code="SK-220-DEMO0003/1" data-circuit="_c8bb8f26-ad28-5102-aa5e-0ee0c4458ed9" data-voltage="220" data-conductor="overhead" data-from="SS-DEMO0005-220" data-to="SS-DEMO0006-220" data-alias="SK-220-DEMO0003_1" data-uuid="e85170d8-e32a-5893-b464-4052528e8cfa">
+          <g id="_220kV_3" data-name="220kV" data-part="voltage">
+            <path d="M700 860 L724 836 L724 792 L736 780 L868 780 L880 792 L880 876 L904 900" stroke="#008A45" stroke-width="3" />
+          </g>
+        </g>
+      </g>
+      <g id="_7d22161e-5b45-51cb-8b71-599adb00c4bd" class="circuit" data-type="SK" data-code="SK-220-DEMO0004" data-name="Sandberg – Steinbrück (Kabel)" data-voltage="220" data-operator="Beispielnetz AG" fill="none" data-uuid="7d22161e-5b45-51cb-8b71-599adb00c4bd">
+        <g id="_b68744ae-f2a8-5ff9-9afe-65f8fe6fc7ea" class="branch" data-type="SKZ" data-code="SK-220-DEMO0004/1" data-circuit="_7d22161e-5b45-51cb-8b71-599adb00c4bd" data-voltage="220" data-conductor="cable" data-from="SS-DEMO0006-220" data-to="SS-DEMO0003-220" data-alias="SK-220-DEMO0004_1" data-uuid="b68744ae-f2a8-5ff9-9afe-65f8fe6fc7ea">
+          <g id="_220kV_4" data-name="220kV" data-part="voltage">
+            <path d="M1030 900 L1054 876 L1054 812 L1066 800 L1188 800 L1200 788 L1200 744 L1176 720" stroke="#008A45" stroke-width="3" stroke-dasharray="8 5" />
+          </g>
+        </g>
+      </g>
+    </g>
+    <g id="Leitungen_380" data-name="Leitungen 380" data-layer="lines-380">
+      <g id="_988f1cb5-3004-59d8-9466-9a14a69f8c69" class="circuit" data-type="SK" data-code="SK-380-DEMO0001" data-name="Nordhafen – Weidenfeld 1" data-voltage="380" data-operator="Beispielnetz AG" fill="none" data-uuid="988f1cb5-3004-59d8-9466-9a14a69f8c69">
+        <g id="_8f202480-5f7f-5b56-8065-fa02a42e0118" class="branch" data-type="SKZ" data-code="SK-380-DEMO0001/1" data-circuit="_988f1cb5-3004-59d8-9466-9a14a69f8c69" data-voltage="380" data-conductor="overhead" data-from="SS-DEMO0001-380" data-to="SS-DEMO0002-380" data-alias="SK-380-DEMO0001_1" data-uuid="8f202480-5f7f-5b56-8065-fa02a42e0118">
+          <g id="_380kV" data-name="380kV" data-part="voltage">
+            <path d="M320 200 L344 176 L344 148 L356 136 L704 136 L716 148 L716 176 L740 200" stroke="#D62027" stroke-width="3" />
+          </g>
+        </g>
+      </g>
+      <g id="_f16ea9d8-ed96-56cd-9e19-8cdc6f925134" class="circuit" data-type="SK" data-code="SK-380-DEMO0002" data-name="Nordhafen – Weidenfeld 2" data-voltage="380" data-operator="Beispielnetz AG" fill="none" data-uuid="f16ea9d8-ed96-56cd-9e19-8cdc6f925134">
+        <g id="_b4fd01c0-bcce-5c47-bec3-0a824fc79746" class="branch" data-type="SKZ" data-code="SK-380-DEMO0002/1" data-circuit="_f16ea9d8-ed96-56cd-9e19-8cdc6f925134" data-voltage="380" data-conductor="overhead" data-from="SS-DEMO0001-380" data-to="SS-DEMO0002-380" data-alias="SK-380-DEMO0002_1" data-uuid="b4fd01c0-bcce-5c47-bec3-0a824fc79746">
+          <g id="_380kV_2" data-name="380kV" data-part="voltage">
+            <path d="M276 200 L300 176 L300 128 L312 116 L748 116 L760 128 L760 176 L784 200" stroke="#D62027" stroke-width="3" />
+          </g>
+        </g>
+      </g>
+      <g id="_356306bd-30c1-5519-9c96-69f5804e9184" class="circuit" data-type="SK" data-code="SK-380-DEMO0003" data-name="Weidenfeld – Steinbrück – Hochmoor" data-voltage="380" data-operator="Beispielnetz AG" data-legs="3" fill="none" data-uuid="356306bd-30c1-5519-9c96-69f5804e9184">
+        <g id="_eb65879e-31eb-5408-a0eb-fea80b77fe92" class="leg" data-type="BEIN" data-code="SK-380-DEMO0003_B1" data-circuit="_356306bd-30c1-5519-9c96-69f5804e9184" data-uuid="eb65879e-31eb-5408-a0eb-fea80b77fe92">
+          <g id="_983943b3-1569-58da-a45b-139eac0317b3" class="branch" data-type="SKZ" data-code="SK-380-DEMO0003/1" data-circuit="_356306bd-30c1-5519-9c96-69f5804e9184" data-voltage="380" data-conductor="overhead" data-from="SS-DEMO0002-380" data-to="VS-DEMO0001" data-alias="SK-380-DEMO0003_1" data-uuid="983943b3-1569-58da-a45b-139eac0317b3">
+            <g id="_380kV_3" data-name="380kV" data-part="voltage">
+              <path d="M780 200 L756 224 L756 396 L732 420 L620 420" stroke="#D62027" stroke-width="3" />
+            </g>
+          </g>
+        </g>
+        <g id="_7fbe775d-b72f-5220-be8c-a0d7b8f18548" class="leg" data-type="BEIN" data-code="SK-380-DEMO0003_B2" data-circuit="_356306bd-30c1-5519-9c96-69f5804e9184" data-uuid="7fbe775d-b72f-5220-be8c-a0d7b8f18548">
+          <g id="_60d943f0-e9db-5fd1-8fa5-8826b0d31262" class="branch" data-type="SKZ" data-code="SK-380-DEMO0003/2" data-circuit="_356306bd-30c1-5519-9c96-69f5804e9184" data-voltage="380" data-conductor="overhead" data-from="VS-DEMO0001" data-to="SS-DEMO0003-380" data-alias="SK-380-DEMO0003_2" data-uuid="60d943f0-e9db-5fd1-8fa5-8826b0d31262">
+            <g id="_380kV_4" data-name="380kV" data-part="voltage">
+              <path d="M620 420 L644 444 L1152 444 L1176 468 L1176 596 L1200 620" stroke="#D62027" stroke-width="3" />
+            </g>
+          </g>
+        </g>
+        <g id="_86b3c368-6894-5050-88ec-5009ea83b1d6" class="leg" data-type="BEIN" data-code="SK-380-DEMO0003_B3" data-circuit="_356306bd-30c1-5519-9c96-69f5804e9184" data-uuid="86b3c368-6894-5050-88ec-5009ea83b1d6">
+          <g id="_3e84fa3d-d6c1-537d-ad89-20f1da4274a2" class="branch" data-type="SKZ" data-code="SK-380-DEMO0003/3" data-circuit="_356306bd-30c1-5519-9c96-69f5804e9184" data-voltage="380" data-conductor="overhead" data-from="VS-DEMO0001" data-to="KUE-DEMO0001" data-alias="SK-380-DEMO0003_3" data-uuid="3e84fa3d-d6c1-537d-ad89-20f1da4274a2">
+            <g id="_380kV_5" data-name="380kV" data-part="voltage">
+              <path d="M620 420 L596 444 L450 444" stroke="#D62027" stroke-width="3" />
+            </g>
+          </g>
+          <g id="_560f3812-52b2-5da9-a11a-399106476e21" class="branch" data-type="SKZ" data-code="SK-380-DEMO0003/4" data-circuit="_356306bd-30c1-5519-9c96-69f5804e9184" data-voltage="380" data-conductor="cable" data-from="KUE-DEMO0001" data-to="SS-DEMO0004-380" data-alias="SK-380-DEMO0003_4" data-uuid="560f3812-52b2-5da9-a11a-399106476e21">
+            <g id="_380kV_6" data-name="380kV" data-part="voltage">
+              <path d="M450 444 L306 444 L294 456 L294 596 L270 620" stroke="#D62027" stroke-width="3" stroke-dasharray="8 5" />
+            </g>
+          </g>
+          <g id="_41437b0c-1054-53ca-96ee-e055cb9ba77c" class="node" data-type="KUE" data-code="KUE-DEMO0001" data-circuit="_356306bd-30c1-5519-9c96-69f5804e9184" data-voltage="380" data-uuid="41437b0c-1054-53ca-96ee-e055cb9ba77c">
+            <g id="_380kV_7" data-name="380kV" data-part="voltage">
+              <path d="M450 437 L457 444 L450 451 L443 444 Z" fill="#FFFFFF" stroke="#D62027" stroke-width="3" />
+              <line x1="450" y1="439" x2="450" y2="449" stroke="#D62027" stroke-width="2" />
+            </g>
+          </g>
+        </g>
+        <g id="_43b05f80-8686-5f10-8a61-97b6aa4fa096" class="node" data-type="VS" data-code="VS-DEMO0001" data-circuit="_356306bd-30c1-5519-9c96-69f5804e9184" data-voltage="380" data-uuid="43b05f80-8686-5f10-8a61-97b6aa4fa096">
+          <g id="_380kV_8" data-name="380kV" data-part="voltage">
+            <circle cx="620" cy="420" r="8" fill="#D62027" />
+          </g>
+          <g id="label" data-name="label" data-part="label">
+            <text x="634" y="400.4" font-size="13" fill="#5B6472" data-for="_43b05f80-8686-5f10-8a61-97b6aa4fa096">VS-DEMO0001</text>
+          </g>
+        </g>
+      </g>
+      <g id="_60fb1ee3-56e3-5696-9fc7-9d0bbfb8625c" class="circuit" data-type="SK" data-code="SK-380-DEMO0004" data-name="Hochmoor – Steinbrück" data-voltage="380" data-operator="Beispielnetz AG" fill="none" data-uuid="60fb1ee3-56e3-5696-9fc7-9d0bbfb8625c">
+        <g id="_126f744a-1b0b-5c07-a478-e9d33082a1a6" class="branch" data-type="SKZ" data-code="SK-380-DEMO0004/1" data-circuit="_60fb1ee3-56e3-5696-9fc7-9d0bbfb8625c" data-voltage="380" data-conductor="overhead" data-from="SS-DEMO0004-380" data-to="SS-DEMO0003-380" data-alias="SK-380-DEMO0004_1" data-uuid="126f744a-1b0b-5c07-a478-e9d33082a1a6">
+          <g id="_380kV_9" data-name="380kV" data-part="voltage">
+            <path d="M340 620 L364 596 L364 552 L376 540 L1212 540 L1224 552 L1224 596 L1248 620" stroke="#D62027" stroke-width="3" />
+          </g>
+        </g>
+      </g>
+    </g>
+    <g id="Werke_52" data-name="Werke_52" data-layer="stations-52" />
+    <g id="Werke_110" data-name="Werke_110" data-layer="stations-110" />
+    <g id="Werke_220" data-name="Werke_220" data-layer="stations-220">
+      <g id="_619fe09c-efd2-50f1-90d4-b4e035108d83" class="station" data-type="UA" data-code="UA-DEMO0005" data-name="Erlenbach" data-operator="Beispielnetz AG" data-uuid="619fe09c-efd2-50f1-90d4-b4e035108d83">
+        <g id="substation-large" data-name="substation-large" data-part="substation">
+          <g id="_2d97ed70-1bbb-5b76-a0b8-b5a62cf9cb14" class="busbar" data-type="SS" data-code="SS-DEMO0005-220" data-station="UA-DEMO0005" data-voltage="220" data-uuid="2d97ed70-1bbb-5b76-a0b8-b5a62cf9cb14">
+            <line x1="500" y1="860" x2="760" y2="860" stroke="#008A45" stroke-width="12" />
+          </g>
+        </g>
+      </g>
+      <g id="_97e6f28b-fb30-523f-92a7-552f30bb9b7e" class="station" data-type="UA" data-code="UA-DEMO0006" data-name="Sandberg" data-operator="Beispielnetz AG" data-uuid="97e6f28b-fb30-523f-92a7-552f30bb9b7e">
+        <g id="substation-large_2" data-name="substation-large" data-part="substation">
+          <g id="_37d75980-c636-5a97-86a0-35fc8dab8237" class="busbar" data-type="SS" data-code="SS-DEMO0006-220" data-station="UA-DEMO0006" data-voltage="220" data-uuid="37d75980-c636-5a97-86a0-35fc8dab8237">
+            <line x1="850" y1="900" x2="1080" y2="900" stroke="#008A45" stroke-width="12" />
+          </g>
+        </g>
+      </g>
+    </g>
+    <g id="Werke_380" data-name="Werke_380" data-layer="stations-380">
+      <g id="_a05b0ef9-b390-524f-8d3c-3531a166ae1a" class="station" data-type="UA" data-code="UA-DEMO0001" data-name="Nordhafen" data-operator="Beispielnetz AG" data-uuid="a05b0ef9-b390-524f-8d3c-3531a166ae1a">
+        <g id="substation-large_3" data-name="substation-large" data-part="substation">
+          <g id="_e4bee955-6c30-533c-b5e4-3d94cdf235ce" class="busbar" data-type="SS" data-code="SS-DEMO0001-380" data-station="UA-DEMO0001" data-voltage="380" data-uuid="e4bee955-6c30-533c-b5e4-3d94cdf235ce">
+            <line x1="150" y1="200" x2="390" y2="200" stroke="#D62027" stroke-width="12" />
+          </g>
+          <g id="_ff5313ad-c961-5d1c-a7a2-dc60f2767654" class="busbar" data-type="SS" data-code="SS-DEMO0001-220" data-station="UA-DEMO0001" data-voltage="220" data-uuid="ff5313ad-c961-5d1c-a7a2-dc60f2767654">
+            <line x1="150" y1="300" x2="390" y2="300" stroke="#008A45" stroke-width="12" />
+          </g>
+        </g>
+      </g>
+      <g id="_7b7ad58f-3e82-504f-bbd3-d6b74d40ea65" class="station" data-type="UA" data-code="UA-DEMO0002" data-name="Weidenfeld" data-operator="Beispielnetz AG" data-uuid="7b7ad58f-3e82-504f-bbd3-d6b74d40ea65">
+        <g id="substation-large_4" data-name="substation-large" data-part="substation">
+          <g id="_9ac1859f-7bf3-5c16-a5dc-62dfc5faa89f" class="busbar" data-type="SS" data-code="SS-DEMO0002-380" data-station="UA-DEMO0002" data-voltage="380" data-uuid="9ac1859f-7bf3-5c16-a5dc-62dfc5faa89f">
+            <line x1="690" y1="200" x2="930" y2="200" stroke="#D62027" stroke-width="12" />
+          </g>
+        </g>
+      </g>
+      <g id="_7dbfd6b3-5664-54fa-a6d9-15ad3526ae01" class="station" data-type="UA" data-code="UA-DEMO0003" data-name="Steinbrück" data-operator="Beispielnetz AG" data-uuid="7dbfd6b3-5664-54fa-a6d9-15ad3526ae01">
+        <g id="substation-large_5" data-name="substation-large" data-part="substation">
+          <g id="_3a3998f0-d6c2-5db0-b6fa-84492fc5c66d" class="busbar" data-type="SS" data-code="SS-DEMO0003-380" data-station="UA-DEMO0003" data-voltage="380" data-uuid="3a3998f0-d6c2-5db0-b6fa-84492fc5c66d">
+            <line x1="1140" y1="620" x2="1390" y2="620" stroke="#D62027" stroke-width="12" />
+          </g>
+          <g id="_1a405103-9afd-56bb-a46a-f54462fd17b4" class="busbar" data-type="SS" data-code="SS-DEMO0003-220" data-station="UA-DEMO0003" data-voltage="220" data-uuid="1a405103-9afd-56bb-a46a-f54462fd17b4">
+            <line x1="1140" y1="720" x2="1390" y2="720" stroke="#008A45" stroke-width="12" />
+          </g>
+        </g>
+      </g>
+      <g id="_277281d6-cddb-59d3-9045-2b0f98c880e7" class="station" data-type="UA" data-code="UA-DEMO0004" data-name="Hochmoor" data-operator="Beispielnetz AG" data-uuid="277281d6-cddb-59d3-9045-2b0f98c880e7">
+        <g id="substation-large_6" data-name="substation-large" data-part="substation">
+          <g id="_48dbd69e-ceed-520e-9349-0852f3718eda" class="busbar" data-type="SS" data-code="SS-DEMO0004-380" data-station="UA-DEMO0004" data-voltage="380" data-uuid="48dbd69e-ceed-520e-9349-0852f3718eda">
+            <line x1="150" y1="620" x2="390" y2="620" stroke="#D62027" stroke-width="12" />
+          </g>
+        </g>
+      </g>
+    </g>
+    <g id="Werke_frame" data-name="Werke frame" data-layer="station-frames">
+      <g id="_0344facc-f7cb-539e-807f-3fc18cd98ad8" data-for="_a05b0ef9-b390-524f-8d3c-3531a166ae1a">
+        <g id="text" data-name="text" data-part="text">
+          <text x="20" y="261.6" font-size="22" fill="#1A1F27" font-weight="600" data-for="_a05b0ef9-b390-524f-8d3c-3531a166ae1a">Nordhafen</text>
+        </g>
+      </g>
+      <g id="_5c32a6df-bab8-56d8-b274-685f19484226" data-for="_7b7ad58f-3e82-504f-bbd3-d6b74d40ea65">
+        <g id="text_2" data-name="text" data-part="text">
+          <text x="948" y="207.6" font-size="22" fill="#1A1F27" font-weight="600" data-for="_7b7ad58f-3e82-504f-bbd3-d6b74d40ea65">Weidenfeld</text>
+        </g>
+      </g>
+      <g id="_6cf6e0bc-f55a-5661-8e01-822e92de4e07" data-for="_7dbfd6b3-5664-54fa-a6d9-15ad3526ae01">
+        <g id="text_3" data-name="text" data-part="text">
+          <text x="1404" y="677.6" font-size="22" fill="#1A1F27" font-weight="600" data-for="_7dbfd6b3-5664-54fa-a6d9-15ad3526ae01">Steinbrück</text>
+        </g>
+      </g>
+      <g id="_c65674c4-a8b3-5858-941d-0e0b26c9735a" data-for="_277281d6-cddb-59d3-9045-2b0f98c880e7">
+        <g id="text_4" data-name="text" data-part="text">
+          <text x="150" y="653.6" font-size="22" fill="#1A1F27" font-weight="600" data-for="_277281d6-cddb-59d3-9045-2b0f98c880e7">Hochmoor</text>
+        </g>
+      </g>
+      <g id="_bfe67eee-50d1-552b-8762-042f8195ca06" data-for="_619fe09c-efd2-50f1-90d4-b4e035108d83">
+        <g id="text_5" data-name="text" data-part="text">
+          <text x="500" y="895.6" font-size="22" fill="#1A1F27" font-weight="600" data-for="_619fe09c-efd2-50f1-90d4-b4e035108d83">Erlenbach</text>
+        </g>
+      </g>
+      <g id="_0be4a05f-d874-5bed-a827-d6f2be15e3d3" data-for="_97e6f28b-fb30-523f-92a7-552f30bb9b7e">
+        <g id="text_6" data-name="text" data-part="text">
+          <text x="850" y="935.6" font-size="22" fill="#1A1F27" font-weight="600" data-for="_97e6f28b-fb30-523f-92a7-552f30bb9b7e">Sandberg</text>
+        </g>
+      </g>
+    </g>
+    <g id="Grossgeraete" data-name="Grossgeraete" data-layer="large-equipment">
+      <g id="_99ed01e7-3244-5a6c-9e65-0b4f2da68dcf" class="transformer" data-type="TR" data-code="TR-DEMO0001" data-name="T1" data-station="UA-DEMO0001" data-hv="SS-DEMO0001-380" data-lv="SS-DEMO0001-220" data-parent="_a05b0ef9-b390-524f-8d3c-3531a166ae1a" data-uuid="99ed01e7-3244-5a6c-9e65-0b4f2da68dcf">
+        <g id="main_vectors" data-name="main vectors" data-part="vectors">
+          <line x1="350" y1="200" x2="350" y2="231" stroke="#D62027" stroke-width="3" />
+          <circle cx="350" cy="242" r="11" fill="none" stroke="#D62027" stroke-width="3" />
+          <line x1="350" y1="300" x2="350" y2="269" stroke="#008A45" stroke-width="3" />
+          <circle cx="350" cy="258" r="11" fill="none" stroke="#008A45" stroke-width="3" />
+        </g>
+        <g id="Text" data-name="Text" data-part="text">
+          <text x="366" y="254.8" font-size="16" fill="#1A1F27">T1</text>
+        </g>
+      </g>
+      <g id="_082fe743-f77f-5b74-9744-e4daf62c7d3a" class="transformer" data-type="TR" data-code="TR-DEMO0002" data-name="T1" data-station="UA-DEMO0003" data-hv="SS-DEMO0003-380" data-lv="SS-DEMO0003-220" data-parent="_7dbfd6b3-5664-54fa-a6d9-15ad3526ae01" data-uuid="082fe743-f77f-5b74-9744-e4daf62c7d3a">
+        <g id="main_vectors_2" data-name="main vectors" data-part="vectors">
+          <line x1="1292" y1="620" x2="1292" y2="651" stroke="#D62027" stroke-width="3" />
+          <circle cx="1292" cy="662" r="11" fill="none" stroke="#D62027" stroke-width="3" />
+          <line x1="1292" y1="720" x2="1292" y2="689" stroke="#008A45" stroke-width="3" />
+          <circle cx="1292" cy="678" r="11" fill="none" stroke="#008A45" stroke-width="3" />
+        </g>
+        <g id="Text_2" data-name="Text" data-part="text">
+          <text x="1308" y="674.8" font-size="16" fill="#1A1F27">T1</text>
+        </g>
+      </g>
+      <g id="_59f386e0-068a-52a5-a735-afb9c6d33129" class="transformer" data-type="TR" data-code="TR-DEMO0003" data-name="T2" data-station="UA-DEMO0003" data-hv="SS-DEMO0003-380" data-lv="SS-DEMO0003-220" data-parent="_7dbfd6b3-5664-54fa-a6d9-15ad3526ae01" data-uuid="59f386e0-068a-52a5-a735-afb9c6d33129">
+        <g id="main_vectors_3" data-name="main vectors" data-part="vectors">
+          <line x1="1346" y1="620" x2="1346" y2="651" stroke="#D62027" stroke-width="3" />
+          <circle cx="1346" cy="662" r="11" fill="none" stroke="#D62027" stroke-width="3" />
+          <line x1="1346" y1="720" x2="1346" y2="689" stroke="#008A45" stroke-width="3" />
+          <circle cx="1346" cy="678" r="11" fill="none" stroke="#008A45" stroke-width="3" />
+        </g>
+        <g id="Text_3" data-name="Text" data-part="text">
+          <text x="1362" y="674.8" font-size="16" fill="#1A1F27">T2</text>
+        </g>
+      </g>
+    </g>
+    <g id="Grenzen" data-name="Grenzen" />
+    <g id="trafo" data-name="trafo" />
+    <g id="Legende" data-name="Legende">
+      <text x="40" y="1014.4" font-size="18" fill="#1A1F27" font-weight="600">Beispielnetz · frei erfunden, keine realen Anlagen</text>
+      <text x="40" y="1041.2" font-size="14" fill="#5B6472">380 kV rot · 220 kV grün · Kabel gestrichelt · Planungsdarstellung, kein Netzführungsdokument</text>
+    </g>
+    <g id="loose_elements" data-name="loose elements" />
+  </g>
+</svg>

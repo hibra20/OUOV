@@ -85,8 +85,11 @@ def test_the_template_map_of_the_guide_holds_every_kind_of_equipment():
     found = index.elements.values()
     assert {e.type for e in found} == {"UA", "SS", "TR", "SK", "BEIN", "SKZ", "VS", "KUE", "END"}
     assert all(e.drawn and e.voltage in (220, 380) for e in found)
-    assert index.elements["SK-380-0002"].stations == ["UA-0001", "UA-0002", "UA-0003"]
-    assert [len(e.stations) for e in found if e.type == "SK"] == [2, 3, 2, 2, 1]
+    code = {e.id: e.code for e in found}
+    fork = next(e for e in found if e.code == "SK-380-0002")
+    assert sorted(code[s] for s in fork.stations) == ["UA-0001", "UA-0002", "UA-0003"]
+    assert {e.code: len(e.stations) for e in found if e.type == "SK"} == {
+        "SK-380-0001": 2, "SK-380-0002": 3, "SK-380-0003": 2, "SK-220-0001": 2, "SK-220-0002": 1}
 
 
 def test_the_python_package_brings_what_the_tool_needs_and_nothing_for_the_window():
@@ -103,12 +106,20 @@ def test_the_python_package_holds_sources_interface_and_start_files(tmp_path):
     build.BUILD, build.DIST, build.WEB = tmp_path / "build", tmp_path / "dist", tmp_path / "web"
     build.WEB.mkdir()
     (build.WEB / "index.html").write_text("<div id=root></div>", encoding="utf-8")
-    build.download_wheels = lambda folder, requirements: folder.mkdir()  # no network in tests
     with zipfile.ZipFile(build.python_package("1.2.0")) as archive:
         names = set(archive.namelist())
+        requirements = archive.read("GridHorizon/requirements.txt").decode()
+        shell = archive.read("GridHorizon/start.sh").decode()
+        command = archive.read("GridHorizon/Starten.cmd").decode()
     assert {f"GridHorizon/{name}" for name in (
-        "app/outage_visualisation/__main__.py", "app/outage_visualisation/web/index.html", "requirements.txt",
+        "backend/outage_visualisation/__main__.py", "backend/pyproject.toml", "frontend/dist/index.html", "requirements.txt",
         "start.sh", "Starten.command", "Starten.cmd", "LIESMICH.txt", "beispiele/beispielplan.xlsx")} <= names
+    assert not any(n.endswith(".whl") or "/wheels/" in n or "/.venv/" in n or "/node_modules/" in n for n in names)
+    assert "fastapi==" in requirements and "pywebview" not in requirements
+    for starter in (shell, command):
+        assert "-m venv .venv" in starter
+        assert "pip install -r requirements.txt" in starter
+        assert "--browser" in starter and "--no-index" not in starter
 
 
 def test_windows_gets_a_number_it_understands():

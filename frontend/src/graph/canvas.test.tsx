@@ -77,6 +77,14 @@ describe('drawing large graphs', () => {
     expect(words.length).toBeLessThan(250);
   });
 
+  it('draws a crowd of vertices as small dots, the choice and its neighbours in full', async () => {
+    const crowd: View = { links: large.links, vertices: Array.from({ length: 6000 }, (_, n) => ({ key: `v${n}`, node: station(n, (n % 100) * 50, Math.floor(n / 100) * 50) })) };
+    await render(<Chooser view={crowd} />);
+    expect(Math.max(...dots.map((d) => d.r))).toBeLessThan(4);
+    await render(<Chooser view={large} />);
+    expect(Math.max(...dots.map((d) => d.r))).toBe(7); // stations of a graph that fits keep their size
+  });
+
   it('does not move the picture when a vertex is clicked in it', async () => {
     const seen = vi.fn();
     await render(<Chooser view={large} seen={seen} />);

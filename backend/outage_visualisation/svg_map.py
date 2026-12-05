@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import math
 import re
+import sys
 import xml.etree.ElementTree as ET
 from typing import Optional
 
@@ -18,7 +19,7 @@ from pydantic import BaseModel, Field
 
 from . import svg_source
 from .model import Issue
-from .svg_layers import arrange, crossings
+from .svg_layers import arrange, drop_hops
 from .svg_source import SVG_NS
 SCHEMA_PREFIX = "gridplanner-svg/"
 
@@ -40,13 +41,20 @@ _RENDERER = "data-outage-visualisation-"  # what the interface draws with (front
 _RENDERER_ID = "outage-visualisation-"
 _PLAIN_PAINT = re.compile(r"#[0-9a-f]{3,8}|[a-z]+|(rgb|hsl)a?\([\d\s.,%]+\)|url\(#[\w.-]+\)", re.IGNORECASE)
 # attributes the program uses to find equipment; a line break or the like has no place there
-_REFERENCES = ("id", "data-for", "data-over", "data-under", "data-parent", "data-code", "data-uuid",
-               "data-circuit", "data-from", "data-to", "data-type")
+_REFERENCES = ("id", "data-for", "data-parent", "data-code", "data-uuid",
+               "data-circuit", "data-from", "data-to", "data-type", "data-alias")
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
-_MAX_DEPTH = 100  # real maps nest about six groups
+_MAX_DEPTH = 1000  # containers nest freely; a browser draws a few thousand levels at most
 _SHAPES = {"path", "line", "circle", "ellipse", "rect", "polygon", "polyline"}
 SHEET = "Netzkarte"  # where the problems of a map are listed
 _TEMPLATE = "Aufbau: docs/SVG-KARTE.md; ein ladbares Muster ist docs/karten-vorlage.svg."
+
+
+def deep_trees() -> None:
+    """Walking and writing a tree recurses once or twice per level of it. The limit is only
+    ever raised: other threads may be inside such a walk."""
+    if sys.getrecursionlimit() < 5 * _MAX_DEPTH:
+        sys.setrecursionlimit(5 * _MAX_DEPTH)
 
 
 class MapError(ValueError):
@@ -55,6 +63,16 @@ class MapError(ValueError):
     def __init__(self, message: str, issues: list[Issue] | None = None) -> None:
         super().__init__(message)
         self.issues = issues or [Issue(severity="error", sheet=SHEET, message=message)]
+
+
+def refuse_depth(root: ET.Element) -> None:
+    """Without recursion, so that any file gets its answer."""
+    pending = [(root, 0)]
+    while pending:
+        node, depth = pending.pop()
+        if depth > _MAX_DEPTH:
+            raise MapError(f"Die Karte ist tiefer als {_MAX_DEPTH} Ebenen verschachtelt.")
+        pending.extend((child, depth + 1) for child in node)
 
 
 class _Problems:
@@ -70,7 +88,7 @@ class _Problems:
             self._lines = {}
             root = svg_source.read(self.data)
             for node in root.walk() if root else ():
-                for key in ("id", "data-code", "data-over", "data-under"):
+                for key in ("id", "data-code"):
                     if key in node.attributes:
                         self._lines.setdefault((key, node.attributes[key]), []).append(node.line)
         return self._lines.get((attribute, value), [])
@@ -97,6 +115,7 @@ class Element(BaseModel):
     code: str
     name: str
     uuid: Optional[str] = None
+    alias: Optional[str] = None  # the id it had before it was sorted into the layer tree
     voltage: Optional[int] = None  # voltage class, 380 or 220
     operator: Optional[str] = None
     conductor: Optional[str] = None  # overhead, cable or unknown, on branches
@@ -161,9 +180,7 @@ def _as_given(attributes: dict[str, str]) -> dict[str, str]:
     return {k: v for k, v in result.items() if not k.startswith(_RENDERER) and k != "data-tour"}
 
 
-def _clean(source: ET.Element, problems: _Problems, depth: int = 0) -> Optional[ET.Element]:
-    if depth > _MAX_DEPTH:
-        raise MapError(f"Die Karte ist tiefer als {_MAX_DEPTH} Ebenen verschachtelt.")
+def _clean(source: ET.Element, problems: _Problems) -> Optional[ET.Element]:
     name = _local(source.tag)
     if name not in _TAGS:
         return None
@@ -198,7 +215,7 @@ def _clean(source: ET.Element, problems: _Problems, depth: int = 0) -> Optional[
         target.text = None
         return target
     for child in source:
-        kept = _clean(child, problems, depth + 1)
+        kept = _clean(child, problems)
         if kept is not None:
             target.append(kept)
     return target
@@ -225,6 +242,7 @@ def _line_width(value: Optional[str]) -> float:
 
 def load_map(data: bytes) -> tuple[str, MapIndex]:
     """The sanitised SVG text and the equipment index of a map file."""
+    deep_trees()
     try:
         parsed = fromstring(data)
     except Exception as error:  # defusedxml raises its own types besides ParseError
@@ -233,6 +251,7 @@ def load_map(data: bytes) -> tuple[str, MapIndex]:
         message = f"Die Datei ist kein lesbares SVG: {why.reason}{place}."
         raise MapError(message, [Issue(severity="error", sheet=SHEET, message=message, line=why.line,
                                        found=why.found, expected="eine SVG-Datei (XML)", fix=why.fix)]) from error
+    refuse_depth(parsed)
     problems = _Problems(data)
     root = _clean(parsed, problems)
     if root is None or _local(root.tag) != "svg":
@@ -254,18 +273,12 @@ def load_map(data: bytes) -> tuple[str, MapIndex]:
         problems.add("Die Karte hat keine viewBox.", line=1, found=size or "weder viewBox noch width/height",
                      expected='viewBox="minX minY Breite Höhe", z. B. viewBox="0 0 1600 1000"',
                      fix="Die viewBox am <svg>-Element ergänzen.")
+    drop_hops(root)
     elements, ends = _index(root, problems)
     if not elements:
         _nothing(root, problems)
     _connect(elements, ends)
     arrange(root, elements)
-    for node, message in crossings(root, elements):
-        over, under = node.get("data-over", ""), node.get("data-under", "")
-        own = problems.lines("data-over", over) if over else problems.lines("data-under", under)
-        problems.add(message, line=next(iter(own), None), reference=node.get("id"),
-                     found=f'data-over="{over}" data-under="{under}"',
-                     expected="zwei verschiedene SVG-ids von Leitungen (SK), Beinen (BEIN) oder Abschnitten (SKZ)",
-                     fix="Die ids der beiden kreuzenden Abschnitte eintragen oder die Kreuzungsgruppe entfernen.")
     try:
         width = _line_width(root.get("data-line-width"))
     except MapError as error:
@@ -306,7 +319,7 @@ def _index(root: ET.Element, problems: _Problems) -> tuple[dict[str, Element], d
                 circuit = identifier if node.get("data-type") == "SK" else node.get("data-circuit")
                 elements[identifier] = Element(
                     id=identifier, type=node.get("data-type"), code=node.get("data-code"),
-                    name=node.get("data-name") or "", uuid=node.get("data-uuid"),
+                    name=node.get("data-name") or "", uuid=node.get("data-uuid"), alias=node.get("data-alias"),
                     voltage=_int(node.get("data-voltage")), operator=node.get("data-operator"),
                     conductor=node.get("data-conductor"),
                     parent=parent, circuit=circuit,

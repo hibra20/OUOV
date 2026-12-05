@@ -13,9 +13,12 @@ export interface Draft {
   by: string;
   comment: string;
   refused: { message: string; issues: Issue[]; rows: number[]; ids: number[] } | null;
+  /** The version of the table these changes were taken over from, until the saved one has been read. */
+  saved?: number;
 }
 export const EMPTY_DRAFT: Draft = { cells: {}, added: [], deleted: {}, by: '', comment: '', refused: null };
-export const pending = (draft: Draft) => Object.keys(draft.cells).length + draft.added.length + Object.keys(draft.deleted).length;
+export const pending = (draft: Draft) => draft.saved === undefined
+  ? Object.keys(draft.cells).length + draft.added.length + Object.keys(draft.deleted).length : 0;
 
 const cellKey = (sheet: string, row: number, key: string) => `${sheet}\u0000${row}\u0000${key}`;
 const rowKey = (sheet: string, row: number) => `${sheet}\u0000${row}`;
@@ -33,7 +36,10 @@ export function PlanEditor({ version, ...props }: Props & { version: unknown }) 
   return <Loaded load={api.planEditor} version={version}>{(view) => <Editor view={view} {...props} />}</Loaded>;
 }
 
-function Editor({ view, draft, onDraft, onSaved, onRow, show }: Props & { view: EditorView }) {
+function Editor({ view, draft: kept, onDraft, onSaved, onRow, show }: Props & { view: EditorView }) {
+  // after saving, what was entered stays on screen until the table has been read again
+  const reading = kept.saved === view.version;
+  const draft = useMemo(() => kept.saved === undefined || reading ? kept : { ...EMPTY_DRAFT, by: kept.by }, [kept, reading]);
   const [saving, setSaving] = useState(false);
   const [wanted, setWanted] = useState<Place | null>(null);
   const byName = useMemo(() => new Map(view.sheets.map((s) => [s.name, s])), [view]);
@@ -74,7 +80,7 @@ function Editor({ view, draft, onDraft, onSaved, onRow, show }: Props & { view: 
 
   const column = (sheet: string, n: number) => byName.get(sheet)!.columns[n].key;
   const edit: Editing = {
-    locked: (sheet, row, n) => row < 0
+    locked: (sheet, row, n) => reading ? 'Die Tabelle wird gerade neu gelesen.' : row < 0
       ? column(sheet, n).startsWith('myop') ? 'Neue Zeilen zuerst übernehmen, dann besprochene Termine eintragen.' : undefined
       : original.get(sheet)!.get(row)?.[2][String(n)],
     changed: (sheet, row, n) => row < 0
@@ -93,6 +99,7 @@ function Editor({ view, draft, onDraft, onSaved, onRow, show }: Props & { view: 
     },
     deleted: (sheet, row) => rowKey(sheet, row) in draft.deleted,
     toggleDelete: (sheet, row) => {
+      if (reading) return;
       if (row < 0) { onDraft({ ...draft, added: draft.added.filter((a) => a.id !== row) }); return; }
       const deleted = { ...draft.deleted };
       if (rowKey(sheet, row) in deleted) delete deleted[rowKey(sheet, row)];
@@ -100,6 +107,7 @@ function Editor({ view, draft, onDraft, onSaved, onRow, show }: Props & { view: 
       onDraft({ ...draft, deleted });
     },
     add: (sheet) => {
+      if (reading) return 0;
       const id = Math.min(0, ...draft.added.map((a) => a.id)) - 1;
       onDraft({ ...draft, added: [...draft.added, { id, sheet, values: {} }] });
       return id;
@@ -118,7 +126,7 @@ function Editor({ view, draft, onDraft, onSaved, onRow, show }: Props & { view: 
         deleted: Object.values(draft.deleted),
       });
       if (result.saved) {
-        onDraft({ ...EMPTY_DRAFT, by: draft.by });
+        onDraft({ ...draft, refused: null, saved: view.version });
         setWanted(null);
         onSaved(result.plan);
       } else {
@@ -150,7 +158,8 @@ function Editor({ view, draft, onDraft, onSaved, onRow, show }: Props & { view: 
           <input aria-label="Kommentar zur Änderung" placeholder="Kommentar (optional)" maxLength={12000} value={draft.comment} onChange={(e) => onDraft({ ...draft, comment: e.target.value })} />
           <button type="button" className="primary" disabled={saving} onClick={save}>{saving ? 'Wird geprüft …' : 'Prüfen & übernehmen'}</button>
           <button type="button" disabled={saving} onClick={() => { onDraft({ ...EMPTY_DRAFT, by: draft.by }); setWanted(null); }}>Verwerfen</button>
-        </> : <small>Zelle anklicken zum Bearbeiten. Gemeldete Termine bleiben stehen, neue kommen unter „Besprochen Beginn / Ende“.</small>}
+        </> : reading ? <small role="status"><span className="validation-spinner" /> Übernommen. Die Tabelle wird neu gelesen …</small>
+          : <small>Zelle anklicken zum Bearbeiten. Gemeldete Termine bleiben stehen, neue kommen unter „Besprochen Beginn / Ende“.</small>}
       </div>
       {draft.refused && <div className="edit-refused" role="alert">
         <b>Nicht übernommen: {draft.refused.message}</b>

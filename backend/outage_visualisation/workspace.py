@@ -18,7 +18,7 @@ from threading import RLock
 from . import places
 from .excel import PlanError, read_plan
 from .model import TIMEZONE, Issue, Plan
-from .svg_map import MapError, MapIndex, load_map
+from .svg_map import MapIndex, load_map
 
 
 def safe_name(name: str) -> str:

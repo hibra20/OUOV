@@ -10,6 +10,7 @@ from datetime import datetime
 from xml.sax.saxutils import escape, quoteattr
 
 from .excel import write_workbook
+from .figma_tree import restructure
 from .model import TIMEZONE, Measure, Project, Target
 from .svg_map import SVG_NS, load_map
 
@@ -129,6 +130,12 @@ def _node(code: str, circuit: str) -> str:
 
 
 def demo_map() -> bytes:
+    """The network in the Figma layer tree, as it is handed out."""
+    return restructure(drawing()).svg
+
+
+def drawing() -> bytes:
+    """The network as drawn, before it is sorted into the layer tree; ids read as codes."""
     out = [f'<svg xmlns="{SVG_NS}" viewBox="0 0 1560 1090" width="1560" height="1090" '
            'font-family="Inter, Helvetica, Arial, sans-serif" data-schema="gridplanner-svg/1" '
            f'data-revision="demo-1" data-line-width="{_LINE}">',
@@ -182,10 +189,7 @@ def demo_map() -> bytes:
             out.append(_group(_bus(code, volt), "busbar", "SS", station=code, voltage=volt)
                        + f'<line x1="{left}" y1="{y}" x2="{left + width}" y2="{y}" stroke="{_PAINT[volt]}" stroke-width="{_BUS}"/></g>')
         out.append("</g>")
-    # the only crossing: Hochmoor - Steinbrück hops over a leg of the fork
-    out.append('</g><g id="crossings"><g class="crossing" data-over="SK-380-DEMO0004_1" data-under="SK-380-DEMO0003_2" '
-               'transform="translate(1176 540)"><rect x="-6" y="-2.5" width="12" height="5" fill="#FFFFFF"/>'
-               f'<path d="M-6 0 C-6 -3.314 -3.314 -6 0 -6 C3.314 -6 6 -3.314 6 0" fill="none" stroke="{_PAINT[380]}" stroke-width="{_LINE}"/></g></g>')
+    out.append('</g>')
     out.append('<g id="labels">')
     for code, (name, *_, (x, y)) in STATIONS.items():
         out.append(_text(x, y, name, 22, code, bold=True))
@@ -235,5 +239,5 @@ def demo_plan_items() -> tuple[list[Measure], list[Project]]:
 
 
 def demo_plan() -> bytes:
-    _, index = load_map(demo_map())
+    _, index = load_map(drawing())  # so that the cells show codes, which every version of the map knows
     return write_workbook(index, *demo_plan_items())

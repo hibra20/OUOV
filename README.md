@@ -20,12 +20,18 @@ Jedes Release enthält drei Arten von Dateien.
 | Mac mit Apple-Chip / Intel | `…-macos-arm64.dmg` / `…-macos-x64.dmg` | öffnen, `GridHorizon` auf `Applications` ziehen |
 | Ubuntu ab 24.04, Debian ab 13 | `…-linux-amd64.deb` | `sudo apt install ./…-linux-amd64.deb`; öffnet sich im Browser |
 
-**2. Python mit fertig gebauter Oberfläche** (entpacken, starten, nichts zu installieren)
+**2. Python-Quellcode mit fertig gebauter Oberfläche** (entpacken, Startskript ausführen)
 
 | Rechner | Datei | Start |
 |---|---|---|
-| mit Python 3.12 bis 3.14 (64 Bit; Windows, Linux, Mac) | `…-python.zip` | `Starten.cmd`, `Starten.command` oder `start.sh`. Die Abhängigkeiten liegen bei, es wird nichts heruntergeladen |
+| mit Python 3.12 bis 3.14 (64 Bit; Windows, Linux, Mac) | `…-python.zip` | `Starten.cmd`, `Starten.command` oder `start.sh`. Erstellt beim ersten Start `.venv`, installiert die Abhängigkeiten und öffnet die Anwendung im Browser |
 | Windows ohne Python | `…-windows-browser.zip` | `Starten.cmd`. Keine eigene `.exe`, sondern das von der Python Software Foundation signierte Python: der Ausweichweg, wo neue Programme gesperrt werden |
+
+Das Python-ZIP enthält `backend/` mit den Python-Quellen, `frontend/dist/`, `requirements.txt`
+und die Startskripte. Es enthält keine `.whl`-Dateien, keine virtuelle Umgebung und keine
+Node-Abhängigkeiten. Nur die erste Einrichtung benötigt Internetzugang oder einen konfigurierten
+Paketserver für pip. Spätere Starts verwenden die vorhandene `.venv`; die Anwendung arbeitet lokal.
+Node.js wird für dieses Paket nicht benötigt.
 
 **3. Quellcode:** `…-quellcode.zip`
 
@@ -77,7 +83,7 @@ Schutz für `main` und `v*`-Tags stellt der Eigentümer in den Repository-Einste
 
 1. **Netzkarte:** SVG auswählen, Prüfergebnis ansehen und **SVG übernehmen · Weiter zu Schritt 2** wählen. Der Assistent wechselt zum Plan; die geladene SVG bleibt als kompakte Bestätigung sichtbar.
 2. **Plan:** Excel-Datei aus SharePoint auswählen, prüfen und mit **Plan übernehmen · Weiter zur Übersicht** übernehmen. Dieser Schritt ist erst nach der SVG freigeschaltet.
-3. **Planung:** Beide Dateien in der Übersicht kontrollieren und **Planung öffnen** wählen. Über **Zurück** oder die Schrittanzeige lassen sich Dateien ersetzen, ohne den bisherigen Stand zu verlieren.
+3. **Planung:** Beide Dateien in der Übersicht kontrollieren und **Planung öffnen** wählen, oder direkt mit **Plan als Tabelle bearbeiten** bzw. **Netzgraph öffnen** beginnen. Über **Zurück** oder die Schrittanzeige lassen sich Dateien ersetzen, ohne den bisherigen Stand zu verlieren.
 
 Ohne eigene Dateien: **Beispiel laden**. Fehlt noch eine Excel-Vorlage, öffnet **Optional: nur die Netzkarte ansehen** die Kartenansicht mit dem Vorlagen-Download. Das Blatt `Massnahmen` enthält eine Zeile je Maßnahme und Betriebsmittel.
 
@@ -173,25 +179,59 @@ zum Beispiel nach einem Neustart oder Update: GridHorizon beenden und über das 
 
 ## Plan als Tabelle und Netzgraph
 
-Beide öffnen sich über die Knöpfe oben in einem Fenster neben der Anwendung. Es lässt sich verschieben, in der
-Größe ändern, vergrößern und mit **×** oder Esc schließen.
+In der Planung schaltet **Karte · Tabelle · Netzgraph** über der Karte um, was in der Mitte steht. Dieselben
+Ansichten öffnen sich über die Knöpfe oben in einem Fenster neben der Anwendung, das sich verschieben, in der
+Größe ändern, vergrößern und mit **×** oder Esc schließen lässt.
 
-**Plan als Tabelle** zeigt die geladene Arbeitsmappe mit allen Blättern: Suche über alle Spalten, Sortieren per
-Klick auf die Spaltenüberschrift, auf Wunsch **nur Zeilen mit Meldungen**. Ein Klick auf eine Zeile im Blatt
-`Massnahmen` zeigt die Betriebsmittel der Maßnahme auf der Karte.
+### Tabelle
 
-**Netzgraph** bildet aus der Struktur der SVG einen Graphen zum Erforschen:
+Eine Tabelle für den ganzen Plan: das Blatt `Massnahmen`, dazu `Projekte` und `Projekt_Equipment`, wenn sie
+ausgefüllt sind. Rechts neben **Ende** stehen **Besprochen Beginn** und **Besprochen Ende**. Die MYOP-Blätter und
+-Spalten werden hier nicht gezeigt, bleiben aber in der Excel-Datei. Suche über alle Spalten, Sortieren per Klick
+auf die Spaltenüberschrift, **nur Zeilen mit Meldungen**; ein Klick auf die Zeilennummer zeigt die Maßnahme auf
+der Karte. Zeilennummer und erste Spalte bleiben beim seitlichen Scrollen stehen.
 
 | Bedienung | Wirkung |
 |---|---|
-| **Netz** / **SVG-Struktur** | Anlagen und ihre Verbindungen, oder jede Gruppe der Datei mit allen Verweisen |
+| Zelle anklicken | Bearbeiten. **Tab** zur nächsten änderbaren Zelle, **Enter** eine Zeile tiefer, **Esc** bricht ab |
+| **Zeile hinzufügen** | Neue Maßnahme oder weiteres Betriebsmittel; besprochene Termine nach dem Übernehmen |
+| **✕** vor der Zeile | Zeile löschen (**↺** nimmt das zurück). In Excel bleibt sie als leere Zeile stehen, damit Formeln stimmen |
+| **Prüfen & übernehmen** | Prüft alle gesammelten Änderungen wie beim Import. Übernommen wird alles oder nichts; bei Fehlern stehen Grund und Stelle dabei, die Eingaben bleiben erhalten |
+| **Verwerfen** | Alle noch nicht übernommenen Eingaben zurücknehmen |
+
+Was gesperrt ist, ist grau; ein Klick darauf nennt den Grund:
+
+- **Freischaltungen:** Der gemeldete **Beginn** und das gemeldete **Ende** bleiben stehen. Neue Termine kommen unter
+  **Besprochen Beginn / Ende** und werden wie in einer Besprechung als bestätigte Änderung im Verlauf
+  festgehalten. Dafür ist ein **Bearbeiter** nötig, sofern keine Besprechung läuft. Beide Zellen leeren führt zum
+  gemeldeten Zeitraum zurück. Ist etwas besprochen, bleiben `Massnahme_ID` und `Typ` fest.
+- **ABN und IBN:** Hier gibt es keine besprochenen Termine. Beginn und Ende werden direkt geändert, mit einem Vermerk
+  im Verlauf.
+- **Formeln** werden nicht überschrieben, und eingetippter Text wird nie zu einer Formel. Formeln, die von geänderten
+  Zellen abhängen, rechnet erst Excel neu.
+- Hat eine Maßnahme mehrere Zeilen, gelten ID, Typ, Termine, Status und Projekt für alle gemeinsam.
+
+Vor jeder Übernahme wird der bisherige Stand unter `history/` abgelegt (Dateiname mit `Stand-`). Bei sehr großen
+Plänen dauert das Prüfen und Speichern: bei 50.000 Zeilen auf einem aktuellen Mac etwa eine halbe Minute für
+besprochene Termine und knapp eine Minute für andere Zellen.
+
+### Netzgraph
+
+| Bedienung | Wirkung |
+|---|---|
+| **Netz** / **Datenbank** | Anlagen und ihre Verbindungen, oder alles als Knoten wie in einer Graphdatenbank: jede Gruppe der SVG und, mit geladenem Plan, jede Maßnahme und jedes Projekt |
+| Knotentypen (Datenbank) | Mit Anzahl; Anklicken blendet einen Typ aus und ein |
+| **nur Auffälliges** | Nur Knoten mit Meldungen oder fehlendem Ziel und was an ihnen hängt |
+| **Struktur der Daten** | Welche Typen wie verbunden sind und wie oft; **… ohne Ziel** listet Verweise ins Leere |
 | **Wie in der Karte** / **Entzerrt** | Lage wie in der Zeichnung, oder frei angeordnet |
 | **Umgebung der Auswahl** | Nur zeigen, was 1, 2 oder 4 Schritte von der Auswahl entfernt ist |
 | Suche (Name, Code, id) | Treffer anklicken: Die Auswahl wird hervorgehoben und ins Bild geholt |
-| Klick auf einen Knoten | Verbindungen, Beziehungen, Attribute im SVG und Zeile in der Datei |
-| **ohne Verbindung**, **auffällige Gruppen** | Listen dessen, was in der Karte vermutlich nicht stimmt |
+| Klick auf einen Knoten | Verbindungen, Beziehungen, Attribute; bei Maßnahmen die Werte und **Zur Zeile in der Tabelle** |
+| **ohne Verbindung**, **auffällige Knoten** | Listen dessen, was vermutlich nicht stimmt |
 
-Gestrichelt umrandet ist, worauf verwiesen wird, was aber in der Datei fehlt.
+Gestrichelt umrandet ist, worauf verwiesen wird, was aber fehlt. Namen, die übereinander lägen, erscheinen beim
+Hineinzoomen oder beim Zeigen auf den Knoten. Einen abgewiesenen Plan zeigt **Datei als Graph ansehen** im
+Prüfdialog genauso: So sieht man, welche Maßnahmen ins Leere verweisen.
 
 ## MYOP Meeting Mode
 
@@ -266,7 +306,8 @@ Eine Zeile je Maßnahme und Betriebsmittel. Für mehrere Betriebsmittel dieselbe
 | `Projekt_ID` | nein | Verweis auf das Blatt `Projekte` |
 | `UENB`, `Grund`, `Verantwortlich`, `Kommentar` | nein | Zusatzangaben |
 
-Kennungen sind die Gruppen-ids der Karte; auch Kürzel und UUID werden angenommen. Es wird nie ungefähr
+Kennungen sind die Codes (`data-code`) oder Gruppen-ids der Karte; auch UUID und frühere ids (`data-alias`)
+werden angenommen. Es wird nie ungefähr
 zugeordnet. Englische Spaltennamen wie `Measure_ID`, `Circuit_ID` oder `Start_Date` werden ebenfalls erkannt.
 
 ### Blatt `Projekte`
@@ -285,19 +326,26 @@ zugeordnet. Englische Spaltennamen wie `Measure_ID`, `Circuit_ID` oder `Start_Da
   Typen: `UA`, `SS`, `TR`, `SK`, `BEIN`, `SKZ`, `VS`, `KUE`, `END`.
 - Verschachtelung: Stromkreis → Beine → Abschnitte; Anlage → Sammelschienen und Trafos. Ein Dreibein ist eine
   Gruppe mit drei Bein-Gruppen, die einzeln geschaltet werden können.
-- Bei getrennten Figma-Zeichenebenen verknüpft `data-parent="ELTERN-ID"` einen Trafo oder eine
-  Sammelschiene mit der zugehörigen Anlage. `data-for` verknüpft Beschriftungen und Werksrahmen mit ihr.
-- Feste Reihenfolge von vorne nach hinten: Großgeräte → Werke frame → Werke 380 → Werke 220 →
-  Werke 110 → Leitungen 380 → Leitungen 220. Bei Leitungskreuzungen liegt 380 kV über 220 kV.
-- Hover über Leitung, Abschnitt oder Kreuzungsbogen zeigt den Leitungsnamen direkt am Mauszeiger.
+- Die Datei folgt der Figma-Ebenenstruktur: beliebig viele Netze `Netzkarte-…-SVG`, darin je Spannungsebene
+  eigene Kategorien (`Leitungen …`, `Werke_…`), dazu `Werke frame`, `Grossgeraete`, `Grenzen`, `trafo`,
+  `Legende` und `loose elements`. Container sind frei benennbar und beliebig tief verschachtelbar.
+- Jedes Objekt ist eine Gruppe mit einer id `_UUID`; die fachliche Kennung steht in `data-code`.
+  `data-parent="ELTERN-ID"` verknüpft einen Trafo mit seiner Anlage, `data-for` Beschriftungen und Werksrahmen.
+- 110 und 52 kV werden nur gezeichnet. Schatten gibt es nicht.
+- Leitungen kreuzen sich ohne Bogen; `Leitungen 380` liegt immer oben.
+- Hover über Leitung oder Abschnitt zeigt den Leitungsnamen direkt am Mauszeiger.
 
-**Vollständiger Containerbaum, Attributmatrix, Figma-/UUID-Zuordnung und Beispiele:
-[docs/SVG-KARTE.md](docs/SVG-KARTE.md).** Direkt ladbares Figma-Muster:
-[docs/figma-netzkarte.svg](docs/figma-netzkarte.svg). Die ergänzende
+```sh
+.venv/bin/python -m outage_visualisation --figma alt.svg neu.svg   # Zeichnung in die Struktur umbauen
+.venv/bin/python -m outage_visualisation --figma-check neu.svg     # XML, Ebenenstruktur und ids prüfen
+```
+
+**Vollständiger Baum, Attributmatrix und Beispiele: [docs/SVG-KARTE.md](docs/SVG-KARTE.md).** Direkt ladbares
+Figma-Muster: [docs/figma-netzkarte.svg](docs/figma-netzkarte.svg). Die ergänzende
 [Musterkarte aller Betriebsmittel](docs/karten-vorlage.svg) enthält auch Dreibein, Kabelübergang und offenes Ende.
 
-Beispiel: `beispiele/beispielnetz.svg`. `betriebsmittel-bibliothek.svg` ist eine Symbolbibliothek und keine
-ladbare Karte.
+Beispiel: `beispiele/beispielnetz.svg`. `betriebsmittel-bibliothek.svg` zeigt alle Symbole und lässt sich als
+Karte laden.
 
 ## Aufbau
 

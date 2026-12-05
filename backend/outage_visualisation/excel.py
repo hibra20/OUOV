@@ -189,6 +189,17 @@ def _typos(text: str, letters: str) -> Iterator[str]:
             yield head + tail[1] + tail[0] + tail[2:]
 
 
+# an id that is only a UUID, as in the Figma layer tree: nobody types that into a cell
+_UUID_ID = re.compile(r"_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.IGNORECASE)
+
+
+def _written(index: MapIndex, element_id: Optional[str]) -> Optional[str]:
+    """What stands for a piece of equipment in a cell."""
+    if not element_id or element_id not in index.elements:
+        return element_id
+    return index.elements[element_id].code if _UUID_ID.fullmatch(element_id) else element_id
+
+
 class _Resolver:
     """Finds the equipment a row means. Ids are matched exactly, never by similarity."""
 
@@ -201,6 +212,10 @@ class _Resolver:
                 if alias:
                     self.exact.setdefault(alias, set()).add(element.id)
                     self.folded.setdefault(alias.casefold(), set()).add(element.id)
+        for element in index.elements.values():  # an earlier id, where nothing else reads so
+            if element.alias and element.alias not in self.exact:
+                self.exact[element.alias] = {element.id}
+                self.folded.setdefault(element.alias.casefold(), set()).add(element.id)
         ids: dict[str, set[str]] = {}
         for element_id in index.elements:  # an id wins over a code or UUID that reads the same
             self.exact[element_id] = {element_id}
@@ -300,7 +315,7 @@ class _Resolver:
             if circuit and self.index.elements[found].circuit != circuit:
                 belongs = self.index.elements[found].circuit
                 return fail("mismatch", key, text, f"{text!r} gehört nicht zum Stromkreis {circuit_text!r}.",
-                            f"Laut Karte gehört es zu {belongs!r}." if belongs
+                            f"Laut Karte gehört es zu {_written(self.index, belongs)!r}." if belongs
                             else "Es gehört zu keinem Stromkreis: Stromkreis_ID leer lassen.",
                             f"ein Teil des Stromkreises {circuit_text!r}")
         if not self.index.elements[found].drawn:
@@ -620,7 +635,8 @@ def write_workbook(index: MapIndex, measures: Iterable[Measure] = (), projects: 
         for target in measure.targets:
             element = index.elements[target.element_id]
             whole = element.type == "SK"
-            _append(sheet, [measure.id, measure.type, element.circuit, None if whole else element.id,
+            _append(sheet, [measure.id, measure.type, _written(index, element.circuit),
+                            None if whole else _written(index, element.id),
                             measure.start, measure.end, measure.status, measure.project_id, measure.tso,
                             measure.reason, measure.responsible, measure.comment])
     project_sheet = book.create_sheet("Projekte")
@@ -631,14 +647,16 @@ def write_workbook(index: MapIndex, measures: Iterable[Measure] = (), projects: 
         _append(project_sheet, [project.id, project.name, project.color, project.status, project.start, project.end])
         for element_id in project.element_ids:
             element = index.elements[element_id]
-            _append(link_sheet, [project.id, element.circuit, None if element.type == "SK" else element.id])
+            _append(link_sheet, [project.id, _written(index, element.circuit),
+                                 None if element.type == "SK" else _written(index, element.id)])
     reference = book.create_sheet("Betriebsmittel")
     _table(reference, ["Equipment_ID", "Art", "Bezeichnung", "Spannung_kV", "Stromkreis_ID", "Stationen",
                        "Betreiber", "UUID"], [24, 18, 70, 13, 20, 50, 18, 38])
     ordered = sorted(index.elements.values(),
                      key=lambda e: (_ORDER.index(e.type) if e.type in _ORDER else 99, e.name.casefold(), e.id))
     for e in ordered:
-        _append(reference, [e.id, _TYPE_NAMES.get(e.type, e.type), e.name, e.voltage, e.circuit,
+        _append(reference, [_written(index, e.id), _TYPE_NAMES.get(e.type, e.type), e.name, e.voltage,
+                            _written(index, e.circuit),
                             ", ".join(index.elements[s].name for s in e.stations), e.operator, e.uuid])
     guide = book.create_sheet("Anleitung")
     _table(guide, ["Feld", "Bedeutung"], [26, 120])

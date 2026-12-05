@@ -3,14 +3,13 @@ What it costs is memory and time on the user's own computer."""
 
 import io
 import os
-import zipfile
 from datetime import datetime, timedelta
 from random import Random
 from time import perf_counter
 
 from openpyxl import load_workbook
 
-from outage_visualisation.demo import demo_map, demo_plan
+from outage_visualisation.demo import drawing, demo_plan
 from outage_visualisation.excel import read_plan
 from outage_visualisation.model import TIMEZONE, Measure
 from outage_visualisation.myop import DiscussionRequest
@@ -26,7 +25,7 @@ MB = 1024 * 1024
 
 def test_a_map_of_many_megabytes_is_loaded(tmp_path):
     client, _ = loaded(tmp_path)
-    large = demo_map().replace(b"</svg>", b"<desc>" + b"x" * (32 * MB) + b"</desc></svg>")
+    large = drawing().replace(b"</svg>", b"<desc>" + b"x" * (32 * MB) + b"</desc></svg>")
     report = upload(client, "/api/imports/validate/map", "gross.svg", large).json()
     assert report["valid"], report["checks"]
     assert upload(client, "/api/map", "gross.svg", large).status_code == 200

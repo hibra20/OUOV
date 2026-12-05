@@ -11,8 +11,9 @@ import re
 from dataclasses import dataclass, field
 from typing import Iterator, Optional
 
-from . import svg_source
+from . import figma_tree, svg_source
 from .model import Issue
+from .svg_layers import is_hop
 from .svg_map import _SHAPES, _TAGS, SHEET, MapError, load_map
 from .svg_source import Node
 
@@ -127,7 +128,7 @@ def read(data: bytes) -> Optional[Structure]:
                         owner.points[1] += y
                         owner.points[2] += 1
                     owner = owner.parent
-            if "transform" in values and (item or parent) and "crossing" not in values.get("class", "").split():
+            if "transform" in values and (item or parent) and not is_hop(values):
                 found.transformed.append(item or parent)
             if node.tag == "path" and _COMMANDS.search(re.sub(r"[MLCZ]", " ", values.get("d", ""))):
                 found.commands.append(node)
@@ -258,7 +259,17 @@ def warnings(data: bytes) -> list[Issue]:
     structure = read(data)
     if structure is None or structure.root.tag != "svg":
         return []
-    return [issue for _, issue in _warnings(structure)]
+    found = [issue for _, issue in _warnings(structure)]
+    if not figma_tree.has_tree(structure.root):  # in the tree the check below names each of them
+        hops = [node for node in structure.root.walk() if is_hop(node.attributes)]
+        if hops:
+            found.append(Issue(severity="warning", sheet=SHEET, line=hops[0].line,
+                               message=f"Kreuzungsbögen werden nicht mehr gezeichnet: {len(hops)}. Leitungen "
+                                       "kreuzen sich ohne Bogen, 380 kV liegt oben.",
+                               fix='Die Gruppen mit class="crossing" entfernen (--figma tut das).'))
+    else:  # it loads anyway, but should say where it deviates
+        found += [i.model_copy(update={"severity": "warning"}) for i in figma_tree.check_tree(structure.root)]
+    return found
 
 
 def _voltages(structure: Structure) -> dict[str, int]:

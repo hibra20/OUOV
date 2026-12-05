@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from outage_visualisation import import_validation
-from outage_visualisation.demo import demo_map, demo_plan
+from outage_visualisation.demo import demo_map
 from outage_visualisation.myop_excel import HISTORY, MEETINGS
 from outage_visualisation.svg_map import load_map
 

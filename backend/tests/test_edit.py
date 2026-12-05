@@ -6,6 +6,7 @@ from datetime import datetime
 import pytest
 from openpyxl import load_workbook
 
+from outage_visualisation.demo import drawing
 from outage_visualisation import myop_excel, plan_edit
 from outage_visualisation.workspace import Workspace
 
@@ -18,8 +19,7 @@ CIRCUIT, OTHER = "SK-380-DEMO0001", "SK-380-DEMO0002"
 
 def planned(tmp_path, measures=None, **sheets):
     client = local(tmp_path)
-    client.post("/api/demo", headers=CLIENT)
-    client.delete("/api/plan", headers=CLIENT)
+    assert upload(client, "/api/map", "netz.svg", drawing()).status_code == 200  # ids that read as codes
     rows = measures if measures is not None else [
         fs("FS-1", circuit=CIRCUIT) + [None, None, None, "Team", "erste"],
         fs("ABN-1", circuit=OTHER, kind="ABN", end=None),

@@ -3,7 +3,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from './api';
 import { GraphExplorer } from './components/GraphExplorer';
-import { EMPTY_DRAFT, PlanEditor, type Draft } from './components/PlanEditor';
+import { EMPTY_DRAFT, pending, PlanEditor, type Draft } from './components/PlanEditor';
 import { networkView } from './graph/model';
 import type { EditorView, GraphData, GraphNode, Issue, Plan } from './types';
 
@@ -133,6 +133,32 @@ describe('the plan as a table that can be edited', () => {
     await change(3, 3, 'x');
     await change(3, 3, '');
     expect(button('Prüfen & übernehmen')).toBeUndefined();
+  });
+
+  it('keeps showing what was entered until the saved table has been read again', async () => {
+    let arrive!: (next: EditorView) => void;
+    vi.mocked(api.planEditor).mockResolvedValueOnce(view).mockReturnValueOnce(new Promise((done) => { arrive = done; }));
+    vi.spyOn(api, 'editPlan').mockResolvedValue({ saved: true, plan: {} as Plan, added_rows: [] });
+    function Saving() {
+      const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
+      const [version, setVersion] = useState(1);
+      return <><span data-pending={pending(draft)} /><PlanEditor version={version} draft={draft} onDraft={setDraft} onSaved={() => setVersion(2)} /></>;
+    }
+    await render(<Saving />);
+    await change(3, 3, 'neu');
+    await click(button('Prüfen & übernehmen'));
+    expect(cell(3, 3).textContent).toBe('neu');
+    expect(host.querySelector('.edit-bar')!.textContent).toContain('wird neu gelesen');
+    expect(host.querySelector('[data-pending]')!.getAttribute('data-pending')).toBe('0');
+    await click(cell(3, 3));
+    expect(editing()).toBeNull();
+    const next = structuredClone(view);
+    next.version = 8;
+    next.sheets[0].rows[1][1][3] = 'neu, gelesen';
+    await act(async () => arrive(next));
+    expect(cell(3, 3).textContent).toBe('neu, gelesen');
+    await change(2, 3, 'weiter');
+    expect(host.querySelector('.edit-bar')!.textContent).toContain('1 Änderung');
   });
 
   it('adds and deletes rows', async () => {

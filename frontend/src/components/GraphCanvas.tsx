@@ -104,10 +104,13 @@ export function GraphCanvas({ view, free, byType = false, selected, onSelect }: 
 
       const visible: number[] = [];
       at.forEach((p, i) => { if (p.x > -40 && p.y > -40 && p.x < size.width + 40 && p.y < size.height + 40) visible.push(i); });
-      const radiusOf = (i: number) => {
+      // so many in the picture that full dots would cover each other and every link: draw them smaller
+      const crowded = Math.min(1, Math.max(0.25, Math.sqrt(1500 / visible.length)));
+      const sizeOf = (i: number) => {
         const type = view.vertices[i].node.type;
-        return (type === 'UA' || type === 'PROJECT' ? 7 : view.vertices[i].key.startsWith('plan:') ? 6 : 4.5) * (i === chosen ? 1.5 : 1);
+        return type === 'UA' || type === 'PROJECT' ? 7 : view.vertices[i].key.startsWith('plan:') ? 6 : 4.5;
       };
+      const radiusOf = (i: number) => sizeOf(i) * (i === chosen ? 1.5 : joined.has(i) ? 1 : crowded);
       const colourOf = (item: GraphNode) => (byType ? TYPE_COLOURS[item.type ?? ''] : PAINT[item.voltage ?? 0]) ?? OTHER;
       const dot = (i: number) => {
         const item = view.vertices[i].node, p = at[i];
@@ -159,7 +162,7 @@ export function GraphCanvas({ view, free, byType = false, selected, onSelect }: 
       // a name that would lie over another waits for zooming in or pointing at it; the choice always says its own
       const hovered = state.current.hover === null ? undefined : number.get(state.current.hover);
       const asked = [chosen, hovered ?? -1].filter((i) => i >= 0);
-      const weight = (i: number) => joined.has(i) ? 0 : radiusOf(i) >= 6 ? 1 : 2;
+      const weight = (i: number) => joined.has(i) ? 0 : sizeOf(i) >= 6 ? 1 : 2;
       const others = [...(visible.length <= CROWDED ? visible : joined.size <= 60 ? joined : [])].sort((a, b) => weight(a) - weight(b));
       const taken: { left: number; right: number; y: number }[] = [];
       for (const i of new Set([...asked, ...others])) {

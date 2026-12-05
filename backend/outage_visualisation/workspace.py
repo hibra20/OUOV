@@ -281,6 +281,15 @@ class Workspace:
             self.version += 1
             return updated
 
+    @_locked
+    def replace_plan(self, data: bytes, plan: Plan) -> None:
+        """Take over an edited state of the loaded plan. The state before it stays in history."""
+        data = _verified(data, plan, self.index)
+        self._archive("Stand-" + self.plan.filename, self._plan_file.read_bytes())
+        _replace(self._plan_file, data)
+        self.plan, self.problem = plan, None
+        self.version += 1
+
     def stored_map(self) -> Optional[bytes]:
         """The loaded map as it was imported."""
         with self.lock:

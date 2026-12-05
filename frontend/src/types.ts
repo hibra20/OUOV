@@ -67,6 +67,37 @@ export interface Tables {
   sheets: TableSheet[];
 }
 
+export interface EditorSheet {
+  name: string;
+  kind: 'measures' | 'projects' | 'links';
+  measures: boolean;
+  columns: { key: string; title: string }[];
+  /** Row number, cells, and for cells that stay as they are (by column position) the reason. */
+  rows: [number, string[], Record<string, string>][];
+}
+
+/** The loaded plan as the table that can be edited. */
+export interface EditorView {
+  filename: string;
+  version: number;
+  meeting: { id: string; title: string; modified_by: string } | null;
+  sheets: EditorSheet[];
+  issues: Issue[];
+}
+
+export interface PlanChanges {
+  version: number;
+  modified_by: string;
+  comment: string;
+  cells: { sheet: string; row: number; key: string; value: string }[];
+  added: { sheet: string; values: Record<string, string> }[];
+  deleted: { sheet: string; row: number }[];
+}
+
+export type EditResult =
+  | { saved: true; plan: Plan; added_rows: number[] }
+  | { saved: false; message: string; issues: Issue[]; added_rows: number[] };
+
 export interface GraphNode {
   key: string;
   id: string | null;
@@ -80,12 +111,15 @@ export interface GraphNode {
   state: 'ok' | 'problem' | 'unvollstaendig' | 'fehlt';
   attributes: Record<string, string>;
   problems: string[];
+  /** Of measures and projects: where they stand in the workbook. */
+  sheet?: string;
+  row?: number;
 }
 
 export interface GraphEdge {
   source: string;
   target: string;
-  kind: 'teil' | 'stromkreis' | 'von' | 'nach';
+  kind: 'teil' | 'stromkreis' | 'von' | 'nach' | 'betrifft' | 'projekt' | 'umfasst';
 }
 
 export interface GraphData {

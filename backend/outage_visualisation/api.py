@@ -18,7 +18,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from . import __version__
+from . import __version__, plan_edit, plan_graph
 from .demo import demo_map, demo_plan
 from .excel import PlanError, write_workbook
 from .model import COLOURS, MEASURE_STATUSES, Plan
@@ -189,6 +189,27 @@ def create_app(workspace: Workspace, frontend: Optional[Path] = None, key: Optio
         data = await file.read()
         return await run_in_threadpool(tables, safe_name(file.filename or "datei"), data)
 
+    @api.get("/plan/editor")
+    def plan_editor() -> JSONResponse:
+        found = plan_edit.view(workspace)
+        if found is None:
+            raise HTTPException(404, "Kein Plan importiert.")
+        return JSONResponse(found)
+
+    @api.post("/plan/edit", dependencies=[Depends(_client)])
+    def edit_plan(request: plan_edit.EditRequest) -> dict:
+        try:
+            plan, added = plan_edit.apply(workspace, request)
+        except plan_edit.Outdated as error:
+            raise HTTPException(409, str(error)) from error
+        except plan_edit.Refused as refusal:
+            return {"saved": False, "message": refusal.message, "added_rows": getattr(refusal, "added", []),
+                    "issues": [i.model_dump() for i in refusal.issues]}
+        except PlanError as error:
+            raise HTTPException(422, str(error)) from error
+        imports.pending.clear()  # checked against the state before
+        return {"saved": True, "plan": plan, "added_rows": added}
+
     @api.get("/map/graph")
     def loaded_graph() -> JSONResponse:
         data = workspace.stored_map()
@@ -200,6 +221,30 @@ def create_app(workspace: Workspace, frontend: Optional[Path] = None, key: Optio
     async def file_graph(file: UploadFile = File(...)) -> JSONResponse:
         data = await file.read()
         return JSONResponse(await run_in_threadpool(map_graph, data))
+
+    @api.get("/plan/graph")
+    def loaded_plan_graph() -> JSONResponse:
+        with workspace.lock:
+            stored, drawn, index = workspace.stored_plan(), workspace.stored_map(), workspace.index
+            if stored is None:
+                raise HTTPException(404, "Kein Plan importiert.")
+            issues = workspace.plan.issues
+        return JSONResponse(plan_graph.combined(map_graph(drawn), stored[1], index, issues))
+
+    @api.post("/plan/graph", dependencies=[Depends(_client)])
+    async def file_plan_graph(file: UploadFile = File(...)) -> JSONResponse:
+        data, name = await file.read(), safe_name(file.filename or "datei")
+        with workspace.lock:
+            drawn, index = workspace.stored_map(), workspace.index
+        if drawn is None:
+            raise HTTPException(404, "Zuerst eine Netzkarte laden.")
+
+        def build() -> dict:
+            return plan_graph.combined(map_graph(drawn), data, index, plan_graph.issues_of(data, name, index))
+        try:
+            return JSONResponse(await run_in_threadpool(build))
+        except PlanError as error:
+            raise HTTPException(422, str(error)) from error
 
     @api.post("/demo", dependencies=[Depends(_client)])
     def load_demo() -> dict:

@@ -1,16 +1,18 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { force } from '../graph/force';
-import { arrange, nameOf, type Point, type View } from '../graph/model';
+import { arrange, nameOf, RELATIONS, TYPE_COLOURS, type Point, type View } from '../graph/model';
+import type { GraphEdge, GraphNode } from '../types';
 
 const PAINT: Record<number, string> = { 380: '#d62027', 220: '#008a45' };
 const OTHER = '#756b5e';
 const SLICE = 14; // milliseconds of arranging per frame
 const BATCH = 2000; // lines or dots drawn as one path
 const CROWDED = 220; // from here on names are left out and a choice is brought close
+const EDGE: Partial<Record<GraphEdge['kind'], string>> = { stromkreis: '#d9a3a0', von: '#8a9bb5', nach: '#8a9bb5', betrifft: '#d97706', projekt: '#7c3aed', umfasst: '#a78bfa' };
 
 /** Draws a view; drag to move, wheel to zoom, click to choose. */
-export function GraphCanvas({ view, free, selected, onSelect }: {
-  view: View; free: boolean; selected: string | null; onSelect: (key: string | null) => void;
+export function GraphCanvas({ view, free, byType = false, selected, onSelect }: {
+  view: View; free: boolean; byType?: boolean; selected: string | null; onSelect: (key: string | null) => void;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const camera = useRef({ x: 0, y: 0, zoom: 1 });
@@ -76,7 +78,7 @@ export function GraphCanvas({ view, free, selected, onSelect }: {
       // links of one look are stroked together: tens of thousands of single strokes stall the page
       const looks = new Map<string, { colour: string; dashed: boolean; near: boolean; ends: number[] }>();
       links.forEach(({ a, b, link }, n) => {
-        const colour = link.kind === 'teil' ? '#c4b5a2' : PAINT[link.voltage ?? 0] ?? OTHER;
+        const colour = link.kind === 'teil' ? '#c4b5a2' : byType ? EDGE[link.kind as GraphEdge['kind']] ?? OTHER : PAINT[link.voltage ?? 0] ?? OTHER;
         const dashed = link.kind === 'stromkreis', near = strong.has(n);
         const name = `${colour} ${dashed} ${near}`;
         let look = looks.get(name);
@@ -102,12 +104,16 @@ export function GraphCanvas({ view, free, selected, onSelect }: {
 
       const visible: number[] = [];
       at.forEach((p, i) => { if (p.x > -40 && p.y > -40 && p.x < size.width + 40 && p.y < size.height + 40) visible.push(i); });
-      const radiusOf = (i: number) => (view.vertices[i].node.type === 'UA' ? 7 : 4.5) * (i === chosen ? 1.5 : 1);
+      const radiusOf = (i: number) => {
+        const type = view.vertices[i].node.type;
+        return (type === 'UA' || type === 'PROJECT' ? 7 : view.vertices[i].key.startsWith('plan:') ? 6 : 4.5) * (i === chosen ? 1.5 : 1);
+      };
+      const colourOf = (item: GraphNode) => (byType ? TYPE_COLOURS[item.type ?? ''] : PAINT[item.voltage ?? 0]) ?? OTHER;
       const dot = (i: number) => {
         const item = view.vertices[i].node, p = at[i];
         context.setLineDash(item.state === 'fehlt' ? [3, 2] : []);
         context.beginPath(); context.arc(p.x, p.y, radiusOf(i), 0, 2 * Math.PI);
-        context.fillStyle = item.state === 'fehlt' ? '#faf9f7' : PAINT[item.voltage ?? 0] ?? OTHER;
+        context.fillStyle = item.state === 'fehlt' ? '#faf9f7' : colourOf(item);
         context.fill();
         if (item.state !== 'ok' || i === chosen) {
           context.strokeStyle = i === chosen ? '#252523' : item.state === 'fehlt' ? '#8f5a14' : '#f59e0b';
@@ -120,7 +126,7 @@ export function GraphCanvas({ view, free, selected, onSelect }: {
         if (i === chosen || joined.has(i)) continue;
         const item = view.vertices[i].node;
         if (item.state !== 'ok') { single.push(i); continue; }
-        const colour = PAINT[item.voltage ?? 0] ?? OTHER;
+        const colour = colourOf(item);
         const list = plain.get(colour);
         if (list) list.push(i); else plain.set(colour, [i]);
       }
@@ -155,6 +161,16 @@ export function GraphCanvas({ view, free, selected, onSelect }: {
       const hovered = state.current.hover === null ? undefined : number.get(state.current.hover);
       if (hovered !== undefined) named.add(hovered);
       for (const i of named) context.fillText(nameOf(view.vertices[i].node), at[i].x + radiusOf(i) + 3, at[i].y + 3.5);
+      // as in a graph database: the relations of the choice say what they are
+      if (byType && strong.size <= 30) {
+        context.fillStyle = '#756b5e';
+        context.font = '9.5px Manrope, Arial, sans-serif';
+        for (const n of strong) {
+          const { a, b, link } = links[n];
+          const words = RELATIONS[link.kind as GraphEdge['kind']]?.[0];
+          if (words) context.fillText(words.toLocaleLowerCase('de'), (at[a].x + at[b].x) / 2 + 4, (at[a].y + at[b].y) / 2 - 2);
+        }
+      }
     };
     /** Shows the choice together with what it is joined to. */
     const close = () => {
@@ -264,7 +280,7 @@ export function GraphCanvas({ view, free, selected, onSelect }: {
       node.removeEventListener('pointerup', up); node.removeEventListener('wheel', wheel);
       redraw.current = () => {};
     };
-  }, [view, free, places, onSelect]);
+  }, [view, free, byType, places, onSelect]);
 
   useEffect(() => redraw.current(), [selected]);
 

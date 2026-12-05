@@ -102,3 +102,61 @@ def test_stations_legs_and_sections_take_the_voltage_they_belong_to(tmp_path):
     assert by(graph, "TR-DEMO0001")["voltage"] is None or by(graph, "TR-DEMO0001")["voltage"] in (220, 380)
     for key in ("SK-380-DEMO0003_B1", "SK-380-DEMO0003_1", "VS-DEMO0001"):
         assert by(graph, key)["voltage"] == 380, key
+
+
+# ------------------------------------------------------------------ plan and map as one graph
+
+def with_plan(client):
+    answer = client.get("/api/plan/graph")
+    assert answer.status_code == 200, answer.text
+    return answer.json()
+
+
+def element(graph, identifier):
+    return next(n for n in graph["nodes"] if n["id"] == identifier)
+
+
+def test_measures_and_projects_are_nodes_joined_to_their_equipment(tmp_path):
+    client = local(tmp_path)
+    assert client.get("/api/plan/graph").status_code == 404
+    client.post("/api/demo", headers=CLIENT)
+    graph = with_plan(client)
+    plan = client.get("/api/plan").json()
+    keys = {n["key"] for n in graph["nodes"]}
+    assert all(e["source"] in keys and e["target"] in keys for e in graph["edges"])
+    for measure in plan["measures"]:
+        node = by(graph, f"plan:m:{measure['id']}")
+        assert node["type"] == measure["type"] and node["sheet"] == "Massnahmen" and node["row"]
+        targets = joined(graph, node["key"], "betrifft")
+        for target in measure["targets"]:
+            assert element(graph, target["element_id"])["key"] in targets
+    for project in plan["projects"]:
+        node = by(graph, f"plan:p:{project['id']}")
+        assert node["type"] == "PROJECT" and node["name"] == project["name"]
+        assert {element(graph, i)["key"] for i in project["element_ids"]} <= joined(graph, node["key"], "umfasst")
+        members = [m for m in plan["measures"] if m["project_id"] == project["id"]]
+        assert all(node["key"] in joined(graph, f"plan:m:{m['id']}", "projekt") for m in members)
+    first = by(graph, f"plan:m:{plan['measures'][0]['id']}")
+    assert first["attributes"]["Beginn"] and first["attributes"]["Zeilen"] and first["state"] == "ok"
+
+
+def test_a_refused_workbook_shows_in_the_graph_what_leads_nowhere(tmp_path):
+    client = local(tmp_path)
+    data = workbook([fs("A", circuit="NIX-1", start="bald"), fs("B", circuit="SK-380-DEMO0001") + ["P-NIX"],
+                     fs("B", equipment="SS-NIX")])
+    assert upload(client, "/api/plan/graph", "p.xlsx", data).status_code == 404  # needs a map
+    client.post("/api/demo", headers=CLIENT)
+    graph = upload(client, "/api/plan/graph", "p.xlsx", data).json()
+    first = by(graph, "plan:m:A")
+    assert first["state"] == "problem" and any("kein Datum" in p for p in first["problems"])
+    assert joined(graph, "plan:m:A", "betrifft") == {"fehlt:NIX-1"}
+    assert by(graph, "fehlt:NIX-1")["state"] == "fehlt"
+    second = by(graph, "plan:m:B")
+    assert second["attributes"]["Zeilen"] == "3, 4"
+    assert joined(graph, "plan:m:B", "betrifft") == {element(graph, "SK-380-DEMO0001")["key"], "fehlt:SS-NIX"}
+    assert joined(graph, "plan:m:B", "projekt") == {"fehlt:P-NIX"}
+    assert any(p["sheet"] == "Massnahmen" for p in graph["problems"])
+
+
+def test_the_graph_with_a_plan_needs_the_client_header(tmp_path):
+    assert local(tmp_path).post("/api/plan/graph", files={"file": ("x", b"x")}).status_code == 403

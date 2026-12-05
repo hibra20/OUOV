@@ -3,9 +3,10 @@ import type { MapData, Plan } from '../types';
 import { Icon } from './Brand';
 
 type Step = 1 | 2 | 3;
-export function ImportSteps({ map, plan, focusPlan, onImport, onOpen, onStepChange }: {
+export function ImportSteps({ map, plan, focusPlan, onImport, onOpen, onView, onStepChange }: {
   map: MapData | null; plan: Plan | null; focusPlan: boolean;
   onImport: (kind: 'map' | 'plan', file: File) => void; onOpen: () => void;
+  onView?: (view: 'table' | 'graph') => void;
   onStepChange?: (step: Step) => void;
 }) {
   const planInput = useRef<HTMLInputElement>(null);
@@ -51,6 +52,9 @@ export function ImportSteps({ map, plan, focusPlan, onImport, onOpen, onStepChan
         {planReady ? <>{file('plan')}<div className="process-replace">{upload('plan', true)}</div></> : <div className="process-upload"><Icon name="upload" /><b>Excel-Plan hinzufügen</b><small>Die SVG bleibt gespeichert. Dein Plan wird vor der Übernahme damit abgeglichen.</small>{upload('plan', !!plan)}</div>}
       </div>}
       {step === 3 && <div className="process-summary">{file('map')}{file('plan')}</div>}
+      {step === 3 && onView && <div className="process-views"><span>Daten ansehen und prüfen:</span>
+        <button type="button" onClick={() => onView('table')}>Plan als Tabelle bearbeiten</button>
+        <button type="button" onClick={() => onView('graph')}>Netzgraph öffnen</button></div>}
       <div className="process-footer">
         {step > 1 ? <button className="process-back" onClick={() => setReview(step === 3 ? 2 : 1)}>← Zurück</button> : <span />}
         {step === 1 && map && <button className="primary" onClick={() => setReview(planReady ? 3 : 2)}>{planReady ? 'Weiter zur Übersicht' : 'Weiter zum Plan'} →</button>}

@@ -9,7 +9,7 @@ import { SheetTable, type Place } from './SheetTable';
 import { SubWindow } from './SubWindow';
 
 const STORED = 'Geladener Plan · ';
-type Look = { kind: 'file' | 'stored-plan'; show: Place | null };
+type Look = { kind: 'file' | 'stored-plan' | 'plan-graph'; show: Place | null };
 
 /** The first reason, up front: nobody should have to look for it. */
 function Reason({ report }: { report: ImportReport }) {
@@ -73,6 +73,7 @@ export function ImportReview({ file, kind, onClose, onApply, nextStep = false }:
           <div><strong>{check.label}</strong><small>{check.detail}</small></div></li>)}</ol>
         <div className="actions validation-look">
           <button type="button" onClick={() => setLook({ kind: 'file', show: null })}>{kind === 'map' ? 'Struktur als Graph ansehen' : 'Datei als Tabelle ansehen'}</button>
+          {kind === 'plan' && <button type="button" onClick={() => setLook({ kind: 'plan-graph', show: null })}>Datei als Graph ansehen</button>}
           {storedRows.length > 0 && <button type="button" onClick={() => setLook({ kind: 'stored-plan', show: null })}>Geladenen Plan als Tabelle</button>}
           {report.issues.length > 0 && <button type="button" onClick={copy}>Bericht kopieren</button>}
           {copied && <small role="status">{copied}</small>}
@@ -93,8 +94,10 @@ export function ImportReview({ file, kind, onClose, onApply, nextStep = false }:
       </div>
     </MyopDialog>
     {look && report && <SubWindow modal onClose={() => setLook(null)}
-      title={look.kind === 'stored-plan' ? 'Geladener Plan als Tabelle' : kind === 'map' ? `Graph · ${file.name}` : `Tabelle · ${file.name}`}>
-      {look.kind === 'stored-plan'
+      title={look.kind === 'stored-plan' ? 'Geladener Plan als Tabelle' : kind === 'map' || look.kind === 'plan-graph' ? `Graph · ${file.name}` : `Tabelle · ${file.name}`}>
+      {look.kind === 'plan-graph'
+        ? <Loaded key="plan-graph" load={() => api.filePlanGraph(file)}>{(graph) => <GraphExplorer data={graph} onShowRow={(sheet, row) => setLook({ kind: 'file', show: { sheet, row } })} />}</Loaded>
+        : look.kind === 'stored-plan'
         ? <Loaded key="stored" load={api.planTable}>{(tables) => <SheetTable sheets={tables.sheets} issues={storedRows} show={look.show} />}</Loaded>
         : kind === 'map'
           ? <Loaded key="graph" load={() => api.fileGraph(file)}>{(graph) => <GraphExplorer data={graph} />}</Loaded>

@@ -1,13 +1,15 @@
 import { useCallback, useMemo, useState } from 'react';
-import { adjacency, byKey, kindOf, nameOf, neighbourhood, networkView, structureView, type Link } from '../graph/model';
+import { adjacency, byKey, inPlan, kindOf, nameOf, neighbourhood, networkView, RELATIONS, schema, structureView, troubled as wrongOnly, TYPE_COLOURS, typeName, without, type Link } from '../graph/model';
 import type { GraphData, GraphNode } from '../types';
 import { GraphCanvas } from './GraphCanvas';
 import { Growing } from './Growing';
 import { IssueList } from './IssueList';
 
-const RELATIONS = { teil: ['Teil von', 'Enthält'], stromkreis: ['Stromkreis', 'Gehört zum Stromkreis'], von: ['Beginnt an', 'Anfang des Abschnitts'], nach: ['Endet an', 'Ende des Abschnitts'] };
+const FREE = 600; // up to this many nodes the database view arranges itself; larger ones keep the places of the map
 
-export function GraphExplorer({ data, onShowOnMap }: { data: GraphData; onShowOnMap?: (id: string) => void }) {
+export function GraphExplorer({ data, onShowOnMap, onShowRow }: {
+  data: GraphData; onShowOnMap?: (id: string) => void; onShowRow?: (sheet: string, row: number) => void;
+}) {
   const nodes = useMemo(() => byKey(data), [data]);
   const net = useMemo(() => networkView(data), [data]);
   const all = useMemo(() => structureView(data), [data]);
@@ -30,17 +32,34 @@ export function GraphExplorer({ data, onShowOnMap }: { data: GraphData; onShowOn
     return found;
   }, [net]);
 
-  const [mode, setMode] = useState<'netz' | 'struktur'>(() => net.vertices.length ? 'netz' : 'struktur');
+  const planned = useMemo(() => data.nodes.some(inPlan), [data]);
+  const [mode, setMode] = useState<'netz' | 'struktur'>(() => planned || !net.vertices.length ? 'struktur' : 'netz');
+  const [hidden, setHidden] = useState<ReadonlySet<string>>(() => new Set());
+  const [onlyWrong, setOnlyWrong] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [depth, setDepth] = useState(0); // 0: everything
   const [free, setFree] = useState<boolean | null>(null); // null: as fits the view
   const [query, setQuery] = useState('');
-  const [list, setList] = useState<'probleme' | 'allein' | null>(null);
+  const [list, setList] = useState<'probleme' | 'allein' | { title: string; keys: string[] } | null>(null);
 
-  const base = mode === 'netz' ? net : all;
-  const around = depth && selected ? selected : null;
-  const view = useMemo(() => around ? neighbourhood(base, around, depth) : base, [base, around, depth]);
-  const arrangedFreely = free ?? mode === 'struktur';
+  const filtered = useMemo(() => {
+    if (mode === 'netz') return net;
+    return without(onlyWrong ? wrongOnly(all) : all, hidden);
+  }, [mode, net, all, hidden, onlyWrong]);
+  const around = depth && selected && filtered.vertices.some((v) => v.key === selected) ? selected : null;
+  const view = useMemo(() => around ? neighbourhood(filtered, around, depth) : filtered, [filtered, around, depth]);
+  const arrangedFreely = free ?? (mode === 'struktur' && view.vertices.length <= FREE);
+  const relationTypes = useMemo(() => schema(data), [data]);
+  const types = useMemo(() => {
+    const found = new Map<string, number>();
+    for (const n of data.nodes) {
+      const type = n.state === 'fehlt' ? 'fehlt' : n.type ?? '';
+      found.set(type, (found.get(type) ?? 0) + 1);
+    }
+    const order = Object.keys(TYPE_COLOURS);
+    return [...found].sort(([a], [b]) => (order.indexOf(a) + 100 * +(a === 'fehlt')) - (order.indexOf(b) + 100 * +(b === 'fehlt')));
+  }, [data]);
+  const toggle = (type: string) => setHidden((now) => { const next = new Set(now); if (!next.delete(type)) next.add(type); return next; });
 
   const select = useCallback((key: string | null) => {
     setSelected(key);
@@ -72,7 +91,7 @@ export function GraphExplorer({ data, onShowOnMap }: { data: GraphData; onShowOn
       <div className="graph-tools">
         <div className="group" role="group" aria-label="Darstellung">
           <button type="button" aria-pressed={mode === 'netz'} onClick={() => setMode('netz')}>Netz</button>
-          <button type="button" aria-pressed={mode === 'struktur'} onClick={() => setMode('struktur')}>SVG-Struktur</button>
+          <button type="button" aria-pressed={mode === 'struktur'} onClick={() => setMode('struktur')}>Datenbank</button>
         </div>
         <div className="group" role="group" aria-label="Anordnung">
           <button type="button" aria-pressed={!arrangedFreely} onClick={() => setFree(false)}>Wie in der Karte</button>
@@ -86,35 +105,46 @@ export function GraphExplorer({ data, onShowOnMap }: { data: GraphData; onShowOn
         <input type="search" placeholder="Name, Code oder id suchen" aria-label="Im Graph suchen" value={query} onChange={(e) => setQuery(e.target.value)} />
       </div>
       <p className="graph-stats">
-        {count(stations, 'Station', 'Stationen')} · {count(net.links.length, 'Verbindung', 'Verbindungen')} · {count(data.nodes.length, 'Gruppe', 'Gruppen')}
+        {count(stations, 'Station', 'Stationen')} · {count(net.links.length, 'Verbindung', 'Verbindungen')} · {planned ? count(data.nodes.length, 'Knoten', 'Knoten') : count(data.nodes.length, 'Gruppe', 'Gruppen')}
         {alone.length > 0 && <> · <button type="button" className="link" onClick={() => setList(list === 'allein' ? null : 'allein')}>{count(alone.length, 'Knoten', 'Knoten')} ohne Verbindung</button></>}
         {missing > 0 && <> · {count(missing, 'fehlendes Ziel', 'fehlende Ziele')}</>}
-        {troubled.length > 0 && <> · <button type="button" className="link" onClick={() => setList(list === 'probleme' ? null : 'probleme')}>{count(troubled.length, 'auffällige Gruppe', 'auffällige Gruppen')}</button></>}
+        {troubled.length > 0 && <> · <button type="button" className="link" onClick={() => setList(list === 'probleme' ? null : 'probleme')}>{planned ? count(troubled.length, 'auffälliger Knoten', 'auffällige Knoten') : count(troubled.length, 'auffällige Gruppe', 'auffällige Gruppen')}</button></>}
       </p>
+      {mode === 'struktur' && <div className="graph-types" role="group" aria-label="Knotentypen">
+        {types.map(([type, n]) => <button type="button" key={type} aria-pressed={!hidden.has(type)} onClick={() => toggle(type)}>
+          <i style={type === 'fehlt' ? undefined : { background: TYPE_COLOURS[type] }} className={type === 'fehlt' ? 'gone' : ''} />
+          {type === 'fehlt' ? 'Fehlt' : typeName(type || null)} <small>{n.toLocaleString('de-DE')}</small></button>)}
+        <label className="graph-wrong"><input type="checkbox" checked={onlyWrong} onChange={(e) => setOnlyWrong(e.target.checked)} />nur Auffälliges</label>
+      </div>}
       <div className="graph-body">
         <div className="graph-area">
-          {data.nodes.length ? <GraphCanvas view={view} free={arrangedFreely} selected={selected} onSelect={select} />
+          {data.nodes.length ? <GraphCanvas view={view} free={arrangedFreely} byType={mode === 'struktur'} selected={selected} onSelect={select} />
             : <p className="note window-note">Aus dieser Datei lässt sich kein Graph bilden. Der Grund steht rechts.</p>}
-          <p className="graph-legend"><i className="v380" />380 kV <i className="v220" />220 kV <i className="other" />ohne Spannung <i className="odd" />auffällig <i className="gone" />fehlt in der Karte</p>
+          <p className="graph-legend">{mode === 'netz' && <><i className="v380" />380 kV <i className="v220" />220 kV <i className="other" />ohne Spannung </>}<i className="odd" />auffällig <i className="gone" />Verweis führt ins Leere</p>
         </div>
         <aside className="graph-details">
           {query.trim() ? <><h2>{count(found.length, 'Treffer', 'Treffer')}</h2>{choices(found, found)}</>
-            : list ? <><button type="button" className="link" onClick={() => setList(null)}>← zurück</button><h2>{list === 'allein' ? 'Ohne Verbindung' : 'Auffällig'}</h2>
-              {choices(list === 'allein' ? alone.map((v) => v.node) : troubled, list)}</>
+            : list ? <><button type="button" className="link" onClick={() => setList(null)}>← zurück</button><h2>{list === 'allein' ? 'Ohne Verbindung' : list === 'probleme' ? 'Auffällig' : list.title}</h2>
+              {choices(list === 'allein' ? alone.map((v) => v.node) : list === 'probleme' ? troubled : list.keys.map((k) => nodes.get(k)!), list)}</>
             : current ? <>
               <button type="button" className="link" onClick={() => setSelected(null)}>← Übersicht</button>
               <h3>{nameOf(current)}</h3>
-              <p className="note">{kindOf(current)}{current.voltage ? ` · ${current.voltage} kV` : ''}{current.line ? ` · SVG-Zeile ${current.line}` : ''}</p>
+              <p className="note">{kindOf(current)}{current.voltage ? ` · ${current.voltage} kV` : ''}{current.line ? ` · SVG-Zeile ${current.line}` : ''}{current.sheet ? ` · ${current.sheet}, Zeile ${current.row}` : ''}</p>
               {onShowOnMap && current.id && current.state !== 'fehlt' && current.state !== 'unvollstaendig' && <button type="button" onClick={() => onShowOnMap(current.id!)}>Auf der Karte zeigen</button>}
+              {onShowRow && current.sheet && current.row && <button type="button" onClick={() => onShowRow(current.sheet!, current.row!)}>Zur Zeile in der Tabelle</button>}
               {current.problems.map((p, n) => <p key={n} className="missing">{p}</p>)}
               {joined.has(current.key) && <><h2>Im Netz verbunden mit</h2><ul className="graph-list"><Growing items={joined.get(current.key)!} resetKey={current.key} render={({ key, link }) => (
                 <li>{choice(nodes.get(key)!, link.via ? `über ${nodes.get(link.via)?.code ?? link.via}${link.circuit ? ` (${nameOf(nodes.get(link.circuit) ?? nodes.get(link.via)!)})` : ''}` : undefined)}</li>
               )} /></ul></>}
               {relations.has(current.key) && <><h2>Struktur</h2><ul className="graph-list"><Growing items={relations.get(current.key)!} resetKey={current.key} render={({ title, key }) => <li>{choice(nodes.get(key)!, title)}</li>} /></ul></>}
-              {Object.keys(current.attributes).length > 0 && <><h2>Attribute im SVG</h2><dl>{Object.entries(current.attributes).map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl></>}
+              {Object.keys(current.attributes).length > 0 && <><h2>{current.sheet ? 'Werte in der Tabelle' : 'Attribute im SVG'}</h2><dl>{Object.entries(current.attributes).map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl></>}
             </>
             : <>
               <p className="note">Knoten anklicken oder suchen, um Verbindungen und Attribute zu sehen.</p>
+              {mode === 'struktur' && relationTypes.length > 0 && <><h2>Struktur der Daten</h2><ul className="graph-schema">
+                {relationTypes.map((r) => <li key={r.title}><span>{r.title}</span><small>{r.count.toLocaleString('de-DE')}</small>
+                  {r.broken.length > 0 && <button type="button" className="link missing" onClick={() => setList({ title: `${r.title}: ohne Ziel`, keys: r.broken })}>{r.broken.length.toLocaleString('de-DE')} ohne Ziel</button>}</li>)}
+              </ul></>}
               {data.problems.length > 0 ? <><h2>Meldungen zur Datei</h2><IssueList issues={data.problems} /></> : <p className="note">Zur Struktur dieser Datei gibt es keine Meldungen.</p>}
             </>}
         </aside>

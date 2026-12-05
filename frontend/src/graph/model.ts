@@ -6,7 +6,24 @@ export interface View { vertices: Vertex[]; links: Link[] }
 export interface Point { x: number; y: number }
 
 export const TYPES: Record<string, string> = { UA: 'Umspannanlage', SS: 'Sammelschiene', TR: 'Transformator', SK: 'Stromkreis',
-  BEIN: 'Bein', SKZ: 'Abschnitt', VS: 'Virtuelle Station', KUE: 'Kabelübergang', END: 'Offenes Ende' };
+  BEIN: 'Bein', SKZ: 'Abschnitt', VS: 'Virtuelle Station', KUE: 'Kabelübergang', END: 'Offenes Ende',
+  FS: 'Freischaltung', ABN: 'Außerbetriebnahme', IBN: 'Inbetriebnahme', PROJECT: 'Projekt', MASSNAHME: 'Maßnahme' };
+
+/** One colour per type, as a graph database shows its labels. */
+export const TYPE_COLOURS: Record<string, string> = { UA: '#1f3a5f', SS: '#3b82f6', TR: '#7c2d12', SK: '#d62027', SKZ: '#fb8a7a',
+  BEIN: '#a16207', VS: '#0e7490', KUE: '#65a30d', END: '#64748b',
+  FS: '#f59e0b', ABN: '#d6249f', IBN: '#a3e635', PROJECT: '#7c3aed', MASSNAHME: '#92400e' };
+
+/** How an edge reads from its source, and from its target. */
+export const RELATIONS: Record<GraphEdge['kind'], [string, string]> = {
+  teil: ['Teil von', 'Enthält'], stromkreis: ['Stromkreis', 'Gehört zum Stromkreis'],
+  von: ['Beginnt an', 'Anfang des Abschnitts'], nach: ['Endet an', 'Ende des Abschnitts'],
+  betrifft: ['Betrifft', 'Betroffen von'], projekt: ['Gehört zum Projekt', 'Maßnahme des Projekts'],
+  umfasst: ['Umfasst', 'Teil des Projekts'],
+};
+
+export const typeName = (type: string | null) => type ? TYPES[type] ?? type : 'Ohne Typ';
+export const inPlan = (node: GraphNode) => node.key.startsWith('plan:');
 
 export const kindOf = (node: GraphNode) => node.state === 'fehlt' ? 'Fehlt in der Karte' : node.type ? TYPES[node.type] ?? `Unbekannter Typ ${node.type}` : 'Ohne data-type';
 export const nameOf = (node: GraphNode) => node.name || node.code || node.id || node.key;
@@ -21,7 +38,7 @@ export function networkView(data: GraphData): View {
   for (const edge of data.edges) {
     if (edge.kind === 'teil') parent.set(edge.source, edge.target);
     else if (edge.kind === 'stromkreis') circuit.set(edge.source, edge.target);
-    else ends.set(edge.source, { ...ends.get(edge.source), [edge.kind]: edge.target });
+    else if (edge.kind === 'von' || edge.kind === 'nach') ends.set(edge.source, { ...ends.get(edge.source), [edge.kind]: edge.target });
   }
   /** What stands for an end of a section: a busbar is part of its station. */
   const place = (key: string) => {
@@ -105,4 +122,40 @@ export function arrange(view: View): Map<string, Point> {
     }));
   }
   return places;
+}
+
+export interface Relation { title: string; count: number; broken: string[] }
+
+/** Which types are joined how: the structure of the data, and where it leads nowhere. */
+export function schema(data: GraphData): Relation[] {
+  const nodes = byKey(data);
+  const found = new Map<string, { source: string; kind: GraphEdge['kind']; targets: Set<string>; count: number; broken: string[] }>();
+  for (const edge of data.edges) {
+    const source = nodes.get(edge.source)!, target = nodes.get(edge.target)!;
+    const key = `${source.type} ${edge.kind}`;
+    let relation = found.get(key);
+    if (!relation) found.set(key, relation = { source: typeName(source.type), kind: edge.kind, targets: new Set(), count: 0, broken: [] });
+    relation.count++;
+    if (target.state === 'fehlt') relation.broken.push(source.key);
+    else relation.targets.add(typeName(target.type));
+  }
+  return [...found.values()].map((r) => ({
+    title: `${r.source} ${RELATIONS[r.kind][0].toLocaleLowerCase('de')} ${[...r.targets].join(', ') || '?'}`,
+    count: r.count, broken: [...new Set(r.broken)],
+  }));
+}
+
+/** What is wrong, with what it is joined to. */
+export function troubled(view: View): View {
+  const wrong = new Set(view.vertices.filter((v) => v.node.state !== 'ok').map((v) => v.key));
+  const kept = new Set(wrong);
+  for (const { a, b } of view.links) if (wrong.has(a) || wrong.has(b)) { kept.add(a); kept.add(b); }
+  return { vertices: view.vertices.filter((v) => kept.has(v.key)), links: view.links.filter((l) => wrong.has(l.a) || wrong.has(l.b)) };
+}
+
+export function without(view: View, hidden: ReadonlySet<string>): View {
+  if (!hidden.size) return view;
+  const vertices = view.vertices.filter((v) => !hidden.has(v.node.state === 'fehlt' ? 'fehlt' : v.node.type ?? ''));
+  const kept = new Set(vertices.map((v) => v.key));
+  return { vertices, links: view.links.filter((l) => kept.has(l.a) && kept.has(l.b)) };
 }

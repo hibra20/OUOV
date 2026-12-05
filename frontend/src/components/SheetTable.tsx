@@ -18,8 +18,20 @@ const sortable = (text: string) => text.replace(/^(\d\d)\.(\d\d)\.(\d{4})/, '$3-
 
 export interface Place { sheet: string; row: number }
 
-export function SheetTable({ sheets, issues, onRow, show }: {
-  sheets: TableSheet[]; issues: Issue[]; onRow?: (sheet: string, row: number) => void; show?: Place | null;
+/** What makes a table editable. Rows added and not yet saved have numbers below zero. */
+export interface Editing {
+  locked: (sheet: string, row: number, column: number) => string | undefined;
+  changed: (sheet: string, row: number, column: number) => boolean;
+  change: (sheet: string, row: number, column: number, value: string) => void;
+  deleted: (sheet: string, row: number) => boolean;
+  toggleDelete: (sheet: string, row: number) => void;
+  add: (sheet: string) => number; // the number of the new row
+}
+
+const named = (row: number) => row < 0 ? 'neu' : String(row);
+
+export function SheetTable({ sheets, issues, onRow, show, edit }: {
+  sheets: TableSheet[]; issues: Issue[]; onRow?: (sheet: string, row: number) => void; show?: Place | null; edit?: Editing;
 }) {
   const marks = useMemo(() => {
     const bySheet = new Map<string, Map<number, Issue[]>>();
@@ -40,14 +52,17 @@ export function SheetTable({ sheets, issues, onRow, show }: {
   const [sort, setSort] = useState<{ column: number; down: boolean } | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
   const [top, setTop] = useState(0);
+  const [typing, setTyping] = useState<{ sheet: string; row: number; column: number; text: string } | null>(null);
+  const [hint, setHint] = useState('');
+  const [reveal, setReveal] = useState<number | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const marked = marks.get(sheet?.name ?? '');
 
   const rows = useMemo(() => {
     if (!sheet) return [];
     const wanted = query.trim().toLocaleLowerCase('de');
-    const found = sheet.rows.filter(([number, cells]) => (!onlyMarked || marked?.has(number))
-      && (!wanted || cells.some((c) => c.toLocaleLowerCase('de').includes(wanted))));
+    const found = sheet.rows.filter(([number, cells]) => number < 0 || ((!onlyMarked || marked?.has(number))
+      && (!wanted || cells.some((c) => c.toLocaleLowerCase('de').includes(wanted)))));
     if (!sort) return found;
     const direction = sort.down ? -1 : 1;
     return found.slice().sort((a, b) => direction * collator.compare(sortable(a[1][sort.column] ?? ''), sortable(b[1][sort.column] ?? '')));
@@ -68,7 +83,32 @@ export function SheetTable({ sheets, issues, onRow, show }: {
   const visible = rows.slice(first, first + Math.ceil(height / ROW) + 24);
   const offset = top - (virtual - first * ROW);
 
-  const restart = () => { setTop(0); if (scroller.current) scroller.current.scrollTop = 0; };
+  const restart = () => { commit(); setTop(0); if (scroller.current) scroller.current.scrollTop = 0; };
+  const textOf = (row: number, column: number) => sheet?.rows.find(([number]) => number === row)?.[1][column] ?? '';
+  function commit() {
+    if (!typing) return;
+    setTyping(null);
+    if (typing.text !== textOf(typing.row, typing.column)) edit?.change(typing.sheet, typing.row, typing.column, typing.text);
+  }
+  const start = (row: number, column: number) => {
+    const reason = edit!.deleted(sheet!.name, row) ? 'Diese Zeile wird gelöscht.' : edit!.locked(sheet!.name, row, column);
+    setHint(reason ?? '');
+    setSelected(row);
+    setTyping(reason ? null : { sheet: sheet!.name, row, column, text: textOf(row, column) });
+  };
+  const keys = (event: React.KeyboardEvent) => {
+    if (!typing) return;
+    if (event.key === 'Escape') { event.stopPropagation(); setTyping(null); return; }
+    if (event.key !== 'Enter' && event.key !== 'Tab') return;
+    event.preventDefault();
+    commit();
+    // on to the next cell, as in Excel
+    const at = rows.findIndex(([number]) => number === typing.row);
+    const row = event.key === 'Enter' ? rows[at + (event.shiftKey ? -1 : 1)]?.[0] : typing.row;
+    const column = event.key === 'Tab' ? typing.column + (event.shiftKey ? -1 : 1) : typing.column;
+    if (event.key === 'Tab' && row !== undefined && column >= 0 && column < sheet!.headers.length) start(row, column);
+    else if (event.key === 'Enter' && row !== undefined && !edit!.locked(sheet!.name, row, column)) start(row, column);
+  };
   // a message was chosen: bring its row into view
   useEffect(() => {
     if (!show || !sheet || sheet.name !== show.sheet) return;
@@ -81,9 +121,20 @@ export function SheetTable({ sheets, issues, onRow, show }: {
     }
   }, [show, sheet?.name]);
 
+  // a row was added: bring it into view
+  useEffect(() => {
+    const position = rows.findIndex(([number]) => number === reveal);
+    if (reveal === null || position < 0 || !scroller.current) return;
+    const target = Math.max(0, position * ROW - height / 3) / scale;
+    scroller.current.scrollTop = target;
+    setTop(target);
+    setReveal(null);
+  }, [reveal, rows]);
+
   if (!sheet) return <p className="note window-note">Die Arbeitsmappe enthält keine Blätter.</p>;
-  const columns = `58px ${widths.map((w) => `${w}px`).join(' ')}`;
-  const width = 58 + widths.reduce((a, b) => a + b, 0);
+  const first_width = edit ? 92 : 58;
+  const columns = `${first_width}px ${widths.map((w) => `${w}px`).join(' ')}`;
+  const width = first_width + widths.reduce((a, b) => a + b, 0);
   const above = marked?.get(1) ?? [];
   const wrong = (number: number) => {
     const found = new Map<number, string[]>();
@@ -98,21 +149,22 @@ export function SheetTable({ sheets, issues, onRow, show }: {
   return (
     <div className="sheet">
       <div className="sheet-tools">
-        <div className="group" role="group" aria-label="Blätter">
+        {sheets.length > 1 && <div className="group" role="group" aria-label="Blätter">
           {sheets.map((s) => {
             const errors = [...(marks.get(s.name)?.values() ?? [])].flat().filter((i) => i.severity === 'error').length;
             return <button type="button" key={s.name} aria-pressed={s.name === sheet.name}
-              onClick={() => { setChosen(s.name); setSort(null); setSelected(null); restart(); }}>
+              onClick={() => { restart(); setChosen(s.name); setSort(null); setSelected(null); setHint(''); }}>
               {s.name}{errors > 0 && <span className="badge alert">{errors}</span>}</button>;
           })}
-        </div>
+        </div>}
         <input type="search" placeholder="In allen Spalten suchen" aria-label="In der Tabelle suchen" value={query}
           onChange={(e) => { setQuery(e.target.value); restart(); }} />
         <label className="sheet-only"><input type="checkbox" checked={onlyMarked} onChange={(e) => { setOnlyMarked(e.target.checked); restart(); }} />nur Zeilen mit Meldungen</label>
         <small>{rows.length === sheet.rows.length ? `${rows.length.toLocaleString('de-DE')} Zeilen` : `${rows.length.toLocaleString('de-DE')} von ${sheet.rows.length.toLocaleString('de-DE')} Zeilen`}</small>
+        {edit && <button type="button" onClick={() => { commit(); setReveal(edit.add(sheet.name)); }}>Zeile hinzufügen</button>}
       </div>
       {above.length > 0 && <div className="sheet-above">{above.map((i, n) => <p key={n} className={i.severity === 'error' ? 'missing' : ''}>Zeile 1: {i.message}{i.fix ? ` ${i.fix}` : ''}</p>)}</div>}
-      <div className="sheet-scroll" ref={scroller} onScroll={(e) => setTop(e.currentTarget.scrollTop)}>
+      <div className="sheet-scroll" ref={scroller} onScroll={(e) => { if (typing) commit(); setTop(e.currentTarget.scrollTop); }}>
         <div className="sheet-head" style={{ gridTemplateColumns: columns, width }}>
           <button type="button" onClick={() => { setSort(null); restart(); }} title="Reihenfolge der Datei">Zeile</button>
           {sheet.headers.map((header, column) => (
@@ -128,19 +180,37 @@ export function SheetTable({ sheets, issues, onRow, show }: {
               const found = marked?.has(number) ? wrong(number) : null;
               const worst = marked?.get(number)?.some((i) => i.severity === 'error') ? 'error' : 'warning';
               return (
-                <div key={number} className={`sheet-row${found ? ` marked ${worst}` : ''}${selected === number ? ' selected' : ''}`}
-                  style={{ gridTemplateColumns: columns }} onClick={() => { setSelected(number); onRow?.(sheet.name, number); }}>
-                  <span className="sheet-number" title={found ? [...found.values()].flat().join('\n') : undefined}>{number}</span>
-                  {cells.map((cell, column) => (
-                    <span key={column} className={`sheet-cell${found?.has(column) ? ` ${worst}` : ''}`}
-                      title={found?.has(column) ? found.get(column)!.join('\n') : cell}>{cell}</span>
-                  ))}
+                <div key={number} data-row={number} className={`sheet-row${found ? ` marked ${worst}` : ''}${selected === number ? ' selected' : ''}${edit?.deleted(sheet.name, number) ? ' gone' : ''}${number < 0 ? ' new' : ''}`}
+                  style={{ gridTemplateColumns: columns }} onClick={edit ? undefined : () => { setSelected(number); onRow?.(sheet.name, number); }}>
+                  <span className="sheet-number" title={found ? [...found.values()].flat().join('\n') : undefined}>
+                    {edit ? <>
+                      <button type="button" className="sheet-delete" onClick={() => { setTyping(null); edit.toggleDelete(sheet.name, number); }}
+                        aria-label={`Zeile ${named(number)} ${edit.deleted(sheet.name, number) ? 'behalten' : 'löschen'}`}
+                        title={edit.deleted(sheet.name, number) ? 'Zeile behalten' : 'Zeile löschen'}>{edit.deleted(sheet.name, number) ? '↺' : '✕'}</button>
+                      {onRow && number > 0 && sheet.measures
+                        ? <button type="button" className="sheet-goto" title="Auf der Karte zeigen" onClick={() => { setSelected(number); onRow(sheet.name, number); }}>{number}</button>
+                        : named(number)}
+                    </> : number}
+                  </span>
+                  {cells.map((cell, column) => {
+                    const active = typing?.sheet === sheet.name && typing.row === number && typing.column === column;
+                    const locked = edit?.locked(sheet.name, number, column);
+                    return (
+                      <span key={column} data-column={column} className={`sheet-cell${found?.has(column) ? ` ${worst}` : ''}${locked ? ' locked' : ''}${edit?.changed(sheet.name, number, column) ? ' changed' : ''}`}
+                        title={found?.has(column) ? found.get(column)!.join('\n') : locked ?? cell}
+                        onClick={edit && !active ? () => start(number, column) : undefined}>
+                        {active ? <input className="sheet-input" autoFocus value={typing.text} aria-label={`${sheet.headers[column]}, Zeile ${named(number)}`}
+                          onChange={(e) => setTyping({ ...typing, text: e.target.value })} onKeyDown={keys} onBlur={commit} /> : cell}
+                      </span>
+                    );
+                  })}
                 </div>
               );
             })}
           </div>
         </div>
       </div>
+      {hint && <p className="sheet-hint" role="status">{hint}</p>}
       {selected !== null && marked?.has(selected) && <div className="sheet-messages"><IssueList key={`${sheet.name}:${selected}`} issues={marked.get(selected)!} /></div>}
     </div>
   );

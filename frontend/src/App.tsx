@@ -29,7 +29,8 @@ import { PaneToggle } from './components/PaneToggle';
 import { GraphExplorer } from './components/GraphExplorer';
 import { Loaded } from './components/Loaded';
 import { SessionLost } from './components/SessionLost';
-import { SheetTable } from './components/SheetTable';
+import { EMPTY_DRAFT, pending, PlanEditor, type Draft } from './components/PlanEditor';
+import type { Place } from './components/SheetTable';
 import { SubWindow } from './components/SubWindow';
 import { MyopDialog } from './components/Myop';
 
@@ -85,6 +86,17 @@ export function App() {
   useEffect(() => onSessionLost(setLost), []);
   const [windows, setWindows] = useState({ table: false, graph: false });
   const show = (name: 'table' | 'graph', value: boolean) => setWindows((w) => ({ ...w, [name]: value }));
+  const [board, setBoard] = useState<'map' | 'table' | 'graph'>('map'); // what fills the middle of the planning view
+  const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT); // entered in the table, not yet taken over
+  const [place, setPlace] = useState<Place | null>(null); // the row of the table asked for
+  const graphVersion = useMemo(() => ({}), [map, plan]);
+  const unsaved = pending(draft) > 0;
+  useEffect(() => {
+    if (!unsaved) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [unsaved]);
   const fullscreen = useFullscreen(appRef, setMessage);
   const [busy, setBusy] = useState(true);
   const [showProblems, setShowProblems] = useState(false);
@@ -137,6 +149,8 @@ export function App() {
     setFocus(null);
   };
   const showPlan = (next: Plan | null) => {
+    setDraft(EMPTY_DRAFT); setPlace(null);
+    if (!next) setBoard((b) => b === 'table' ? 'map' : b);
     setPendingChanges(null); setSelectedFs(null); setSummary(null); setStartingMeeting(false);
     setPlan(next);
     setScene(null);
@@ -214,9 +228,19 @@ export function App() {
   const pickRow = (row: number) => {
     const position = plan?.measures.findIndex((m) => m.targets.some((t) => t.row === row)) ?? -1;
     if (position < 0) return;
-    setHome(false);
+    setHome(false); setBoard('map');
     pick(plan!.measures[position].targets.map((t) => t.element_id), position);
   };
+  const openBoard = (view: 'map' | 'table' | 'graph') => { setHome(false); setBoard(view); };
+  const planTable = (
+    <PlanEditor version={plan} draft={draft} onDraft={setDraft} onSaved={setPlan} show={place}
+      onRow={(_, row) => pickRow(row)} />
+  );
+  const dataGraph = (
+    <Loaded load={plan ? api.planGraph : api.mapGraph} version={graphVersion}>{(graph) => <GraphExplorer data={graph}
+      onShowOnMap={(id) => { openBoard('map'); pick([id]); }}
+      onShowRow={plan ? (sheet, row) => { setPlace({ sheet, row }); setWindows({ table: false, graph: false }); openBoard('table'); } : undefined} />}</Loaded>
+  );
 
   const loadDemo = () => run(async () => { showMap(await api.demo()); showPlan(await api.plan()); setRestoreProblem(null); setHome(false); });
   const showDemo = () => { if (map || plan) setConfirmDemo(true); else loadDemo(); };
@@ -310,7 +334,7 @@ export function App() {
                 <p className="eyebrow">{APP_NAME} {APP_SUBTITLE}</p>
                 <h1>Planung vorbereiten.</h1>
                 <p className="lead">Netzkarte laden, Plan ergänzen und mit geprüften Daten starten.</p>
-                <ImportSteps map={map} plan={plan} focusPlan={focusPlanUpload} onImport={(kind, file) => setImporting({ kind, file })} onOpen={() => setHome(false)} onStepChange={setPreparationStep} />
+                <ImportSteps map={map} plan={plan} focusPlan={focusPlanUpload} onImport={(kind, file) => setImporting({ kind, file })} onOpen={() => openBoard('map')} onView={openBoard} onStepChange={setPreparationStep} />
                 <div className="actions welcome-actions">
                   <span>Erst einmal ausprobieren?</span><button className="link" onClick={showDemo} disabled={busy}>Beispiel laden</button>
                 </div>
@@ -336,6 +360,14 @@ export function App() {
               onChange={resize('rail')} onReset={() => resize('rail')(null)} />
           )}
           <div className="stage">
+            <div className="group board-switch" role="group" aria-label="Ansicht im Board">
+              <button type="button" aria-pressed={board === 'map'} onClick={() => setBoard('map')}>Karte</button>
+              <button type="button" aria-pressed={board === 'table'} disabled={!plan} onClick={() => setBoard('table')}>Tabelle{unsaved && <span className="badge alert">{pending(draft)}</span>}</button>
+              <button type="button" aria-pressed={board === 'graph'} onClick={() => setBoard('graph')}>Netzgraph</button>
+            </div>
+            <div className="board-body">
+            {board !== 'map' && <div className="board-view">{board === 'table' && plan ? planTable : dataGraph}</div>}
+            <div className="board-under" inert={board !== 'map'}>
             <MapView map={map} caption={plan ? `${sim ? `Simulation ${label(sim)} · ` : ''}${plan.filename}` : `${map.filename ?? 'SVG geladen'} · noch kein Plan`}
               elements={elements} scene={plan ? shownScene : null} drawing={drawing}
               selected={selected} focus={focus} onSelect={setSelected} svgRef={svgRef} />
@@ -354,6 +386,8 @@ export function App() {
             ) : (
               !closed.gantt && <div className="timeline empty" data-tour="gantt">Noch kein Plan. Lade die Excel-Vorlage herunter, fülle das Blatt „Massnahmen“ aus und importiere die Datei.</div>
             )}
+            </div>
+            </div>
           </div>
           {!closed.side && (
             <Splitter axis="x" invert label="Breite der Details" value={sizes.side} min={LIMITS.side[0]} max={sizes.max.side}
@@ -368,12 +402,10 @@ export function App() {
         </main>
       )}
       {windows.table && plan && <SubWindow title={`Plan als Tabelle · ${plan.filename}`} onClose={() => show('table', false)}>
-        <Loaded load={api.planTable} version={plan}>{(tables) => <SheetTable sheets={tables.sheets} issues={plan.issues}
-          onRow={(sheet, row) => { if (tables.sheets.find((s) => s.name === sheet)?.measures) pickRow(row); }} />}</Loaded>
+        {planTable}
       </SubWindow>}
       {windows.graph && map && <SubWindow title={`Netzgraph · ${map.filename ?? map.title}`} onClose={() => show('graph', false)}>
-        <Loaded load={api.mapGraph} version={map}>{(graph) => <GraphExplorer data={graph}
-          onShowOnMap={(id) => { setHome(false); pick([id]); }} />}</Loaded>
+        {dataGraph}
       </SubWindow>}
       {showProblems && plan && !home && !importing && (
         <ProblemDialog filename={plan.filename} problems={problems} onClose={() => setShowProblems(false)}
@@ -410,7 +442,7 @@ export function App() {
               simulation.control.stop(); showMap(null); showPlan(null);
               setFilter({ ...NO_FILTER, statuses: meta?.statuses.filter((s) => !INACTIVE.includes(s)) ?? [] });
               setImporting(null); setFocusPlanUpload(false); setPreparationStep(null); setRestoreProblem(null);
-              setWindows({ table: false, graph: false });
+              setWindows({ table: false, graph: false }); setBoard('map');
               setTouring(false); setMessage(null); setHome(true); setConfirmHome(false);
               if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
             } catch (error) { setResetError(error instanceof Error ? error.message : String(error)); }

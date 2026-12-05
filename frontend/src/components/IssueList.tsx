@@ -7,7 +7,7 @@ const STEP = 200; // drawn at once; further ones on request, none are left out
 export function where(issue: Issue): string {
   return [
     issue.sheet,
-    issue.row ? `Zeile ${issue.row}` : '',
+    issue.row ? issue.row < 0 ? 'neue Zeile' : `Zeile ${issue.row}` : '',
     issue.cell ? `Zelle ${issue.cell}` : '',
     issue.column ? `Spalte „${issue.column}“` : '',
     issue.line ? `SVG-Zeile ${issue.line}` : '',

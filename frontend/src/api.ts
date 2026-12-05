@@ -1,4 +1,4 @@
-import type { DiscussionRequest, GraphData, ImportReport, MapData, Meeting, Meta, Plan, Scene, Tables, ViewFilter } from './types';
+import type { DiscussionRequest, EditorView, EditResult, GraphData, ImportReport, MapData, Meeting, Meta, Plan, PlanChanges, Scene, Tables, ViewFilter } from './types';
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
@@ -103,6 +103,12 @@ export const api = {
   fileTable: (file: File) => upload<Tables>('/table', file),
   mapGraph: () => request<GraphData>('/map/graph'),
   fileGraph: (file: File) => upload<GraphData>('/graph', file),
+  planGraph: () => request<GraphData>('/plan/graph'),
+  filePlanGraph: (file: File) => upload<GraphData>('/plan/graph', file),
+  planEditor: () => request<EditorView>('/plan/editor'),
+  editPlan: (changes: PlanChanges) => request<EditResult>('/plan/edit', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(changes),
+  }),
   meta: () => request<Meta>('/meta'),
   map: () => optional<MapData>('/map'),
   plan: () => request<Plan | null>('/plan'),

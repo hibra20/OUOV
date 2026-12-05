@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import faulthandler
 import http.client
 import json
 import shutil
@@ -83,10 +84,17 @@ def run(window: bool = False) -> int:
             server.stop()
             print("Selbsttest Server: in Ordnung")
             if window:
-                from . import desktop
+                # A native GUI loop can hang without raising a Python exception. Keep its
+                # thread stacks in the build log and fail before the outer build timeout.
+                faulthandler.dump_traceback_later(90, exit=True)
+                try:
+                    from . import desktop
 
-                check(desktop.run(Workspace(folder), port=0, selftest=True), "the window stayed empty")
-                print("Selbsttest Fenster: in Ordnung")
+                    print("Selbsttest Fenster: starte …", flush=True)
+                    check(desktop.run(Workspace(folder), port=0, selftest=True), "the window stayed empty")
+                    print("Selbsttest Fenster: in Ordnung", flush=True)
+                finally:
+                    faulthandler.cancel_dump_traceback_later()
     except Exception:
         traceback.print_exc()
         return 1

@@ -16,12 +16,14 @@ export const TYPE_COLOURS: Record<string, string> = { UA: '#1f3a5f', SS: '#3b82f
 
 /** How an edge reads from its source, and from its target. */
 export const RELATIONS: Record<GraphEdge['kind'], [string, string]> = {
-  teil: ['Teil von', 'Enthält'], stromkreis: ['Stromkreis', 'Gehört zum Stromkreis'],
+  teil: ['Teil von', 'Enthält'], stromkreis: ['Zugeordnet zu', 'Zugeordnet'],
   von: ['Beginnt an', 'Anfang des Abschnitts'], nach: ['Endet an', 'Ende des Abschnitts'],
-  betrifft: ['Betrifft', 'Betroffen von'], projekt: ['Gehört zum Projekt', 'Maßnahme des Projekts'],
+  betrifft: ['Betrifft', 'Betroffen von'], projekt: ['Gehört zu', 'Maßnahme des Projekts'],
   umfasst: ['Umfasst', 'Teil des Projekts'],
 };
 
+/** A relation as it stands within a sentence: „Abschnitt zugeordnet zu Stromkreis“. */
+export const phrase = (kind: GraphEdge['kind']) => RELATIONS[kind][0].replace(/^./, (c) => c.toLocaleLowerCase('de'));
 export const typeName = (type: string | null) => type ? TYPES[type] ?? type : 'Ohne Typ';
 export const inPlan = (node: GraphNode) => node.key.startsWith('plan:');
 
@@ -140,7 +142,7 @@ export function schema(data: GraphData): Relation[] {
     else relation.targets.add(typeName(target.type));
   }
   return [...found.values()].map((r) => ({
-    title: `${r.source} ${RELATIONS[r.kind][0].toLocaleLowerCase('de')} ${[...r.targets].join(', ') || '?'}`,
+    title: `${r.source} ${phrase(r.kind)} ${[...r.targets].join(', ') || '?'}`,
     count: r.count, broken: [...new Set(r.broken)],
   }));
 }

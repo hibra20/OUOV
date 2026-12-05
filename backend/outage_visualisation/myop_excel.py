@@ -11,6 +11,7 @@ from defusedxml.ElementTree import fromstring
 from openpyxl import load_workbook
 from openpyxl.comments import Comment
 from openpyxl.styles import Font, PatternFill
+from openpyxl.styles.cell_style import StyleArray
 from openpyxl.utils.cell import get_column_letter, range_boundaries
 from openpyxl.worksheet.table import Table, TableColumn, TableStyleInfo
 
@@ -80,6 +81,14 @@ def _keep_query_parts(old, new) -> dict[str, bytes]:
     return extra
 
 
+_FORMULA = re.compile(rb"<(?:[^<>\s/:]+:)?f[\s/>]")
+
+
+def _may_hold_formulas(sheet_xml: bytes) -> bool:
+    """A quick look before a sheet is parsed. Text that cannot be searched this way counts as yes."""
+    return b"\0" in sheet_xml or _FORMULA.search(sheet_xml) is not None
+
+
 def _keep_formula_values(source: bytes, generated: bytes) -> bytes:
     """openpyxl clears cached formula values; retain unchanged formulas' Excel results.
 
@@ -91,7 +100,10 @@ def _keep_formula_values(source: bytes, generated: bytes) -> bytes:
         replacements = _keep_query_parts(old, new)
         strings = None
         for title in before.keys() & after.keys():
-            old_cells = {c.attrib['r']: c for c in fromstring(old.read(before[title])).iter(f'{NS}c') if c.find(f'{NS}f') is not None}
+            sheet_xml = old.read(before[title])
+            if not _may_hold_formulas(sheet_xml):
+                continue
+            old_cells = {c.attrib['r']: c for c in fromstring(sheet_xml).iter(f'{NS}c') if c.find(f'{NS}f') is not None}
             if not old_cells:
                 continue
             root = fromstring(new.read(after[title]))
@@ -120,6 +132,8 @@ def _keep_formula_values(source: bytes, generated: bytes) -> bytes:
                 if kind:
                     cell.set('t', kind)
             replacements[after[title]] = ET.tostring(root, encoding='utf-8')
+        if not replacements:
+            return generated
         output = io.BytesIO()
         with ZipFile(output, 'w', ZIP_DEFLATED) as result:
             for item in new.infolist():
@@ -423,11 +437,14 @@ def export(data: bytes, plan: Plan) -> bytes:
         if ws.title != name:
             raise ValueError(f"Das Blatt {name!r} kann nicht angelegt werden.")
         ws.append(headers)
+        body = book._fonts.add(Font(name="Arial", size=11))  # one for all cells: histories get long
         for row_number, row in enumerate(rows, 2):
             for column, value in enumerate(row, 1):
                 cell = ws.cell(row_number, column)
                 _set(cell, value)
-                cell.font = Font(name="Arial", size=11)
+                if not cell._style:
+                    cell._style = StyleArray()
+                cell._style.fontId = body
         ws.freeze_panes = "A2"
         for cell in ws[1]:
             cell.font = Font(name="Arial", bold=True, color="FFFFFF")

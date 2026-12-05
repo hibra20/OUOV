@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { force } from '../graph/force';
-import { arrange, nameOf, RELATIONS, TYPE_COLOURS, type Point, type View } from '../graph/model';
+import { arrange, nameOf, phrase, RELATIONS, TYPE_COLOURS, type Point, type View } from '../graph/model';
 import type { GraphEdge, GraphNode } from '../types';
 
 const PAINT: Record<number, string> = { 380: '#d62027', 220: '#008a45' };
@@ -156,19 +156,27 @@ export function GraphCanvas({ view, free, byType = false, selected, onSelect }: 
 
       context.font = '11px Manrope, Arial, sans-serif';
       context.fillStyle = '#252523';
-      const named = new Set<number>(visible.length <= CROWDED ? visible : joined.size <= 60 ? joined : []);
-      if (chosen >= 0) named.add(chosen);
+      // a name that would lie over another waits for zooming in or pointing at it; the choice always says its own
       const hovered = state.current.hover === null ? undefined : number.get(state.current.hover);
-      if (hovered !== undefined) named.add(hovered);
-      for (const i of named) context.fillText(nameOf(view.vertices[i].node), at[i].x + radiusOf(i) + 3, at[i].y + 3.5);
+      const asked = [chosen, hovered ?? -1].filter((i) => i >= 0);
+      const weight = (i: number) => joined.has(i) ? 0 : radiusOf(i) >= 6 ? 1 : 2;
+      const others = [...(visible.length <= CROWDED ? visible : joined.size <= 60 ? joined : [])].sort((a, b) => weight(a) - weight(b));
+      const taken: { left: number; right: number; y: number }[] = [];
+      for (const i of new Set([...asked, ...others])) {
+        const text = nameOf(view.vertices[i].node), left = at[i].x + radiusOf(i) + 3, y = at[i].y + 3.5;
+        const right = left + text.length * 5.8; // about the width of a letter at this size
+        if (!asked.includes(i) && taken.some((t) => left < t.right && right > t.left && Math.abs(y - t.y) < 12)) continue;
+        taken.push({ left, right, y });
+        context.fillText(text, left, y);
+      }
       // as in a graph database: the relations of the choice say what they are
       if (byType && strong.size <= 30) {
         context.fillStyle = '#756b5e';
         context.font = '9.5px Manrope, Arial, sans-serif';
         for (const n of strong) {
           const { a, b, link } = links[n];
-          const words = RELATIONS[link.kind as GraphEdge['kind']]?.[0];
-          if (words) context.fillText(words.toLocaleLowerCase('de'), (at[a].x + at[b].x) / 2 + 4, (at[a].y + at[b].y) / 2 - 2);
+          const kind = link.kind as GraphEdge['kind'];
+          if (kind in RELATIONS) context.fillText(phrase(kind), (at[a].x + at[b].x) / 2 + 4, (at[a].y + at[b].y) / 2 - 2);
         }
       }
     };

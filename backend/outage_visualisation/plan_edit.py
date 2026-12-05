@@ -440,15 +440,19 @@ def apply(workspace: Workspace, request: EditRequest) -> tuple[Plan, list[int]]:
         before, data = workspace.plan, stored[1]
         sheets = {s["name"]: s for s in _sheets(data, before)}
         _validate(request, sheets)
-        edited, added = _changed_workbook(data, request, sheets, before)
+        rewritten = bool(request.added or request.deleted or any(c.key not in AGREED for c in request.cells))
+        edited, added = _changed_workbook(data, request, sheets, before) if rewritten else (data, [])
         try:
-            try:
-                plan = read_plan(edited, before.filename, workspace.index, imported_at=datetime.now(TIMEZONE))
-            except PlanError as error:
-                raise Refused(error.issues, str(error)) from error
-            plan.imported_at = before.imported_at
-            if rejection(plan):
-                raise Refused(plan.issues, None if any(i.severity == "error" for i in plan.issues) else rejection(plan))
+            if rewritten:
+                try:
+                    plan = read_plan(edited, before.filename, workspace.index, imported_at=datetime.now(TIMEZONE))
+                except PlanError as error:
+                    raise Refused(error.issues, str(error)) from error
+                plan.imported_at = before.imported_at
+                if rejection(plan):
+                    raise Refused(plan.issues, None if any(i.severity == "error" for i in plan.issues) else rejection(plan))
+            else:  # only discussed dates: the reported rows stay, and so does what was read from them
+                plan = before.model_copy(deep=True)
             _agree(plan, request, sheets, before)
             _note_moved(plan, before, request.modified_by.strip(), request.comment.strip())
             if plan.row_order:

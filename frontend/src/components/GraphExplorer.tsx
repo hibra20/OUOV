@@ -120,6 +120,9 @@ export function GraphExplorer({ data, onShowOnMap, onShowRow }: {
         <div className="graph-area">
           {data.nodes.length ? <GraphCanvas view={view} free={arrangedFreely} byType={mode === 'struktur'} selected={selected} onSelect={select} />
             : <p className="note window-note">Aus dieser Datei lässt sich kein Graph bilden. Der Grund steht rechts.</p>}
+          {data.nodes.length > 0 && view.vertices.length === 0 && <p className="note graph-empty" role="status">{onlyWrong && !troubled.length
+            ? 'Nichts Auffälliges: Alle Verweise führen zu einem Ziel, und keine Meldung betrifft einen Knoten.'
+            : 'Alle Knoten sind ausgeblendet. Oben einen Knotentyp oder die Übersicht wieder einschalten.'}</p>}
           <p className="graph-legend">{mode === 'netz' && <><i className="v380" />380 kV <i className="v220" />220 kV <i className="other" />ohne Spannung </>}<i className="odd" />auffällig <i className="gone" />Verweis führt ins Leere</p>
         </div>
         <aside className="graph-details">

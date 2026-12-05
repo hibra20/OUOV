@@ -33,10 +33,12 @@ class _Window:
 def _check(view, server: Server, outcome: list) -> None:
     """Self test: the interface came up in the window."""
     try:
+        print("Selbsttest Fenster: warte auf die Oberfläche …", flush=True)
         deadline = time.monotonic() + 45
         while not server.page_seen and time.monotonic() < deadline:
             time.sleep(0.1)
         outcome.append(server.page_seen)
+        print(f"Selbsttest Fenster: Oberfläche {'geladen' if server.page_seen else 'nicht geladen'}; schließe Fenster …", flush=True)
     finally:
         view.destroy()
 
@@ -49,7 +51,7 @@ def run(workspace: Workspace, port: int = PORT, selftest: bool = False) -> bool:
     try:
         server.start()
         window.view = webview.create_window(TITLE, server.address, width=1440, height=900, min_size=(900, 600),
-                                            text_select=True, hidden=selftest)
+                                            text_select=True, focus=not selftest)
         storage = workspace.root / "fenster"  # what the web view remembers, the session token included
         storage.mkdir(mode=0o700, exist_ok=True)
         tighten(storage, 0o700)

@@ -115,6 +115,26 @@ def test_windows_gets_a_number_it_understands():
     assert load("build").numbers("1.2.1-dev.45") == "1.2.1.0"
 
 
+def test_windows_setup_uses_an_output_name_without_an_inline_directive(tmp_path, monkeypatch):
+    build = load("build")
+    build.DIST = tmp_path / "dist"
+    calls = []
+    monkeypatch.delenv("CI", raising=False)
+    monkeypatch.setattr(build, "inno_setup", lambda: "ISCC.exe")
+    monkeypatch.setattr(build, "run", lambda *args, **kwargs: calls.append(args))
+    target = build.setup(tmp_path / "app with spaces", "1.2.1-dev.45")
+    definitions = dict(str(arg)[2:].split("=", 1) for arg in calls[0][1:] if str(arg).startswith("/D"))
+    script = (RELEASE / "installer.iss").read_text(encoding="utf-8")
+    output = next(line.partition("=")[2] for line in script.splitlines() if line.startswith("OutputBaseFilename="))
+    assert output.startswith("{#") and output.endswith("}")
+    identifier = output[2:-1]
+    # #file is an inline directive that expects an expression, not a variable lookup.
+    assert identifier.casefold() != "file"
+    assert target.name == definitions[identifier] + ".exe"
+    assert definitions["Source"] == str(tmp_path / "app with spaces")
+    assert definitions["Version"] == "1.2.1-dev.45"
+
+
 @pytest.mark.skipif(sys.platform == "win32", reason="symbolic links need rights on Windows")
 def test_the_debian_package_installs_a_command_and_a_menu_entry(tmp_path):
     bundle = tmp_path / "bundle"

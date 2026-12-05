@@ -2,8 +2,39 @@
 
 import os
 import shutil
+import sys
+from types import SimpleNamespace
 
+import pytest
+
+import outage_visualisation
 from outage_visualisation import selftest
+
+
+@pytest.mark.parametrize("loaded", [True, False])
+def test_window_selftest_always_cancels_its_stack_dump_deadline(monkeypatch, loaded):
+    events = []
+
+    class Server:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def start(self):
+            pass
+
+        def stop(self):
+            pass
+
+    monkeypatch.setattr(selftest, "Server", Server)
+    monkeypatch.setattr(selftest, "_http", lambda server: None)
+    monkeypatch.setattr(selftest.faulthandler, "dump_traceback_later",
+                        lambda seconds, **kwargs: events.append((seconds, kwargs)))
+    monkeypatch.setattr(selftest.faulthandler, "cancel_dump_traceback_later", lambda: events.append("cancel"))
+    desktop = SimpleNamespace(run=lambda *a, **k: loaded)
+    monkeypatch.setattr(outage_visualisation, "desktop", desktop, raising=False)
+    monkeypatch.setitem(sys.modules, "outage_visualisation.desktop", desktop)
+    assert selftest.run(window=True) == (0 if loaded else 1)
+    assert events == [(90, {"exit": True}), "cancel"]
 
 
 def test_a_file_the_web_view_still_holds_does_not_fail_the_self_test(monkeypatch):

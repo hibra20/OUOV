@@ -45,6 +45,19 @@ function Chooser({ view, seen }: { view: View; seen?: (key: string | null) => vo
 const render = (node: React.ReactNode) => act(async () => root.render(node));
 const centre = { x: 400, y: 250 }; // without a layout the canvas counts as 800 × 500
 
+describe('names in the graph', () => {
+  const close: View = { vertices: [[0, 0, 0], [1, 1, 0], [2, 4000, 3000]].map(([n, x, y]) => ({ key: `v${n}`, node: station(n, x, y) })), links: [] };
+
+  it('does not write names over each other, and always writes the chosen one', async () => {
+    await render(<Chooser view={close} />);
+    expect(words.filter((w) => w === 'Werk 0' || w === 'Werk 1')).toHaveLength(1);
+    expect(words).toContain('Werk 2');
+    await act(async () => choose('v1'));
+    expect(words).toContain('Werk 1');
+    expect(words).not.toContain('Werk 0');
+  });
+});
+
 describe('drawing large graphs', () => {
   it('strokes links of one look together instead of one by one', async () => {
     await render(<Chooser view={large} />);

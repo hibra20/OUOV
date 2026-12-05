@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { api } from '../api';
 import type { EditorSheet, EditorView, Issue, Plan, PlanChanges, TableSheet } from '../types';
-import { IssueList } from './IssueList';
+import { IssueList, where } from './IssueList';
 import { Loaded } from './Loaded';
 import { SheetTable, type Editing, type Place } from './SheetTable';
 
@@ -137,6 +137,8 @@ function Editor({ view, draft, onDraft, onSaved, onRow, show }: Props & { view: 
   };
 
   const count = pending(draft);
+  // a reason that only repeats the headline is said once, with its place
+  const only = draft.refused?.issues.length === 1 && draft.refused.issues[0].message === draft.refused.message ? draft.refused.issues[0] : null;
   return (
     <div className="plan-editor">
       <div className="edit-bar">
@@ -152,7 +154,8 @@ function Editor({ view, draft, onDraft, onSaved, onRow, show }: Props & { view: 
       </div>
       {draft.refused && <div className="edit-refused" role="alert">
         <b>Nicht übernommen: {draft.refused.message}</b>
-        {draft.refused.issues.length > 0 && <IssueList issues={draft.refused.issues} onShow={goTo} />}
+        {only ? !!only.row && <button type="button" className="link" title="In der Tabelle zeigen" onClick={() => goTo(only)}>{where({ ...only, row: temporary(only.row) })}</button>
+          : draft.refused.issues.length > 0 && <IssueList issues={draft.refused.issues} onShow={goTo} compact />}
       </div>}
       <SheetTable sheets={sheets} issues={marks} edit={edit} onRow={onRow} show={wanted ?? show} />
     </div>

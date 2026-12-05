@@ -1,5 +1,5 @@
 ; The Windows setup program of GridHorizon (Inno Setup 6). Built by release/build.py, which
-; passes Version, Numbers, Source, Out, File and Icon.
+; passes Version, Numbers, Source, Out, OutputName and Icon.
 #define Name "GridHorizon"
 
 [Setup]
@@ -15,7 +15,7 @@ PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir={#Out}
-OutputBaseFilename={#File}
+OutputBaseFilename={#OutputName}
 SetupIconFile={#Icon}
 UninstallDisplayIcon={app}\{#Name}.exe
 Compression=lzma2

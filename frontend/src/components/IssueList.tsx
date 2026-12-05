@@ -36,7 +36,7 @@ export function Facts({ issue }: { issue: Issue }) {
   ))}</>;
 }
 
-export function IssueList({ issues, onShow }: { issues: Issue[]; onShow?: (issue: Issue) => void }) {
+export function IssueList({ issues, onShow, compact }: { issues: Issue[]; onShow?: (issue: Issue) => void; compact?: boolean }) {
   const [severity, setSeverity] = useState<'all' | 'error' | 'warning'>('all');
   const [query, setQuery] = useState('');
   const [limit, setLimit] = useState(STEP);
@@ -50,7 +50,7 @@ export function IssueList({ issues, onShow }: { issues: Issue[]; onShow?: (issue
   const choose = (next: typeof severity) => { setSeverity(next); setLimit(STEP); };
   return (
     <div className="issue-box">
-      <div className="issue-tools">
+      {!(compact && issues.length <= 5) && <div className="issue-tools">
         <div className="group" role="group" aria-label="Meldungen filtern">
           <button type="button" aria-pressed={severity === 'all'} onClick={() => choose('all')}>Alle {issues.length}</button>
           <button type="button" aria-pressed={severity === 'error'} onClick={() => choose('error')}>Fehler {errors}</button>
@@ -58,7 +58,7 @@ export function IssueList({ issues, onShow }: { issues: Issue[]; onShow?: (issue
         </div>
         <input type="search" placeholder="Meldungen durchsuchen" aria-label="Meldungen durchsuchen" value={query}
           onChange={(e) => { setQuery(e.target.value); setLimit(STEP); }} />
-      </div>
+      </div>}
       <ul className="issue-list">
         {found.slice(0, limit).map((issue, n) => (
           <li key={n} className={issue.severity}>

@@ -3,8 +3,10 @@ two columns beside them, and nothing is taken over that would not pass the impor
 
 from datetime import datetime
 
+import pytest
 from openpyxl import load_workbook
 
+from outage_visualisation import myop_excel, plan_edit
 from outage_visualisation.workspace import Workspace
 
 from .conftest import MEASURE_HEADER, fs, workbook
@@ -237,3 +239,42 @@ def test_typed_text_never_becomes_a_formula_and_formulas_are_not_overwritten(tmp
 
 def test_editing_needs_the_client_header(tmp_path):
     assert planned(tmp_path).post("/api/plan/edit", json={}).status_code == 403
+
+
+def test_only_discussed_dates_leave_the_reported_rows_unread(tmp_path, monkeypatch):
+    """Nothing in the reported rows changes then: they are not rewritten and checked a second time."""
+    client = planned(tmp_path)
+    view = table(client)
+
+    def forbidden(*_):
+        raise AssertionError("the reported rows were rewritten")
+    monkeypatch.setattr(plan_edit, "_changed_workbook", forbidden)
+    saved(client, view, cells=[(2, "Besprochen Beginn", "05.03.2027 07:00"), (2, "Besprochen Ende", "09.03.2027 18:00")])
+    assert value(table(client), 2, "Besprochen Beginn") == "05.03.2027 07:00"
+    assert value(table(client), 2, "Beginn") == value(view, 2, "Beginn")
+    assert next(m for m in Workspace(tmp_path).plan.measures if m.id == "FS-1").myop_start is not None  # read again
+
+
+def test_record_sheets_keep_their_look(tmp_path):
+    client = planned(tmp_path)
+    saved(client, table(client), cells=[(2, "Besprochen Beginn", "05.03.2027 07:00")])
+    book = load_workbook(tmp_path / "plan.xlsx")
+    history = book["MYOP Discussion History"]
+    assert all(c.font.b and c.font.name == "Arial" for c in history[1])
+    assert all((c.font.name, c.font.sz, c.font.b) == ("Arial", 11, False) for r in history.iter_rows(min_row=2) for c in r)
+    titles = [c.value for c in history[1]]
+    assert history.cell(2, titles.index("Meeting Date") + 1).number_format == "DD.MM.YYYY"
+
+
+def test_a_workbook_without_formulas_is_not_packed_again():
+    data = workbook([fs("FS-1")])
+    assert myop_excel._keep_formula_values(data, data) is data
+
+
+@pytest.mark.parametrize("sheet_xml, found", [
+    (b'<c r="A1"><f>1+1</f><v>2</v></c>', True), (b'<c r="A1"><f t="shared" si="0"/></c>', True),
+    (b'<x:c r="A1"><x:f>B1</x:f></x:c>', True), (b'<c r="A1" t="s"><v>0</v></c><font/><filter>', False),
+    ('<c><f>1</f></c>'.encode("utf-16"), True),
+])
+def test_formulas_are_noticed_however_the_sheet_is_written(sheet_xml, found):
+    assert myop_excel._may_hold_formulas(sheet_xml) is found

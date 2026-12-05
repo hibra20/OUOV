@@ -3,6 +3,7 @@ import type { Issue, TableSheet } from '../types';
 import { IssueList } from './IssueList';
 
 const ROW = 28;
+const HEAD = 30; // the column titles stay on top and take this much of the height
 const TALLEST = 8_000_000; // browsers cannot make a page much taller; longer sheets scroll faster instead
 const SCREEN = 600; // assumed until the height is known
 const collator = new Intl.Collator('de', { numeric: true, sensitivity: 'base' });
@@ -74,7 +75,7 @@ export function SheetTable({ sheets, issues, onRow, show, edit }: {
     return Math.min(340, Math.max(86, longest * 7 + 22));
   }), [sheet]);
 
-  const height = scroller.current?.clientHeight || SCREEN;
+  const height = Math.max(ROW, (scroller.current?.clientHeight || SCREEN) - HEAD);
   const full = rows.length * ROW;
   const content = Math.min(full, TALLEST);
   const scale = content > height && full > content ? (full - height) / (content - height) : 1;
@@ -102,22 +103,36 @@ export function SheetTable({ sheets, issues, onRow, show, edit }: {
     if (event.key !== 'Enter' && event.key !== 'Tab') return;
     event.preventDefault();
     commit();
-    // on to the next cell, as in Excel
-    const at = rows.findIndex(([number]) => number === typing.row);
-    const row = event.key === 'Enter' ? rows[at + (event.shiftKey ? -1 : 1)]?.[0] : typing.row;
-    const column = event.key === 'Tab' ? typing.column + (event.shiftKey ? -1 : 1) : typing.column;
-    if (event.key === 'Tab' && row !== undefined && column >= 0 && column < sheet!.headers.length) start(row, column);
-    else if (event.key === 'Enter' && row !== undefined && !edit!.locked(sheet!.name, row, column)) start(row, column);
+    // on to the next cell, as in Excel: Tab sideways past locked cells, Enter down
+    const step = event.shiftKey ? -1 : 1;
+    const open = (row: number, column: number) => !edit!.locked(sheet!.name, row, column);
+    if (event.key === 'Tab') {
+      let column = typing.column + step;
+      while (column >= 0 && column < sheet!.headers.length && !open(typing.row, column)) column += step;
+      if (column >= 0 && column < sheet!.headers.length) start(typing.row, column);
+    } else {
+      const row = rows[rows.findIndex(([number]) => number === typing.row) + step]?.[0];
+      if (row !== undefined && open(row, typing.column)) start(row, typing.column);
+    }
   };
+  /** Brings a row into the upper third. What counts is where the browser ends up: a sheet that fits cannot be scrolled. */
+  function scrollTo(position: number) {
+    scroller.current!.scrollTop = Math.max(0, position * ROW - height / 3) / scale;
+    setTop(scroller.current!.scrollTop);
+  }
+
+  // scrolled so far that the row being typed in is no longer drawn: take the text over
+  useEffect(() => {
+    if (typing && !visible.some(([number]) => number === typing.row)) commit();
+  }, [first]);
+
   // a message was chosen: bring its row into view
   useEffect(() => {
     if (!show || !sheet || sheet.name !== show.sheet) return;
     const position = rows.findIndex(([number]) => number === show.row);
     setSelected(show.row);
     if (position >= 0 && scroller.current) {
-      const target = Math.max(0, position * ROW - height / 3) / scale;
-      scroller.current.scrollTop = target;
-      setTop(target);
+      scrollTo(position);
     }
   }, [show, sheet?.name]);
 
@@ -125,9 +140,7 @@ export function SheetTable({ sheets, issues, onRow, show, edit }: {
   useEffect(() => {
     const position = rows.findIndex(([number]) => number === reveal);
     if (reveal === null || position < 0 || !scroller.current) return;
-    const target = Math.max(0, position * ROW - height / 3) / scale;
-    scroller.current.scrollTop = target;
-    setTop(target);
+    scrollTo(position);
     setReveal(null);
   }, [reveal, rows]);
 
@@ -135,6 +148,9 @@ export function SheetTable({ sheets, issues, onRow, show, edit }: {
   const first_width = edit ? 92 : 58;
   const columns = `${first_width}px ${widths.map((w) => `${w}px`).join(' ')}`;
   const width = first_width + widths.reduce((a, b) => a + b, 0);
+  // row number and first column stay in view while scrolling sideways, unless that column is very wide
+  const frozen = widths[0] <= 220;
+  const pinned = { left: first_width };
   const above = marked?.get(1) ?? [];
   const wrong = (number: number) => {
     const found = new Map<number, string[]>();
@@ -164,11 +180,13 @@ export function SheetTable({ sheets, issues, onRow, show, edit }: {
         {edit && <button type="button" onClick={() => { commit(); setReveal(edit.add(sheet.name)); }}>Zeile hinzufügen</button>}
       </div>
       {above.length > 0 && <div className="sheet-above">{above.map((i, n) => <p key={n} className={i.severity === 'error' ? 'missing' : ''}>Zeile 1: {i.message}{i.fix ? ` ${i.fix}` : ''}</p>)}</div>}
-      <div className="sheet-scroll" ref={scroller} onScroll={(e) => { if (typing) commit(); setTop(e.currentTarget.scrollTop); }}>
+      <div className="sheet-scroll" ref={scroller} onScroll={(e) => setTop(e.currentTarget.scrollTop)}
+        style={{ scrollPaddingTop: HEAD, scrollPaddingLeft: frozen ? first_width + widths[0] : first_width }}>
         <div className="sheet-head" style={{ gridTemplateColumns: columns, width }}>
-          <button type="button" onClick={() => { setSort(null); restart(); }} title="Reihenfolge der Datei">Zeile</button>
+          <button type="button" className="frozen" onClick={() => { setSort(null); restart(); }} title="Reihenfolge der Datei">Zeile</button>
           {sheet.headers.map((header, column) => (
             <button type="button" key={column} title={`Spalte ${letters(column)} · sortieren`}
+              className={frozen && column === 0 ? 'frozen' : undefined} style={frozen && column === 0 ? pinned : undefined}
               onClick={() => { setSort((s) => ({ column, down: s?.column === column ? !s.down : false })); restart(); }}>
               {header || `(${letters(column)})`}{sort?.column === column ? sort.down ? ' ▼' : ' ▲' : ''}
             </button>
@@ -182,7 +200,7 @@ export function SheetTable({ sheets, issues, onRow, show, edit }: {
               return (
                 <div key={number} data-row={number} className={`sheet-row${found ? ` marked ${worst}` : ''}${selected === number ? ' selected' : ''}${edit?.deleted(sheet.name, number) ? ' gone' : ''}${number < 0 ? ' new' : ''}`}
                   style={{ gridTemplateColumns: columns }} onClick={edit ? undefined : () => { setSelected(number); onRow?.(sheet.name, number); }}>
-                  <span className="sheet-number" title={found ? [...found.values()].flat().join('\n') : undefined}>
+                  <span className="sheet-number frozen" title={found ? [...found.values()].flat().join('\n') : undefined}>
                     {edit ? <>
                       <button type="button" className="sheet-delete" onClick={() => { setTyping(null); edit.toggleDelete(sheet.name, number); }}
                         aria-label={`Zeile ${named(number)} ${edit.deleted(sheet.name, number) ? 'behalten' : 'löschen'}`}
@@ -196,7 +214,7 @@ export function SheetTable({ sheets, issues, onRow, show, edit }: {
                     const active = typing?.sheet === sheet.name && typing.row === number && typing.column === column;
                     const locked = edit?.locked(sheet.name, number, column);
                     return (
-                      <span key={column} data-column={column} className={`sheet-cell${found?.has(column) ? ` ${worst}` : ''}${locked ? ' locked' : ''}${edit?.changed(sheet.name, number, column) ? ' changed' : ''}`}
+                      <span key={column} data-column={column} style={frozen && column === 0 ? pinned : undefined} className={`sheet-cell${frozen && column === 0 ? ' frozen' : ''}${found?.has(column) ? ` ${worst}` : ''}${locked ? ' locked' : ''}${edit?.changed(sheet.name, number, column) ? ' changed' : ''}`}
                         title={found?.has(column) ? found.get(column)!.join('\n') : locked ?? cell}
                         onClick={edit && !active ? () => start(number, column) : undefined}>
                         {active ? <input className="sheet-input" autoFocus value={typing.text} aria-label={`${sheet.headers[column]}, Zeile ${named(number)}`}
@@ -211,7 +229,7 @@ export function SheetTable({ sheets, issues, onRow, show, edit }: {
         </div>
       </div>
       {hint && <p className="sheet-hint" role="status">{hint}</p>}
-      {selected !== null && marked?.has(selected) && <div className="sheet-messages"><IssueList key={`${sheet.name}:${selected}`} issues={marked.get(selected)!} /></div>}
+      {selected !== null && marked?.has(selected) && <div className="sheet-messages"><IssueList key={`${sheet.name}:${selected}`} issues={marked.get(selected)!} compact /></div>}
     </div>
   );
 }

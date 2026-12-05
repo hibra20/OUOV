@@ -313,7 +313,7 @@ def setup(bundle: Path, release: str) -> Path:
     DIST.mkdir(parents=True, exist_ok=True)
     name = f"{NAME}-{release}-windows-setup"
     run(inno_setup(), f"/DVersion={release}", f"/DNumbers={numbers(release)}", f"/DSource={bundle}",
-        f"/DOut={DIST}", f"/DFile={name}", f"/DIcon={ICONS / 'gridhorizon.ico'}", ROOT / "release" / "installer.iss")
+        f"/DOut={DIST}", f"/DOutputName={name}", f"/DIcon={ICONS / 'gridhorizon.ico'}", ROOT / "release" / "installer.iss")
     target = DIST / f"{name}.exe"
     if os.environ.get("CI"):  # never on somebody's own computer: this really installs
         installed = BUILD / "installed"

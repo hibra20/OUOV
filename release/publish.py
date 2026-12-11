@@ -1,8 +1,8 @@
 """Local release without GitHub Actions.
 
 Runs the tests, commits pending work, counts the version up, tags, builds the packages this
-computer can build, pushes to origin and publishes the files as a GitHub release in a
-separate repository.
+computer can build, pushes to origin and publishes the files as a GitHub release of the
+same repository.
 
     python release/publish.py                          preview only, nothing is changed
     python release/publish.py --publish                release of the next patch version
@@ -12,7 +12,7 @@ separate repository.
     python release/publish.py --publish --commit "Describe the pending changes" --draft
 
 Run it inside the build environment (Python 3.13, pip install -c release/constraints.txt
-"./backend[desktop]" pyinstaller). Releases repository: OUOV_RELEASES_REPO or --repo.
+"./backend[desktop]" pyinstaller). Release repository: OUOV_RELEASES_REPO or --repo (default: the repository itself).
 Windows packages need Windows, the Debian package needs Linux; upload those afterwards with
 `gh release upload vX.Y.Z dist/<file> --repo OWNER/REPO`.
 """
@@ -34,7 +34,7 @@ DIST = ROOT / "dist"
 VERSION_FILE = ROOT / "backend" / "outage_visualisation" / "__init__.py"
 NOTES = ROOT / "release" / "RELEASE-NOTES.md"
 NAME = "GridHorizon"
-DEFAULT_REPO = "hibra20/OUOV-releases"
+DEFAULT_REPO = "hibra20/OUOV"
 NPM = "npm.cmd" if os.name == "nt" else "npm"
 
 

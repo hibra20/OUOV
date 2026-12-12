@@ -57,7 +57,7 @@ export function networkView(data: GraphData): View {
   const links: Link[] = [];
   for (const [section, { von, nach }] of ends) {
     if (!von || !nach) continue;
-    const a = place(von), b = place(nach), of = circuit.get(section) ?? null;
+    const a = place(von), b = place(nach), of = circuit.get(section) ?? (nodes.get(section)?.type === 'SK' ? section : null);
     used.add(a); used.add(b);
     links.push({ a, b, kind: 'leitung', via: section, circuit: of, voltage: nodes.get(section)?.voltage ?? (of ? nodes.get(of)?.voltage ?? null : null) });
   }

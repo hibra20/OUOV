@@ -25,7 +25,8 @@ def test_load_map_and_plan_and_compute_a_view(client):
     assert client.get("/api/map").status_code == 404
     assert upload(client, "/api/plan", "p.xlsx", demo_plan()).status_code == 422  # no map yet
     loaded = upload(client, "/api/map", "netz.svg", demo_map()).json()
-    assert loaded["title"].startswith("Beispielnetz") and len(loaded["elements"]) > 40
+    assert loaded["title"].startswith("Beispielnetz")
+    assert {f"SK-380-DEMO0003_B{i}" for i in (1, 2, 3)} <= {e["code"] for e in loaded["elements"]}
     plan = upload(client, "/api/plan", "p.xlsx", demo_plan()).json()
     assert len(plan["measures"]) == 8 and plan["issues"] == []
     scene = client.post("/api/scene", json={"start": "2027-04-06", "end": "2027-04-06"}, headers=CLIENT).json()

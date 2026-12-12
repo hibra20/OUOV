@@ -199,10 +199,10 @@ def _warnings(structure: Structure) -> Iterator[tuple[Optional[str], Issue]]:
                     expected="data-circuit = id der Gruppe des Stromkreises (SK)",
                     fix=f'data-circuit="{right.get("id")}" eintragen.' if right
                     else "Die id des Stromkreises eintragen.")
-        if kind == "SKZ":
+        if kind in ("SK", "SKZ"):
             ends = [(side, item.get(side)) for side in ("data-from", "data-to")]
             absent = [side for side, value in ends if not value]
-            if absent:
+            if absent and kind == "SKZ":
                 yield item.key, warning(
                     f"Abschnitt {name!r} ist ohne {' und '.join(absent)}: diese Verbindung fehlt im Netz.",
                     item.node, name, expected="data-code der Sammelschiene (SS), VS, KUE oder END",
@@ -326,6 +326,7 @@ def graph(data: bytes) -> dict:
             about.setdefault(item.key, []).append(issue.message)
     nodes, edges = [], []
     ghosts: dict[str, str] = {}
+    junctions: dict[str, str] = {}
 
     def ghost(value: str) -> str:
         if value not in ghosts:
@@ -357,9 +358,20 @@ def graph(data: bytes) -> dict:
             edges.append({"source": item.key, "target": item.parent.key, "kind": "teil"})
         if item.get("data-circuit") and item.get("data-type") != "SK":
             edge(item, item.get("data-circuit"), structure.by_id, "stromkreis")
-        if item.get("data-type") == "SKZ":
+        if item.get("data-type") in ("SK", "SKZ"):
             edge(item, item.get("data-from"), structure.by_code, "von")
             edge(item, item.get("data-to"), structure.by_code, "nach")
+        junction = item.get("data-junction") if item.get("data-type") == "SK" else ""
+        if junction:
+            if junction not in junctions:
+                key = junctions[junction] = f"junction:{junction}"
+                circle = next((n for n in item.node.walk() if n.tag == "circle"
+                               and n.attributes.get("data-symbol") == "junction"), None)
+                point = _coordinates(circle)[0] if circle is not None else (None, None)
+                nodes.append({"key": key, "id": None, "type": "VS", "code": junction, "name": junction,
+                              "voltage": voltage, "line": None, "x": point[0], "y": point[1], "state": "ok",
+                              "attributes": {"data-junction": junction}, "problems": []})
+            edges.append({"source": item.key, "target": junctions[junction], "kind": "nach"})
     title = next((i for i in structure.root.children if i.tag == "title"), None)
     return {"title": _text(data) if title else "", "nodes": nodes, "edges": edges,
             "problems": [i.model_dump() for i in [*errors, *(issue for _, issue in found)]]}

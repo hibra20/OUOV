@@ -97,6 +97,9 @@ zeigt, wie man sie umbaut.
 | `data-parent` | Bei räumlich getrennt gezeichneten Kindobjekten | **`id` des fachlichen Elternobjekts**. Ergänzt die Zugehörigkeit, wenn das Kind in einer anderen Kategorie liegt. Etwa `TR`/`SS` → `UA`, `SKZ` → `SK`/`BEIN`. Unbekannte Eltern, Kreise und Widersprüche zu einer echten Betriebsmittel-Verschachtelung werden abgewiesen. |
 | `data-from`, `data-to` | `SKZ`, für Netzbeziehungen setzen | **`data-code` der SS bzw. von VS, KUE oder END**. Keine UA-/TR-ID und keine bloße Bildkoordinate. |
 | `data-conductor` | `SKZ`, für Artfilter setzen | `overhead` oder `cable`. Strichelung allein setzt keinen Kabelstatus. |
+| `data-conductor` auf Vektoren | Direkt gezeichnete Beine, für Artfilter setzen | `overhead` oder `cable` je Leitungsvektor; keine eigene Betriebsmittel-ID nötig. |
+| `data-junction` | Eigenständige Dreibein-/Vierbein-Beine (`SK`), optional | Gleicher Verbindungsschlüssel auf den beteiligten Beinen für den Netzgraphen, keine SVG-ID. `data-from` nennt jeweils den äußeren SS-Code. |
+| `data-symbol` | Reine Kreis-/Übergangsvektoren eines Beins, optional | `junction` oder `transition`, damit die vorhandenen Symbolfilter diese Zeichnung schalten. |
 | `data-uuid` | Betriebsmittel, optional | Zusätzlicher exakter Excel-Zuordnungsschlüssel; die UUID ohne führenden Unterstrich. |
 | `data-alias` | Betriebsmittel, optional | Frühere id vor dem Umbau, wenn sie vom Code abweicht. Alte Pläne finden das Betriebsmittel damit weiterhin. |
 | `data-operator` | `UA` und `SK`, optional | Betreibername; mehrere Betreiber mit Semikolon. Wird an untergeordnete Teile vererbt. |
@@ -330,8 +333,9 @@ flowchart TD
     SK --> N["dazu VS, KUE, END"]
 ```
 
-Der Stromkreis selbst enthält keine Linien; die liegen in den Abschnitten. Spannung und Betreiber vererbt er
-an alles darin. Zwei Stromkreise gleicher Spannung zwischen denselben zwei Anlagen gelten als parallel.
+Ein Stromkreis kann seine benannten Leitungsvektoren direkt enthalten. Bei einer Unterteilung in einzeln
+planbare Abschnitte liegen sie in SKZ-Gruppen; Spannung und Betreiber werden dann vererbt. Zwei Stromkreise
+gleicher Spannung zwischen denselben zwei Anlagen gelten als parallel.
 
 ```xml
 <g id="SK-380-0001" data-type="SK" data-code="SK-380-0001" data-name="A – B" data-voltage="380" data-operator="Netz AG">
@@ -358,32 +362,52 @@ flowchart TD
 `data-conductor` steuert das Ein- und Ausblenden von Freileitungen und Kabeln. Die Strichelung allein tut das
 nicht.
 
-### 5.6 BEIN, Dreibein und Vierbein
+### 5.6 Dreibein und Vierbein: jedes Bein ein eigenes Betriebsmittel
 
-Ein Dreibein ist ein Stromkreis mit drei Bein-Gruppen und einer virtuellen Station in der Mitte. Jedes Bein
-lässt sich einzeln freischalten. Ein Vierbein hat ein Bein mehr.
+Die drei Beine liegen gleichrangig im selben LK. Jedes Bein hat genau eine Betriebsmittel-ID und wird
+einzeln geplant, ausgewählt, gefiltert und hervorgehoben. Kreis und Leitungsvektoren liegen direkt darin,
+ohne eigene IDs oder weitere Betriebsmittelgruppen. Ein Vierbein hat entsprechend vier solche Objekte.
+Das aktuelle [Beispielnetz](../beispiele/beispielnetz.svg) zeigt diese Struktur unter `LK1`.
 
-```mermaid
-flowchart TD
-    SK["g SK-380-0002"] --> B1["g BEIN SK-380-0002_B1"]
-    SK --> B2["g BEIN SK-380-0002_B2"]
-    SK --> B3["g BEIN SK-380-0002_B3"]
-    SK --> VS["g VS-0001"]
-    B1 --> Z1["g SKZ 0002/1<br/>SS A nach VS"]
-    B2 --> Z2["g SKZ 0002/2<br/>VS nach SS B"]
-    B3 --> Z3["g SKZ 0002/3<br/>VS nach KUE"]
-    B3 --> Z4["g SKZ 0002/4<br/>KUE nach SS C, Kabel"]
-    B3 --> K["g KUE-0001"]
+```text
+LK1
+├── _UUID-Bein1  data-type="SK", eigener Code
+│   ├── .380kV  circle
+│   └── .380kV  path
+├── _UUID-Bein2  data-type="SK", eigener Code
+│   ├── .380kV  circle
+│   └── .380kV  path
+└── _UUID-Bein3  data-type="SK", eigener Code
+    ├── .380kV  circle
+    ├── .380kV  path (Freileitung)
+    └── .380kV  path (Kabel, falls vorhanden)
 ```
+
+Jedes Bein ist fachlich eigenständig und verwendet deshalb `data-type="SK"`; es braucht keinen gemeinsamen
+SK-Elternknoten und keine zusätzlichen SKZ-, BEIN- oder VS-IDs. Spannung, Name und Betreiber stehen auf
+jedem Bein. Die Vektornamen entsprechen der jeweiligen Spannung, etwa `.220kV` oder `.110kV`.
+110/52 kV bleiben gemäß Abschnitt 0.2 reine Zeichnung, ohne Planungsattribute.
 
 ```xml
-<g id="SK-380-0002_B1" data-type="BEIN" data-code="SK-380-0002_B1" data-circuit="SK-380-0002">
-  <g id="SK-380-0002_1" data-type="SKZ" data-code="SK-380-0002/1" data-circuit="SK-380-0002"
-     data-conductor="overhead" data-from="SS-0001-380" data-to="VS-0001">
-    <path d="M260 140 L284 164 L284 248 L296 260 L440 260" stroke="#D62027" stroke-width="3"/>
-  </g>
+<g id="_eb65879e-31eb-5408-a0eb-fea80b77fe92" data-type="SK" data-code="SK-380-0002_B1"
+   data-name="Bein 1 nach Station A" data-voltage="380" data-operator="Netz AG"
+   data-from="SS-0001-380" data-junction="DREIBEIN-0002">
+  <circle data-name=".380kV" data-symbol="junction" cx="440" cy="260" r="8" fill="#D62027"/>
+  <path data-name=".380kV" data-conductor="overhead"
+        d="M260 140 L284 164 L284 248 L296 260 L440 260" fill="none" stroke="#D62027" stroke-width="3"/>
 </g>
 ```
+
+`data-from` nennt die Sammelschiene am äußeren Ende. Der gleiche freie Schlüssel in `data-junction`
+verbindet die Beine im Netzgraphen; er ist keine weitere SVG- oder Betriebsmittel-ID. Die Kreise dürfen
+an derselben Stelle liegen. `data-symbol="junction"` bzw. `"transition"` bindet reine Kreis- oder
+Kabelübergangszeichnung an die vorhandenen Anzeigefilter. Bei gemischten Beinen steht `data-conductor`
+auf jedem Leitungsvektor, damit Freileitung und Kabel getrennt ausgeblendet werden können.
+
+Die ältere Verschachtelung SK → BEIN → SKZ mit eigenständigen VS/KUE bleibt ladbar. Sie wird beim
+Konvertieren nicht ungefragt zusammengelegt: Pläne können diese alten IDs einzeln referenzieren.
+Beim Wechsel zur eigenständigen Darstellung werden ganze Dreibein-Maßnahmen auf die gewünschten
+Beine verteilt; eine frühere gemeinsame Stromkreis-ID wird nicht willkürlich einem einzelnen Bein zugeordnet.
 
 ### 5.7 VS, virtuelle Station (Verzweigungspunkt)
 

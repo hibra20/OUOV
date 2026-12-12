@@ -600,8 +600,6 @@ class _Sorter:
             name = f"{category.voltage}kV"
             if _local(node.tag) in _SHAPES:
                 node.attrib.update({"data-name": f".{name}", "data-part": kind})
-                if not node.get("id"):
-                    node.set(_PENDING, "")
                 return node
         elif kind == "substation":
             name = "substation-small" if "small" in given.lower() else "substation-large"

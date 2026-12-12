@@ -14,6 +14,22 @@ const data: GraphData = {
 };
 
 describe('views of a map graph', () => {
+  it('joins three independent legs to a shared schematic junction without a parent circuit', () => {
+    const graph: GraphData = { title: '', problems: [],
+      nodes: [node('V', 'VS', { id: null }), ...[1, 2, 3].flatMap((n) => [
+        node(`S${n}`, 'UA'), node(`B${n}`, 'SK', { voltage: 380 }),
+      ])],
+      edges: [1, 2, 3].flatMap((n) => [
+        { source: `B${n}`, target: `S${n}`, kind: 'von' },
+        { source: `B${n}`, target: 'V', kind: 'nach' },
+      ]),
+    };
+    const view = networkView(graph);
+    expect(view.links.map((l) => [l.a, l.b, l.via, l.circuit, l.voltage])).toEqual(
+      [1, 2, 3].map((n) => [`S${n}`, 'V', `B${n}`, `B${n}`, 380]));
+    expect(view.vertices.map((v) => v.key).sort()).toEqual(['S1', 'S2', 'S3', 'V']);
+  });
+
   it('joins stations and nodes by the sections between them', () => {
     const view = networkView(data);
     expect(view.vertices.map((v) => v.key).sort()).toEqual(['A', 'B', 'C', 'V']);

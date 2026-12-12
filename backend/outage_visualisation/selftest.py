@@ -67,7 +67,8 @@ def _http(server: Server) -> None:
     check(len(ask("GET", script)[0]) > 10_000, "the interface script is missing")
     client = {"X-Outage-Visualisation-Client": "selftest"}
     loaded = json.loads(ask("POST", "/api/demo", **client)[0])
-    check(len(loaded["elements"]) > 40, "the example map is incomplete")
+    check({f"SK-380-DEMO0003_B{i}" for i in (1, 2, 3)} <= {e["code"] for e in loaded["elements"]},
+          "the example map is missing an independent leg")
     view = json.dumps({"start": "2027-04-06", "end": "2027-04-06"}).encode()
     scene = json.loads(ask("POST", "/api/scene", view, **client, **{"Content-Type": "application/json"})[0])
     check(scene["highlights"], "nothing highlighted")

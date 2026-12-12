@@ -493,6 +493,33 @@ def test_containers_beside_each_other_stay_apart():
 
 
 ROOT = Path(__file__).resolve().parents[2]
+def test_demo_legs_are_three_independent_equipment_groups_in_one_lk():
+    from outage_visualisation.demo import demo_map
+    from outage_visualisation.svg_structure import graph, warnings
+
+    data = demo_map()
+    root = ET.fromstring(data)
+    lk = layer(root, "Netzkarte-Netz1-SVG", "Leitungen 380", "LK1")
+    assert len(lk) == 3
+    legacy = ET.fromstring(GOOD)
+    for number, leg in enumerate(lk, 1):
+        code = f"SK-380-DEMO0003_B{number}"
+        assert leg.get("data-code") == code and leg.get("data-type") == "SK"
+        assert leg.get("id") == equipment(legacy, code).get("id")
+        assert not any(e.get("data-type") or UUID.fullmatch(e.get("id", "")) for e in leg.iter() if e is not leg)
+        assert not any(e.get("id") for e in leg if e.tag in (f"{NS}path", f"{NS}circle"))
+        assert leg.find(f"{NS}circle") is not None and leg.find(f"{NS}path") is not None
+    assert check(data) == [] and warnings(data) == []
+    assert restructure(data).svg == data
+    _, index = load_map(data)
+    assert all(index.elements[e.get("id")].parent is None for e in lk)
+    assert not any(e.code == "SK-380-DEMO0003" for e in index.elements.values())
+    network = graph(data)
+    junctions = [n for n in network["nodes"] if n["attributes"].get("data-junction") and n["id"] is None]
+    assert len(junctions) == 1 and not junctions[0]["problems"]
+    assert len([e for e in network["edges"] if e["target"] == junctions[0]["key"]]) == 3
+
+
 HANDED_OUT = ["beispiele/beispielnetz.svg", "docs/figma-netzkarte.svg", "docs/karten-vorlage.svg",
               "betriebsmittel-bibliothek.svg"]
 
@@ -513,7 +540,9 @@ def test_every_map_that_comes_with_the_program_follows_the_tree(path, newline):
 @pytest.mark.parametrize("newline", [b"\n", b"\r\n"], ids=["LF", "CRLF"])
 def test_the_example_network_is_the_one_the_program_makes(newline):
     data = (ROOT / "beispiele/beispielnetz.svg").read_bytes().replace(b"\r\n", b"\n").replace(b"\n", newline)
-    assert data.replace(b"\r\n", b"\n") == GOOD
+    from outage_visualisation.demo import demo_map
+
+    assert data.replace(b"\r\n", b"\n") == demo_map()
 
 
 def test_the_template_of_a_sorted_map_holds_readable_codes_not_uuids():

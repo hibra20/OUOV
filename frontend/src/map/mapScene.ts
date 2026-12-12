@@ -332,6 +332,10 @@ export interface DrawOptions {
   filtered: string[]; // switched off in the visibility settings
   stationNames: boolean;
   lineNames: boolean; // names of circuits and junctions
+  overhead?: boolean;
+  cable?: boolean;
+  junctions?: boolean;
+  transitions?: boolean;
 }
 
 function switchNames(svg: Element, options: DrawOptions) {
@@ -351,6 +355,14 @@ export function applyScene(svg: Element, scene: Scene | null, options: DrawOptio
   layer.removeAttribute('filter');
   restore(svg);
   hide(svg, options.filtered, false); // first: switched off wins over faded
+  for (const shape of svg.querySelectorAll('[data-conductor],[data-symbol]')) {
+    const conductor = shape.getAttribute('data-conductor');
+    const symbol = shape.getAttribute('data-symbol');
+    if ((conductor === 'overhead' && options.overhead === false) ||
+        (conductor === 'cable' && options.cable === false) ||
+        (symbol === 'junction' && options.junctions === false) ||
+        (symbol === 'transition' && options.transitions === false)) conceal(shape, false);
+  }
   switchNames(svg, options);
   hide(svg, [...(scene?.hidden.map((h) => h.element_id) ?? []), ...options.manuallyHidden], options.ghost);
   grey(svg, scene?.absent.map((a) => a.element_id) ?? []);

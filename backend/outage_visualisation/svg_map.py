@@ -42,7 +42,7 @@ _RENDERER_ID = "outage-visualisation-"
 _PLAIN_PAINT = re.compile(r"#[0-9a-f]{3,8}|[a-z]+|(rgb|hsl)a?\([\d\s.,%]+\)|url\(#[\w.-]+\)", re.IGNORECASE)
 # attributes the program uses to find equipment; a line break or the like has no place there
 _REFERENCES = ("id", "data-for", "data-parent", "data-code", "data-uuid",
-               "data-circuit", "data-from", "data-to", "data-type", "data-alias")
+               "data-circuit", "data-from", "data-to", "data-type", "data-alias", "data-junction")
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 _MAX_DEPTH = 1000  # containers nest freely; a browser draws a few thousand levels at most
 _SHAPES = {"path", "line", "circle", "ellipse", "rect", "polygon", "polyline"}
@@ -331,7 +331,7 @@ def _index(root: ET.Element, problems: _Problems) -> tuple[dict[str, Element], d
                     drawn=any(_local(e.tag) in _SHAPES for e in node.iter()),
                 )
                 raw[identifier] = dict(node.attrib)
-                if node.get("data-type") == "SKZ":
+                if node.get("data-type") in ("SK", "SKZ"):
                     ends[identifier] = [v for v in (node.get("data-from"), node.get("data-to")) if v]
             parent = identifier
         for child in node:

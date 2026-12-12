@@ -123,6 +123,47 @@ describe('voltage vectors', () => {
   });
 });
 
+describe('independent legs in one LK', () => {
+  const drawing = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100"><g id="LK1">
+    ${[1, 2, 3].map((n) => `<g id="leg${n}" data-type="SK" data-code="B${n}">
+      <circle data-name=".380kV" data-symbol="junction" cx="100" cy="50" r="8" fill="#D62027"/>
+      <path data-name=".380kV" data-conductor="overhead" d="M${n * 20} 10 L100 50" stroke="#D62027" stroke-width="3"/>
+      ${n === 3 ? '<path data-name=".380kV" data-conductor="cable" d="M100 50 L160 90" stroke="#D62027" stroke-width="3" stroke-dasharray="8 5"/>' : ''}
+    </g>`).join('')}</g></svg>`;
+
+  it.each(['FS', 'ABN', 'IBN', 'PROJECT'] as const)('handles %s for one leg independently', (kind) => {
+    const svg = createMap(drawing);
+    applyScene(svg, scene({ highlights: [{ element_id: 'leg2', rings: [ring(kind, '#F59E0B')] }] }), options);
+    const layer = byId(svg, kind === 'ABN' ? 'outage-visualisation-abn' : 'highlights')!;
+    expect(layer.querySelectorAll('circle')).toHaveLength(1);
+    expect(layer.querySelectorAll('path')).toHaveLength(1);
+    expect(layer.querySelector('path')!.getAttribute('d')).toBe('M40 10 L100 50');
+    expect(equipmentAt(svg, byId(svg, 'leg2')!.querySelector('circle'))).toBe('leg2');
+    drawSelection(svg, 'leg2');
+    expect(byId(svg, 'outage-visualisation-selection')!.querySelectorAll('circle,path')).toHaveLength(2);
+    expect(exportSvg(svg).text).toContain(`data-kind="${kind}"`);
+    applyScene(svg, scene({ hidden: [{ element_id: 'leg2', reason: 'decommissioned', measure_id: 'm', since: '' }] }), options);
+    expect(byId(svg, 'leg2')!.getAttribute('display')).toBe('none');
+    expect(byId(svg, 'leg1')!.hasAttribute('display')).toBe(false);
+    expect(byId(svg, 'leg3')!.hasAttribute('display')).toBe(false);
+  });
+
+  it('filters individual cable, overhead and circle vectors and restores them', () => {
+    const svg = createMap(drawing);
+    const view = scene({ highlights: [{ element_id: 'leg3', rings: [ring('FS', '#F59E0B')] }] });
+    applyScene(svg, view, { ...options, cable: false, junctions: false });
+    expect(byId(svg, 'leg3')!.querySelector('[data-conductor="cable"]')!.getAttribute('display')).toBe('none');
+    expect(byId(svg, 'leg3')!.querySelector('circle')!.getAttribute('display')).toBe('none');
+    expect(byId(svg, 'highlights')!.querySelectorAll('path')).toHaveLength(1);
+    expect(byId(svg, 'highlights')!.querySelector('circle')).toBeNull();
+    applyScene(svg, view, { ...options, overhead: false });
+    expect(byId(svg, 'highlights')!.querySelector('path')!.getAttribute('d')).toBe('M100 50 L160 90');
+    applyScene(svg, view, options);
+    expect(svg.querySelectorAll('#LK1 [display="none"]')).toHaveLength(0);
+    expect(byId(svg, 'highlights')!.querySelectorAll('path')).toHaveLength(2);
+  });
+});
+
 describe('ABN emphasis', () => {
   const abn = scene({ highlights: [{ element_id: 'line', rings: [ring('ABN', '#D6249F'), ring('PROJECT', '#7C3AED')] }] });
   const drawing = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 200" data-line-width="3">

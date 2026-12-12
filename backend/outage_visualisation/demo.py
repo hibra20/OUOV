@@ -6,9 +6,11 @@ real maps: busbars horizontal, ports at 45 degrees, a forked circuit with one gr
 
 from __future__ import annotations
 
+import io
 from datetime import datetime
 from xml.sax.saxutils import escape, quoteattr
 
+from openpyxl import load_workbook
 from .excel import write_workbook
 from .figma_tree import restructure
 from .model import TIMEZONE, Measure, Project, Target
@@ -121,20 +123,25 @@ def _text(x, y, content: str, size: int, code: str | None = None, colour: str = 
     return f'<text x="{x}" y="{y + 0.8 * size:g}" font-size="{size}" fill="{colour}"{weight}{target}>{escape(content)}</text>'
 
 
-def _node(code: str, circuit: str) -> str:
+def _node(code: str, circuit: str, *, drawing_only: bool = False) -> str:
     kind, volt, (x, y) = NODES[code]
     shape = (f'<circle cx="{x}" cy="{y}" r="8" fill="{_PAINT[volt]}"/>' if kind == "VS" else
              f'<path d="M{x} {y - 7} L{x + 7} {y} L{x} {y + 7} L{x - 7} {y} Z" fill="#FFFFFF" stroke="{_PAINT[volt]}" '
              f'stroke-width="{_LINE}"/><line x1="{x}" y1="{y - 5}" x2="{x}" y2="{y + 5}" stroke="{_PAINT[volt]}" stroke-width="2"/>')
+    if drawing_only:
+        symbol = "junction" if kind == "VS" else "transition"
+        return shape.replace("<circle ", f'<circle data-symbol="{symbol}" data-name=".{volt}kV" ').replace(
+            "<path ", f'<path data-symbol="{symbol}" data-name=".{volt}kV" ').replace(
+            "<line ", f'<line data-symbol="{symbol}" data-name=".{volt}kV" ')
     return _group(code, "node", kind, circuit=circuit, voltage=volt) + shape + "</g>"
 
 
 def demo_map() -> bytes:
     """The network in the Figma layer tree, as it is handed out."""
-    return restructure(drawing()).svg
+    return restructure(drawing(independent_legs=True)).svg
 
 
-def drawing() -> bytes:
+def drawing(*, independent_legs: bool = False) -> bytes:
     """The network as drawn, before it is sorted into the layer tree; ids read as codes."""
     out = [f'<svg xmlns="{SVG_NS}" viewBox="0 0 1560 1090" width="1560" height="1090" '
            'font-family="Inter, Helvetica, Arial, sans-serif" data-schema="gridplanner-svg/1" '
@@ -143,6 +150,27 @@ def drawing() -> bytes:
            '<rect id="background" x="0" y="0" width="1560" height="1090" fill="#FFFFFF"/>',
            '<g id="highlights"></g>', '<g id="circuits" fill="none">']
     for code, (name, volt, branches, legs) in CIRCUITS.items():
+        if independent_legs and legs:
+            out.append('<g data-name="LK1">')
+            for position, numbers in enumerate(legs, start=1):
+                station = next(end for n in numbers for end in branches[n - 1][:2] if end.startswith("SS"))
+                out.append(_group(f"{code}_B{position}", "circuit", "SK", name=f"{name} · Bein {position}",
+                                  voltage=volt, operator="Beispielnetz AG", junction="VS-DEMO0001",
+                                  **{"from": station}))
+                out.append(_node("VS-DEMO0001", code, drawing_only=True))
+                used = set()
+                for n in numbers:
+                    start, end, conductor, points = branches[n - 1]
+                    out.append(_path(points, volt, conductor == "cable").replace(
+                        '<path ', f'<path data-conductor="{conductor}" '))
+                    for endpoint in (start, end):
+                        if endpoint.startswith("KUE") and endpoint not in used:
+                            used.add(endpoint)
+                for endpoint in sorted(used):
+                    out.append(_node(endpoint, code, drawing_only=True))
+                out.append('</g>')
+            out.append('</g>')
+            continue
         out.append(_group(code, "circuit", "SK", name=name, voltage=volt, operator="Beispielnetz AG",
                           legs=len(legs) or None))
 
@@ -193,7 +221,8 @@ def drawing() -> bytes:
     out.append('<g id="labels">')
     for code, (name, *_, (x, y)) in STATIONS.items():
         out.append(_text(x, y, name, 22, code, bold=True))
-    out.append(_text(634, 390, "VS-DEMO0001", 13, "VS-DEMO0001", "#5B6472"))
+    out.append(_text(634, 390, "VS-DEMO0001", 13,
+                     "SK-380-DEMO0003_B1" if independent_legs else "VS-DEMO0001", "#5B6472"))
     out.append('</g><g id="legend">')
     out.append(_text(40, 1000, "Beispielnetz · frei erfunden, keine realen Anlagen", 18, bold=True))
     out.append(_text(40, 1030, "380 kV rot · 220 kV grün · Kabel gestrichelt · Planungsdarstellung, kein Netzführungsdokument", 14,
@@ -240,4 +269,13 @@ def demo_plan_items() -> tuple[list[Measure], list[Project]]:
 
 def demo_plan() -> bytes:
     _, index = load_map(drawing())  # so that the cells show codes, which every version of the map knows
-    return write_workbook(index, *demo_plan_items())
+    book = load_workbook(io.BytesIO(write_workbook(index, *demo_plan_items())))
+    # A leg is addressed on its own. Leaving the optional circuit column empty also
+    # keeps this plan compatible with older maps where that leg belonged to a parent SK.
+    leg_codes = {e.code for e in index.elements.values() if e.type == "BEIN"}
+    for row in book["Massnahmen"].iter_rows(min_row=2):
+        if row[3].value in leg_codes:
+            row[2].value = None
+    out = io.BytesIO()
+    book.save(out)
+    return out.getvalue()

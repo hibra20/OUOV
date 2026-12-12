@@ -118,7 +118,8 @@ export function App() {
   const elements = useMemo(() => new Map(map?.elements.map((e) => [e.id, e]) ?? []), [map]);
   const filtered = useMemo(() => hiddenIds(elements, visibility), [elements, visibility]);
   const drawing = useMemo(
-    () => ({ ghost, manuallyHidden, filtered, stationNames: visibility.stationNames, lineNames: visibility.lineNames }),
+    () => ({ ghost, manuallyHidden, filtered, stationNames: visibility.stationNames, lineNames: visibility.lineNames,
+      overhead: visibility.overhead, cable: visibility.cable, junctions: visibility.junctions, transitions: visibility.transitions }),
     [ghost, manuallyHidden, filtered, visibility],
   );
   useEffect(() => saveVisibility(visibility), [visibility]);

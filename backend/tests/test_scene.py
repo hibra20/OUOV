@@ -25,6 +25,29 @@ def test_the_window_selects_overlapping_measures(index, plan):
     assert "SK-380-DEMO0003" not in rings(scene)
 
 
+def test_independent_demo_legs_keep_their_ids_and_are_planned_one_at_a_time():
+    from outage_visualisation.demo import demo_map, demo_plan
+    from outage_visualisation.svg_map import load_map
+
+    _, index = load_map(demo_map())
+    legs = {e.code: e for e in index.elements.values() if e.code.startswith('SK-380-DEMO0003_B')}
+    assert len(legs) == 3 and all(e.type == 'SK' and e.parent is None for e in legs.values())
+    assert len({tuple(e.stations) for e in legs.values()}) == 3
+    assert all(len(e.stations) == 1 for e in legs.values())
+    plan = read_plan(demo_plan(), 'demo.xlsx', index)
+    assert plan.issues == []
+    result = compute(index, plan, view(date(2027, 4, 6), date(2027, 4, 6)))
+    leg_ids = {e.id for e in legs.values()}
+    assert {key: value for key, value in rings(result).items() if key in leg_ids} == {
+        legs['SK-380-DEMO0003_B1'].id: ['FS']}
+    for code, leg in legs.items():
+        for kind in ['FS', 'ABN', 'IBN']:
+            single = read_plan(workbook([fs('ONE', equipment=code, kind=kind)]), 'one.xlsx', index)
+            assert single.issues == []
+            shown = compute(index, single, view(date(2027, 3, 2), date(2027, 3, 2)))
+            assert rings(shown) == {leg.id: [kind]}
+
+
 def test_without_a_window_everything_is_in_view_except_postponed(index, plan):
     scene = compute(index, plan, view())
     assert "FS-2027-006" not in ids(plan, scene) and len(scene.active) == 7

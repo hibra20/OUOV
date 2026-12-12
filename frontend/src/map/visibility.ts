@@ -34,7 +34,7 @@ export const EVERYTHING: Visibility = {
   hiddenOperators: [],
 };
 
-export const NO_OPERATOR = 'ohne Angabe';
+export const NO_OPERATOR = "not specified";
 
 export function operatorsOf(element: Equipment): string[] {
   const found = (element.operator ?? '').split(';').map((s) => s.trim()).filter(Boolean);

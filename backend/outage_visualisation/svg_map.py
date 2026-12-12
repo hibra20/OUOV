@@ -46,8 +46,8 @@ _REFERENCES = ("id", "data-for", "data-parent", "data-code", "data-uuid",
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 _MAX_DEPTH = 1000  # containers nest freely; a browser draws a few thousand levels at most
 _SHAPES = {"path", "line", "circle", "ellipse", "rect", "polygon", "polyline"}
-SHEET = "Netzkarte"  # where the problems of a map are listed
-_TEMPLATE = "Aufbau: docs/SVG-KARTE.md; ein ladbares Muster ist docs/karten-vorlage.svg."
+SHEET = "Network map"  # where the problems of a map are listed
+_TEMPLATE = "Layout: docs/SVG-MAP.md; docs/map-template.svg is a loadable template."
 
 
 def deep_trees() -> None:
@@ -71,7 +71,7 @@ def refuse_depth(root: ET.Element) -> None:
     while pending:
         node, depth = pending.pop()
         if depth > _MAX_DEPTH:
-            raise MapError(f"Die Karte ist tiefer als {_MAX_DEPTH} Ebenen verschachtelt.")
+            raise MapError(f"The map is nested deeper than {_MAX_DEPTH} levels.")
         pending.extend((child, depth + 1) for child in node)
 
 
@@ -103,7 +103,7 @@ class _Problems:
     def check(self) -> None:
         if self.found:
             more = len(self.found) - 1
-            summary = self.found[0].message + (f" (und {more} weitere Fehler)" if more else "")
+            summary = self.found[0].message + (f" (and {more} more errors)" if more else "")
             raise MapError(summary, self.found)
 
 
@@ -189,18 +189,18 @@ def _clean(source: ET.Element, problems: _Problems) -> Optional[ET.Element]:
         if _CONTROL.search(attributes.get(key, "")):
             value = attributes.pop(key)
             identifier = attributes.get("id")
-            problems.add(f"Das Attribut {key} enthält Steuerzeichen: {value!r}.", reference=identifier,
-                         found=repr(value), expected="Text ohne Zeilenumbrüche und Tabulatoren",
-                         fix=f"Zeilenumbrüche und Tabulatoren aus {key} entfernen.")
+            problems.add(f"The attribute {key} contains control characters: {value!r}.", reference=identifier,
+                         found=repr(value), expected="text without line breaks and tabs",
+                         fix=f"Remove line breaks and tabs from {key}.")
     identifier = attributes.get("id", "")
     if identifier.startswith(_RENDERER_ID):
         return None
     layer = identifier == "highlights"  # the program draws its shadows there
     if layer:
         if "data-type" in attributes:
-            problems.add("Die id highlights ist der Zeichenebene vorbehalten, nicht für Betriebsmittel.",
+            problems.add("The id highlights is reserved for the drawing layer, not for equipment.",
                          reference=identifier, found=f'data-type="{attributes.pop("data-type")}"',
-                         fix="Dem Betriebsmittel eine andere id geben.")
+                         fix="Give the equipment a different id.")
         attributes.pop("filter", None)
     target = ET.Element(f"{{{SVG_NS}}}{name}")
     for key, value in attributes.items():
@@ -236,7 +236,7 @@ def _line_width(value: Optional[str]) -> float:
     except ValueError:
         width = math.nan
     if not (math.isfinite(width) and width > 0):
-        raise MapError(f"data-line-width ist keine positive Zahl: {value!r}.")
+        raise MapError(f"data-line-width is not a positive number: {value!r}.")
     return width
 
 
@@ -247,10 +247,10 @@ def load_map(data: bytes) -> tuple[str, MapIndex]:
         parsed = fromstring(data)
     except Exception as error:  # defusedxml raises its own types besides ParseError
         why = svg_source.why_unreadable(data, error)
-        place = f" (Zeile {why.line}, Spalte {why.column})" if why.line else ""
-        message = f"Die Datei ist kein lesbares SVG: {why.reason}{place}."
+        place = f" (line {why.line}, column {why.column})" if why.line else ""
+        message = f"The file is not a readable SVG: {why.reason}{place}."
         raise MapError(message, [Issue(severity="error", sheet=SHEET, message=message, line=why.line,
-                                       found=why.found, expected="eine SVG-Datei (XML)", fix=why.fix)]) from error
+                                       found=why.found, expected="an SVG file (XML)", fix=why.fix)]) from error
     refuse_depth(parsed)
     problems = _Problems(data)
     # Discard decorative copies before indexing their ids or geometry. Import locally:
@@ -261,23 +261,23 @@ def load_map(data: bytes) -> tuple[str, MapIndex]:
     root = _clean(parsed, problems)
     if root is None or _local(root.tag) != "svg":
         namespace, _, name = parsed.tag.rpartition("}")
-        shown = f"<{svg_source.short(name)}>" + (f" aus dem Namensraum {namespace[1:]}" if namespace else "")
-        message = f"Die Datei ist kein SVG: das erste Element ist {shown}."
+        shown = f"<{svg_source.short(name)}>" + (f" from the namespace {namespace[1:]}" if namespace else "")
+        message = f"The file is not an SVG: its first element is {shown}."
         raise MapError(message, [Issue(severity="error", sheet=SHEET, message=message, line=1, found=shown,
-                                       expected=f'<svg xmlns="{SVG_NS}">', fix="Eine SVG-Datei auswählen.")])
+                                       expected=f'<svg xmlns="{SVG_NS}">', fix="Choose an SVG file.")])
     root.attrib.pop("class", None)  # in the interface it would take over styles of the program
     schema = root.get("data-schema", "")
     if not schema.startswith(SCHEMA_PREFIX):
-        problems.add("Die Karte folgt nicht dem Gruppen-Schema gridplanner-svg (Attribut data-schema fehlt "
-                     "oder passt nicht).", line=1, found=f'data-schema="{schema}"' if schema else "kein data-schema",
-                     expected=SCHEMA_PREFIX + "1",
-                     fix='Am <svg>-Element data-schema="gridplanner-svg/1" ergänzen. Ein unveränderter Export aus '
-                         "einem Zeichenprogramm braucht außerdem die data-Attribute je Betriebsmittel. " + _TEMPLATE)
+        problems.add("The map does not follow the group schema gridplanner-svg (the data-schema attribute is "
+                     "missing or does not match).", line=1,
+                     found=f'data-schema="{schema}"' if schema else "no data-schema", expected=SCHEMA_PREFIX + "1",
+                     fix='Add data-schema="gridplanner-svg/1" to the <svg> element. An unchanged export from a '
+                         "drawing program also needs the data attributes of each piece of equipment. " + _TEMPLATE)
     if not root.get("viewBox"):
         size = " ".join(f'{k}="{root.get(k)}"' for k in ("width", "height") if root.get(k))
-        problems.add("Die Karte hat keine viewBox.", line=1, found=size or "weder viewBox noch width/height",
-                     expected='viewBox="minX minY Breite Höhe", z. B. viewBox="0 0 1600 1000"',
-                     fix="Die viewBox am <svg>-Element ergänzen.")
+        problems.add("The map has no viewBox.", line=1, found=size or "neither viewBox nor width/height",
+                     expected='viewBox="minX minY width height", e.g. viewBox="0 0 1600 1000"',
+                     fix="Add a viewBox to the <svg> element.")
     drop_hops(root)
     elements, ends = _index(root, problems)
     if not elements:
@@ -287,10 +287,10 @@ def load_map(data: bytes) -> tuple[str, MapIndex]:
     try:
         width = _line_width(root.get("data-line-width"))
     except MapError as error:
-        problems.add(str(error), line=1, found=root.get("data-line-width"), expected="eine Zahl größer 0, z. B. 3",
-                     fix="data-line-width am <svg>-Element korrigieren oder weglassen.")
+        problems.add(str(error), line=1, found=root.get("data-line-width"), expected="a number greater than 0, e.g. 3",
+                     fix="Correct or remove data-line-width on the <svg> element.")
     problems.check()
-    title = root.findtext(f"{{{SVG_NS}}}title") or "Netzkarte"
+    title = root.findtext(f"{{{SVG_NS}}}title") or "Network map"
     index = MapIndex(title=title, schema_id=schema, revision=root.get("data-revision"),
                      line_width=width, elements=elements)
     ET.register_namespace("", SVG_NS)
@@ -299,12 +299,12 @@ def load_map(data: bytes) -> tuple[str, MapIndex]:
 
 def _nothing(root: ET.Element, problems: _Problems) -> None:
     groups = [node for node in root.iter() if _local(node.tag) == "g"]
-    having = ", ".join(f"{sum(1 for g in groups if g.get(name))} mit {name}"
+    having = ", ".join(f"{sum(1 for g in groups if g.get(name))} with {name}"
                        for name in ("id", "data-type", "data-code"))
-    problems.add("Die Karte enthält keine Betriebsmittel-Gruppen (data-code, data-type).",
-                 found=f"{len(groups)} Gruppen <g>, davon {having}",
-                 expected="je Betriebsmittel eine Gruppe <g> mit id, data-type und data-code",
-                 fix="Die Attribute an den Gruppen der Betriebsmittel ergänzen. " + _TEMPLATE)
+    problems.add("The map contains no equipment groups (data-code, data-type).",
+                 found=f"{len(groups)} <g> groups, of them {having}",
+                 expected="one <g> group per piece of equipment with id, data-type and data-code",
+                 fix="Add the attributes to the equipment groups. " + _TEMPLATE)
 
 
 def _index(root: ET.Element, problems: _Problems) -> tuple[dict[str, Element], dict[str, list[str]]]:
@@ -341,20 +341,20 @@ def _index(root: ET.Element, problems: _Problems) -> tuple[dict[str, Element], d
     for identifier, count in seen.items():
         if count > 1:
             lines = problems.lines("id", identifier)
-            problems.add(f"Die Karte enthält die id {identifier!r} mehrfach.", reference=identifier,
+            problems.add(f"The map contains the id {identifier!r} more than once.", reference=identifier,
                          line=lines[1] if len(lines) > 1 else None,
-                         found=f"{count}-mal" + (" in " + ", ".join(f"Zeile {n}" for n in dict.fromkeys(lines))
+                         found=f"{count} times" + (" in " + ", ".join(f"line {n}" for n in dict.fromkeys(lines))
                                                  if lines else ""),
-                         expected="jede id genau einmal in der ganzen Datei",
-                         fix="Den doppelten Elementen eigene ids geben (Verweise darauf mit ändern).")
+                         expected="each id exactly once in the whole file",
+                         fix="Give the duplicate elements their own ids (and update references to them).")
     codes: dict[str, str] = {}
     for identifier, attributes in raw.items():
         code = attributes['data-code']
         if code in codes:
-            problems.add(f"Die Karte enthält data-code {code!r} mehrfach.", reference=identifier,
-                         found=f"an {codes[code]!r} und an {identifier!r}",
-                         expected="jeder data-code gehört zu genau einem Betriebsmittel",
-                         fix="Einem der beiden Betriebsmittel einen eigenen data-code geben.")
+            problems.add(f"The map contains data-code {code!r} more than once.", reference=identifier,
+                         found=f"on {codes[code]!r} and on {identifier!r}",
+                         expected="each data-code belongs to exactly one piece of equipment",
+                         fix="Give one of the two pieces its own data-code.")
         codes.setdefault(code, identifier)
     # All codes must be indexed before checking references, including forward references.
     for identifier, attributes in raw.items():
@@ -362,18 +362,18 @@ def _index(root: ET.Element, problems: _Problems) -> tuple[dict[str, Element], d
         if parent:
             if parent not in elements:
                 by_code = codes.get(parent)
-                problems.add(f"data-parent von {identifier!r} verweist auf die unbekannte ID {parent!r}.",
+                problems.add(f"data-parent of {identifier!r} refers to the unknown id {parent!r}.",
                              reference=identifier, found=f'data-parent="{parent}"',
-                             expected="die id eines Betriebsmittels der Karte",
-                             fix=(f'{parent!r} ist ein data-code; hier gehört die id {by_code!r} hin.' if by_code
-                                  else "Die id des übergeordneten Betriebsmittels eintragen."))
+                             expected="the id of a piece of equipment in the map",
+                             fix=(f'{parent!r} is a data-code; the id {by_code!r} belongs here.' if by_code
+                                  else "Enter the id of the parent equipment."))
                 continue
             physical = elements[identifier].parent
             if physical and physical != parent:
-                problems.add(f"data-parent von {identifier!r} widerspricht der Betriebsmittelgruppe {physical!r}.",
-                             reference=identifier, found=f'data-parent="{parent}", liegt aber in {physical!r}',
-                             fix="Das Objekt für eine getrennte Zeichenebene in einen neutralen Container "
-                                 "verschieben oder data-parent entfernen.")
+                problems.add(f"data-parent of {identifier!r} contradicts the equipment group {physical!r}.",
+                             reference=identifier, found=f'data-parent="{parent}", but lies in {physical!r}',
+                             fix="For a separate drawing layer move the object into a neutral container, "
+                                 "or remove data-parent.")
                 continue
             elements[identifier].parent = parent
     completed = set()
@@ -382,10 +382,10 @@ def _index(root: ET.Element, problems: _Problems) -> tuple[dict[str, Element], d
         members = set()
         while current and current not in completed:
             if current in members:
-                problems.add(f"data-parent enthält einen Kreis bei {current!r}.", reference=current,
+                problems.add(f"data-parent forms a cycle at {current!r}.", reference=current,
                              found=" → ".join([*path[path.index(current):], current]),
-                             expected="eine Kette, die bei einem Betriebsmittel ohne data-parent endet",
-                             fix="Eines der data-parent in diesem Kreis entfernen.")
+                             expected="a chain that ends at equipment without data-parent",
+                             fix="Remove one of the data-parent references in this cycle.")
                 elements[path[-1]].parent = None  # open the ring, so that the rest can be checked
                 break
             members.add(current)
@@ -441,14 +441,14 @@ def _connect(elements: dict[str, Element], ends: dict[str, list[str]]) -> None:
         if element.type == "BEIN":
             number = element.code.rsplit("_B", 1)[-1]
             toward = station_names(element.stations)
-            element.name = f"{of_circuit} · Bein {number}" + (f" → {toward}" if toward else "")
+            element.name = f"{of_circuit} · Leg {number}" + (f" → {toward}" if toward else "")
         elif element.type == "SKZ":
-            element.name = f"{of_circuit} · Abschnitt {element.code}"
+            element.name = f"{of_circuit} · Section {element.code}"
         elif element.type in ("VS", "KUE", "END"):
-            kind = {"VS": "Virtuelle Station", "KUE": "Kabelübergang", "END": "Offenes Ende"}[element.type]
+            kind = {"VS": "Junction", "KUE": "Cable transition", "END": "Open end"}[element.type]
             element.name = f"{kind} · {of_circuit}" if of_circuit else kind
         elif element.type in ("SS", "TR") and element.parent:
-            label = f"Sammelschiene {element.voltage}" if element.type == "SS" else element.name or "Transformator"
+            label = f"Busbar {element.voltage}" if element.type == "SS" else element.name or "Transformer"
             element.name = f"{station_names([element.parent])} · {label}"
         elif not element.name:
             element.name = element.code

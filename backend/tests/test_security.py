@@ -74,7 +74,7 @@ def test_with_a_key_only_who_holds_it_gets_in(tmp_path):
     assert app.get("/api/health").status_code == 401
     assert app.get("/?key=wrong", follow_redirects=False).status_code == 401
     entry = app.get("/?key=s3cret", follow_redirects=False)
-    assert entry.status_code == 303 and entry.headers["location"].startswith("/#sitzung=")
+    assert entry.status_code == 303 and entry.headers["location"].startswith("/#session=")
     cookie = entry.headers["set-cookie"].lower()
     assert "httponly" in cookie and "samesite=strict" in cookie and "4711" in cookie
     token = entry.headers["location"].split("=", 1)[1]

@@ -1,18 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" width="900" height="600" font-family="Helvetica, Arial, sans-serif" data-schema="gridplanner-svg/1" data-revision="vorlage-1" data-line-width="3">
-  <title>Musterkarte mit jedem Betriebsmittel einmal</title>
+  <title>Sample map with each piece of equipment once</title>
   <rect id="background" x="0" y="0" width="900" height="600" fill="#FFFFFF" />
-  <g id="Netzkarte-Netz1-SVG" data-name="Netzkarte-Netz1-SVG">
-    <g id="Leitungen_52" data-name="Leitungen 52" data-layer="lines-52" />
-    <g id="Leitungen_110" data-name="Leitungen 110" data-layer="lines-110" />
-    <g id="Leitungen_220" data-name="Leitungen 220" data-layer="lines-220">
-      <g id="_f99b5781-1c74-5aa4-aa24-1bf5b159fe50" data-type="SK" data-code="SK-220-0001" data-name="D – A" data-voltage="220" data-operator="Netz AG" fill="none" data-uuid="f99b5781-1c74-5aa4-aa24-1bf5b159fe50">
+  <g id="Network-Map-1-SVG" data-name="Network-Map-1-SVG">
+    <g id="Lines_52" data-name="Lines_52" data-layer="lines-52" />
+    <g id="Lines_110" data-name="Lines_110" data-layer="lines-110" />
+    <g id="Lines_220" data-name="Lines_220" data-layer="lines-220">
+      <g id="_f99b5781-1c74-5aa4-aa24-1bf5b159fe50" data-type="SK" data-code="SK-220-0001" data-name="D – A" data-voltage="220" data-operator="Grid AG" fill="none" data-uuid="f99b5781-1c74-5aa4-aa24-1bf5b159fe50">
         <g id="_c9719aad-b3db-5e45-adeb-611afdc0f5af" data-type="SKZ" data-code="SK-220-0001/1" data-circuit="_f99b5781-1c74-5aa4-aa24-1bf5b159fe50" data-conductor="cable" data-from="SS-0004-220" data-to="SS-0001-220" data-alias="SK-220-0001_1" data-uuid="c9719aad-b3db-5e45-adeb-611afdc0f5af">
           <g id="_220kV" data-name="220kV" data-part="voltage">
             <path d="M140 440 L116 416 L116 264 L140 240" stroke="#008A45" stroke-width="3" stroke-dasharray="8 5" />
           </g>
         </g>
       </g>
-      <g id="_2237796b-fc11-5c7f-9ebf-455272d8e2db" data-type="SK" data-code="SK-220-0002" data-name="D – offen" data-voltage="220" data-operator="Netz AG" fill="none" data-uuid="2237796b-fc11-5c7f-9ebf-455272d8e2db">
+      <g id="_2237796b-fc11-5c7f-9ebf-455272d8e2db" data-type="SK" data-code="SK-220-0002" data-name="D – open" data-voltage="220" data-operator="Grid AG" fill="none" data-uuid="2237796b-fc11-5c7f-9ebf-455272d8e2db">
         <g id="_6e322cfd-8044-5052-9ad9-5c164ce57ab0" data-type="SKZ" data-code="SK-220-0002/1" data-circuit="_2237796b-fc11-5c7f-9ebf-455272d8e2db" data-conductor="overhead" data-from="SS-0004-220" data-to="END-0001" data-alias="SK-220-0002_1" data-uuid="6e322cfd-8044-5052-9ad9-5c164ce57ab0">
           <g id="_220kV_2" data-name="220kV" data-part="voltage">
             <path d="M220 440 L244 464 L244 508 L256 520 L400 520" stroke="#008A45" stroke-width="3" />
@@ -25,8 +25,8 @@
         </g>
       </g>
     </g>
-    <g id="Leitungen_380" data-name="Leitungen 380" data-layer="lines-380">
-      <g id="_561be05b-8bdd-5960-a0a9-a14f61bb3fe5" data-type="SK" data-code="SK-380-0001" data-name="A – B" data-voltage="380" data-operator="Netz AG" fill="none" data-uuid="561be05b-8bdd-5960-a0a9-a14f61bb3fe5">
+    <g id="Lines_380" data-name="Lines_380" data-layer="lines-380">
+      <g id="_561be05b-8bdd-5960-a0a9-a14f61bb3fe5" data-type="SK" data-code="SK-380-0001" data-name="A – B" data-voltage="380" data-operator="Grid AG" fill="none" data-uuid="561be05b-8bdd-5960-a0a9-a14f61bb3fe5">
         <g id="_561fbf46-a0cf-5e71-b8a0-a988fb926ded" data-type="SKZ" data-code="SK-380-0001/1" data-circuit="_561be05b-8bdd-5960-a0a9-a14f61bb3fe5" data-conductor="overhead" data-from="SS-0001-380" data-to="SS-0002-380" data-alias="SK-380-0001_1" data-uuid="561fbf46-a0cf-5e71-b8a0-a988fb926ded">
           <g id="_380kV" data-name="380kV" data-part="voltage">
             <path d="M200 140 L224 116 L224 92 L236 80 L664 80 L676 92 L676 116 L700 140" stroke="#D62027" stroke-width="3" />
@@ -36,7 +36,7 @@
           <text x="426" y="100" font-size="12" data-for="_561be05b-8bdd-5960-a0a9-a14f61bb3fe5" fill="#1A1F27">A – B</text>
         </g>
       </g>
-      <g id="_5e3fd491-2419-55d8-abf9-4fdf4ea9d8d0" data-type="SK" data-code="SK-380-0002" data-name="A – B – C" data-voltage="380" data-operator="Netz AG" fill="none" data-uuid="5e3fd491-2419-55d8-abf9-4fdf4ea9d8d0">
+      <g id="_5e3fd491-2419-55d8-abf9-4fdf4ea9d8d0" data-type="SK" data-code="SK-380-0002" data-name="A – B – C" data-voltage="380" data-operator="Grid AG" fill="none" data-uuid="5e3fd491-2419-55d8-abf9-4fdf4ea9d8d0">
         <g id="_fdbd250a-2034-54ae-a192-987761de887d" data-type="BEIN" data-code="SK-380-0002_B1" data-circuit="_5e3fd491-2419-55d8-abf9-4fdf4ea9d8d0" data-uuid="fdbd250a-2034-54ae-a192-987761de887d">
           <g id="_76957147-676a-5dce-93ee-c9a207f9caef" data-type="SKZ" data-code="SK-380-0002/1" data-circuit="_5e3fd491-2419-55d8-abf9-4fdf4ea9d8d0" data-conductor="overhead" data-from="SS-0001-380" data-to="VS-0001" data-alias="SK-380-0002_1" data-uuid="76957147-676a-5dce-93ee-c9a207f9caef">
             <g id="_380kV_2" data-name="380kV" data-part="voltage">
@@ -78,7 +78,7 @@
           </g>
         </g>
       </g>
-      <g id="_8ade7605-bce6-59b1-9ee7-aa729af4bef4" data-type="SK" data-code="SK-380-0003" data-name="B – C" data-voltage="380" data-operator="Netz AG" fill="none" data-uuid="8ade7605-bce6-59b1-9ee7-aa729af4bef4">
+      <g id="_8ade7605-bce6-59b1-9ee7-aa729af4bef4" data-type="SK" data-code="SK-380-0003" data-name="B – C" data-voltage="380" data-operator="Grid AG" fill="none" data-uuid="8ade7605-bce6-59b1-9ee7-aa729af4bef4">
         <g id="_0d91525e-989e-50f7-b758-b8ad6590802e" data-type="SKZ" data-code="SK-380-0003/1" data-circuit="_8ade7605-bce6-59b1-9ee7-aa729af4bef4" data-conductor="overhead" data-from="SS-0002-380" data-to="SS-0003-380" data-alias="SK-380-0003_1" data-uuid="0d91525e-989e-50f7-b758-b8ad6590802e">
           <g id="_380kV_8" data-name="380kV" data-part="voltage">
             <path d="M580 140 L556 164 L556 416 L580 440" stroke="#D62027" stroke-width="3" />
@@ -86,10 +86,10 @@
         </g>
       </g>
     </g>
-    <g id="Werke_52" data-name="Werke_52" data-layer="stations-52" />
-    <g id="Werke_110" data-name="Werke_110" data-layer="stations-110" />
-    <g id="Werke_220" data-name="Werke_220" data-layer="stations-220">
-      <g id="_1bb68876-84ad-5109-8db6-9c06405c2c54" data-type="UA" data-code="UA-0004" data-name="Station D" data-operator="Netz AG" data-uuid="1bb68876-84ad-5109-8db6-9c06405c2c54">
+    <g id="Stations_52" data-name="Stations_52" data-layer="stations-52" />
+    <g id="Stations_110" data-name="Stations_110" data-layer="stations-110" />
+    <g id="Stations_220" data-name="Stations_220" data-layer="stations-220">
+      <g id="_1bb68876-84ad-5109-8db6-9c06405c2c54" data-type="UA" data-code="UA-0004" data-name="Station D" data-operator="Grid AG" data-uuid="1bb68876-84ad-5109-8db6-9c06405c2c54">
         <g id="substation-large" data-name="substation-large" data-part="substation">
           <g id="_a07250e1-6072-5b98-8b7b-948acd6a2b3f" data-type="SS" data-code="SS-0004-220" data-voltage="220" data-uuid="a07250e1-6072-5b98-8b7b-948acd6a2b3f">
             <line x1="80" y1="440" x2="280" y2="440" stroke="#008A45" stroke-width="12" />
@@ -97,8 +97,8 @@
         </g>
       </g>
     </g>
-    <g id="Werke_380" data-name="Werke_380" data-layer="stations-380">
-      <g id="_19547d53-04af-5b10-b4f0-92a2673b4ee5" data-type="UA" data-code="UA-0001" data-name="Station A" data-operator="Netz AG" data-uuid="19547d53-04af-5b10-b4f0-92a2673b4ee5">
+    <g id="Stations_380" data-name="Stations_380" data-layer="stations-380">
+      <g id="_19547d53-04af-5b10-b4f0-92a2673b4ee5" data-type="UA" data-code="UA-0001" data-name="Station A" data-operator="Grid AG" data-uuid="19547d53-04af-5b10-b4f0-92a2673b4ee5">
         <g id="substation-large_2" data-name="substation-large" data-part="substation">
           <g id="_6be6e0fd-5cef-5cb2-9817-086bffb2f24c" data-type="SS" data-code="SS-0001-380" data-voltage="380" data-uuid="6be6e0fd-5cef-5cb2-9817-086bffb2f24c">
             <line x1="80" y1="140" x2="280" y2="140" stroke="#D62027" stroke-width="12" />
@@ -108,14 +108,14 @@
           </g>
         </g>
       </g>
-      <g id="_cbefa2b2-151d-5d59-81b2-fcb85682ae24" data-type="UA" data-code="UA-0002" data-name="Station B" data-operator="Netz AG" data-uuid="cbefa2b2-151d-5d59-81b2-fcb85682ae24">
+      <g id="_cbefa2b2-151d-5d59-81b2-fcb85682ae24" data-type="UA" data-code="UA-0002" data-name="Station B" data-operator="Grid AG" data-uuid="cbefa2b2-151d-5d59-81b2-fcb85682ae24">
         <g id="substation-large_3" data-name="substation-large" data-part="substation">
           <g id="_0fd89e02-8aa5-5af2-9e3d-84a0859e2fba" data-type="SS" data-code="SS-0002-380" data-voltage="380" data-uuid="0fd89e02-8aa5-5af2-9e3d-84a0859e2fba">
             <line x1="540" y1="140" x2="800" y2="140" stroke="#D62027" stroke-width="12" />
           </g>
         </g>
       </g>
-      <g id="_95782f66-0b0e-570e-87d0-fd705bbacc37" data-type="UA" data-code="UA-0003" data-name="Station C" data-operator="Netz AG" data-uuid="95782f66-0b0e-570e-87d0-fd705bbacc37">
+      <g id="_95782f66-0b0e-570e-87d0-fd705bbacc37" data-type="UA" data-code="UA-0003" data-name="Station C" data-operator="Grid AG" data-uuid="95782f66-0b0e-570e-87d0-fd705bbacc37">
         <g id="substation-large_4" data-name="substation-large" data-part="substation">
           <g id="_03303154-208c-583f-b8e2-cd764e080587" data-type="SS" data-code="SS-0003-380" data-voltage="380" data-uuid="03303154-208c-583f-b8e2-cd764e080587">
             <line x1="540" y1="440" x2="800" y2="440" stroke="#D62027" stroke-width="12" />
@@ -123,7 +123,7 @@
         </g>
       </g>
     </g>
-    <g id="Werke_frame" data-name="Werke frame" data-layer="station-frames">
+    <g id="Station_frames" data-name="Station frames" data-layer="station-frames">
       <g id="_bd66dc3f-68a3-5362-bdff-af88f6f94241" data-for="_19547d53-04af-5b10-b4f0-92a2673b4ee5">
         <g id="text" data-name="text" data-part="text">
           <text x="80" y="124" data-for="_19547d53-04af-5b10-b4f0-92a2673b4ee5" fill="#1A1F27" font-size="18">Station A</text>
@@ -145,7 +145,7 @@
         </g>
       </g>
     </g>
-    <g id="Grossgeraete" data-name="Grossgeraete" data-layer="large-equipment">
+    <g id="Large_equipment" data-name="Large equipment" data-layer="large-equipment">
       <g id="_0e52a186-2c2e-540a-9a1b-f772854638de" data-type="TR" data-code="TR-0001" data-name="T1" data-parent="_19547d53-04af-5b10-b4f0-92a2673b4ee5" data-uuid="0e52a186-2c2e-540a-9a1b-f772854638de">
         <g id="main_vectors" data-name="main vectors" data-part="vectors">
           <line x1="160" y1="140" x2="160" y2="171" stroke="#D62027" stroke-width="3" />
@@ -158,9 +158,9 @@
         </g>
       </g>
     </g>
-    <g id="Grenzen" data-name="Grenzen" />
-    <g id="trafo" data-name="trafo" />
-    <g id="Legende" data-name="Legende" />
+    <g id="Boundaries" data-name="Boundaries" />
+    <g id="Transformers" data-name="Transformers" />
+    <g id="Legend" data-name="Legend" />
     <g id="loose_elements" data-name="loose elements" />
   </g>
 </svg>

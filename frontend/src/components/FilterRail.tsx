@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { PaneToggle } from './PaneToggle';
-import { KIND_DE, STATUS_DE, typeName } from '../format';
+import { KIND_LABELS, STATUS_LABELS, typeName } from '../format';
 import type { Equipment, Kind, Meta, Plan, ViewFilter } from '../types';
 import { Liquid } from './Liquid';
 import { Section } from './Section';
@@ -53,10 +53,10 @@ export function FilterRail({ meta, plan, elements, filter, planStart, ghost, onC
     <aside className="rail" hidden={hidden}>
       {onCollapse && <div className="pane-heading"><span>Filter</span><PaneToggle title="Filter" direction="left" onClick={onCollapse} /></div>}
       <section className="search" data-tour="search">
-        <input type="search" placeholder="Betriebsmittel suchen" aria-label="Betriebsmittel suchen" value={query}
+        <input type="search" placeholder="Search equipment" aria-label="Search equipment" value={query}
           onChange={(e) => setQuery(e.target.value)} />
         {query.trim().length >= 2 && found.length === 0 && (
-          <p className="missing" role="alert">Kein Betriebsmittel „{query.trim()}“ in dieser Karte gefunden.</p>
+          <p className="missing" role="alert">No equipment matching “{query.trim()}” found in this map.</p>
         )}
         {found.length > 0 && (
           <ul className="results">
@@ -74,9 +74,9 @@ export function FilterRail({ meta, plan, elements, filter, planStart, ghost, onC
 
       {children}
 
-      <Section id="view" title="Planansicht">
-        <Liquid role="radiogroup" aria-label="Ansicht">
-          {([['massnahmen', 'Maßnahmen'], ['netzstand', 'Netzstand']] as const).map(([mode, label]) => (
+      <Section id="view" title="Plan view">
+        <Liquid role="radiogroup" aria-label="View">
+          {([['massnahmen', "Measures"], ['netzstand', "Network state"]] as const).map(([mode, label]) => (
             <button key={mode} role="radio" aria-checked={filter.mode === mode}
               onClick={() => onChange(mode === 'netzstand' && !filter.end && planStart
                 ? { mode, start: planStart, end: planStart } : { mode })}>
@@ -86,42 +86,42 @@ export function FilterRail({ meta, plan, elements, filter, planStart, ghost, onC
         </Liquid>
         {filter.mode === 'netzstand' && (
           <>
-            <p className="note">Außer Betrieb genommene und noch nicht in Betrieb gesetzte Betriebsmittel werden zum letzten Tag des Zeitraums entfernt.</p>
-            <label className="check"><input type="checkbox" checked={ghost} onChange={(e) => onGhost(e.target.checked)} />Entfernte blass anzeigen</label>
+            <p className="note">Decommissioned equipment and equipment not yet commissioned are removed as of the last day of the date range.</p>
+            <label className="check"><input type="checkbox" checked={ghost} onChange={(e) => onGhost(e.target.checked)} />Fade removed equipment</label>
           </>
         )}
       </Section>
 
-      <Section id="kinds" title="Hervorheben">
+      <Section id="kinds" title="Highlight">
         {KINDS.map((kind) => (
           <label key={kind} className="check">
             <input type="checkbox" checked={filter.kinds.includes(kind)} onChange={() => onChange({ kinds: toggle(filter.kinds, kind) })} />
             <i className={`swatch${kind === 'ABN' ? ' abn-swatch' : ''}`} aria-hidden="true"
               style={{ background: kind === 'ABN' ? undefined : meta.colours[kind], color: meta.colours[kind] }}>{kind === 'ABN' ? <span>×</span> : null}</i>
-            {KIND_DE[kind]}
+            {KIND_LABELS[kind]}
             <span className="count">{count(kind)}</span>
           </label>
         ))}
-        <p className="note">ABN in der Maßnahmenansicht: kräftig gepunktete Kontur mit rotem ×, bis eine neue IBN folgt. Grau: zum Stichtag nicht vorhanden (nach ABN oder vor IBN).</p>
+        <p className="note">ABN in the measures view: a bold dotted outline and red × until a subsequent IBN. Grey: not present on the selected date (after ABN or before IBN).</p>
       </Section>
 
-      <Section id="status" title="Maßnahmenstatus" closed badge={`${filter.statuses.length}/${meta.statuses.length}`}>
+      <Section id="status" title="Measure status" closed badge={`${filter.statuses.length}/${meta.statuses.length}`}>
         {meta.statuses.map((s) => (
-          <label key={s} className="check"><input type="checkbox" checked={filter.statuses.includes(s)} onChange={() => onChange({ statuses: toggle(filter.statuses, s) })} />{STATUS_DE[s] ?? s}</label>
+          <label key={s} className="check"><input type="checkbox" checked={filter.statuses.includes(s)} onChange={() => onChange({ statuses: toggle(filter.statuses, s) })} />{STATUS_LABELS[s] ?? s}</label>
         ))}
       </Section>
 
-      <Section id="projects" title="Projekte" badge={filter.projects ? `${filter.projects.length} gewählt` : 'alle'}>
+      <Section id="projects" title="Projects" badge={filter.projects ? `${filter.projects.length} selected` : "all"}>
         {plan?.projects.map((p) => (
           <label key={p.id} className="check">
             <input type="checkbox" checked={filter.projects?.includes(p.id) ?? false} onChange={() => onChange({ projects: restrict(filter.projects, p.id) })} />
             <i className="swatch" style={{ background: p.color }} />{p.name}
           </label>
         ))}
-        {!plan?.projects.length && <p className="note">Der Plan enthält keine Projekte.</p>}
+        {!plan?.projects.length && <p className="note">The plan contains no projects.</p>}
       </Section>
 
-      <Section id="tso" title="Maßnahmen nach ÜNB" closed badge={filter.operators ? `${filter.operators.length} gewählt` : 'alle'}>
+      <Section id="tso" title="Measures by TSO" closed badge={filter.operators ? `${filter.operators.length} selected` : "all"}>
         {operators.map((o) => (
           <label key={o} className="check"><input type="checkbox" checked={filter.operators?.includes(o) ?? false} onChange={() => onChange({ operators: restrict(filter.operators, o) })} />{o}</label>
         ))}

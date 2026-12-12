@@ -39,18 +39,18 @@ describe('introduction', () => {
   it('walks through the parts that are on the screen and no others', () => {
     show();
     expect(title()).toBe(STEPS[0].title);
-    expect(button('Zurück')).toBeUndefined();
-    press('Weiter');
+    expect(button("Back")).toBeUndefined();
+    press("Continue");
     expect(title()).toBe(titleOf('load'));
-    press('Weiter');
+    press("Continue");
     expect(title()).toBe(titleOf('map'));
-    press('Zurück');
+    press("Back");
     expect(title()).toBe(titleOf('load'));
-    press('Weiter');
-    press('Weiter');
+    press("Continue");
+    press("Continue");
     expect(title()).toBe(titleOf('help'));
-    expect(button('Überspringen')).toBeUndefined();
-    press('Fertig');
+    expect(button("Skip")).toBeUndefined();
+    press("Done");
     expect(closed).toHaveBeenCalledOnce();
     expect(tourSeen()).toBe(true);
   });
@@ -58,8 +58,8 @@ describe('introduction', () => {
   it('can be skipped at any step, by button or Escape, and stays away then', () => {
     expect(tourSeen()).toBe(false);
     show();
-    press('Weiter');
-    press('Überspringen');
+    press("Continue");
+    press("Skip");
     expect(closed).toHaveBeenCalledOnce();
     expect(tourSeen()).toBe(true);
     key('Escape');
@@ -76,8 +76,8 @@ describe('introduction', () => {
 
   it('offers the example if no map is there to point at, and goes on once it is', () => {
     show(false);
-    expect(button('Überspringen')).toBeDefined();
-    press('Mit Beispiel zeigen');
+    expect(button("Skip")).toBeDefined();
+    press("Show with example");
     expect(demo).toHaveBeenCalledOnce();
     show(false, true);
     expect(host.querySelector('[role=dialog]')).toBeNull(); // loading
@@ -87,10 +87,10 @@ describe('introduction', () => {
 
   it('comes back to the offer if the example could not be loaded', () => {
     show(false);
-    press('Mit Beispiel zeigen');
+    press("Show with example");
     show(false, true);
     show(false);
-    expect(button('Mit Beispiel zeigen')).toBeDefined();
+    expect(button("Show with example")).toBeDefined();
   });
 });
 
@@ -119,10 +119,10 @@ describe('where the explanation stands', () => {
 
 it('explains the logo shortcut and its confirmation in the software tour', () => {
   const logo = document.createElement('button'); logo.dataset.tour = 'home'; page.appendChild(logo);
-  show(); press('Weiter'); press('Weiter'); press('Weiter');
-  expect(title()).toBe('Zur Startseite zurück');
-  expect(host.textContent).toContain('GridHorizon-Logo');
-  expect(host.textContent).toContain('Nach deiner Bestätigung');
-  expect(host.textContent).toContain('lokal archiviert');
-  expect(host.textContent).toContain('beide Dateien neu aus');
+  show(); press("Continue"); press("Continue"); press("Continue");
+  expect(title()).toBe("Return home");
+  expect(host.textContent).toContain('GridHorizon logo');
+  expect(host.textContent).toContain('After confirmation');
+  expect(host.textContent).toContain('archived locally');
+  expect(host.textContent).toContain('select both files again');
 });

@@ -22,16 +22,16 @@ def test_the_stored_plan_is_given_as_tables_with_the_row_numbers_of_excel(tmp_pa
     assert client.get("/api/plan/table").status_code == 404
     network(client)
     answer = client.get("/api/plan/table").json()
-    measures = sheet(answer, "Massnahmen")
-    assert measures["measures"] and not sheet(answer, "Projekte")["measures"]
-    assert measures["headers"][:3] == ["Massnahme_ID", "Typ", "Stromkreis_ID"] and "FS_ID" in measures["headers"]
+    measures = sheet(answer, "Measures")
+    assert measures["measures"] and not sheet(answer, "Projects")["measures"]
+    assert measures["headers"][:3] == ["Measure_ID", "Type", "Circuit_ID"] and "FS_ID" in measures["headers"]
     plan = client.get("/api/plan").json()
     rows = dict((number, cells) for number, cells in measures["rows"])
     for measure in plan["measures"]:
         for target in measure["targets"]:
             assert rows[target["row"]][0] == measure["id"]
     assert all(len(cells) == len(measures["headers"]) for _, cells in measures["rows"])
-    assert sheet(answer, "Projekte")["rows"]
+    assert sheet(answer, "Projects")["rows"]
     assert answer["filename"].endswith(".xlsx")
 
 
@@ -39,7 +39,7 @@ def test_a_refused_workbook_can_be_looked_at_as_it_is(tmp_path):
     data = workbook([fs("A", circuit="NIX", start="bald"), [None], fs("B", circuit="SK-380-DEMO0001")])
     client = local(tmp_path)  # no map needed to read cells
     answer = upload(client, "/api/table", "p.xlsx", data).json()
-    measures = sheet(answer, "Massnahmen")
+    measures = sheet(answer, "Measures")
     assert [number for number, _ in measures["rows"]] == [2, 4]  # empty rows are left out, numbers stay
     assert measures["rows"][0][1][2] == "NIX" and measures["rows"][0][1][4] == "bald"
     assert measures["rows"][1][1][4] == "01.03.2027 07:00"
@@ -69,7 +69,7 @@ def test_the_loaded_map_is_given_as_a_graph(tmp_path):
     assert client.get("/api/map/graph").status_code == 404
     network(client)
     graph = client.get("/api/map/graph").json()
-    assert graph["problems"] == [] and graph["title"].startswith("Beispielnetz")
+    assert graph["problems"] == [] and graph["title"].startswith("Example network")
     assert all(n["state"] == "ok" for n in graph["nodes"])
     busbar = by(graph, "SS-DEMO0001-380")
     assert joined(graph, busbar["key"], "teil") == {"UA-DEMO0001"} and busbar["x"] and busbar["y"]
@@ -94,7 +94,7 @@ def test_a_refused_map_still_gives_a_graph_that_shows_what_is_wrong(tmp_path):
 
 def test_a_file_that_is_no_xml_gives_no_graph_but_the_reason(tmp_path):
     graph = upload(local(tmp_path), "/api/graph", "k.svg", HEAD.encode() + b"<g>").json()
-    assert graph["nodes"] == [] and "kein lesbares SVG" in graph["problems"][0]["message"]
+    assert graph["nodes"] == [] and "not a readable SVG" in graph["problems"][0]["message"]
     assert upload(local(tmp_path), "/api/graph", "k.svg", demo_plan()).json()["problems"]
     assert upload(local(tmp_path), "/api/graph", "k.svg", drawing()).json()["nodes"]
 
@@ -132,7 +132,7 @@ def test_measures_and_projects_are_nodes_joined_to_their_equipment(tmp_path):
     assert all(e["source"] in keys and e["target"] in keys for e in graph["edges"])
     for measure in plan["measures"]:
         node = by(graph, f"plan:m:{measure['id']}")
-        assert node["type"] == measure["type"] and node["sheet"] == "Massnahmen" and node["row"]
+        assert node["type"] == measure["type"] and node["sheet"] == "Measures" and node["row"]
         targets = joined(graph, node["key"], "betrifft")
         for target in measure["targets"]:
             assert element(graph, target["element_id"])["key"] in targets
@@ -143,7 +143,7 @@ def test_measures_and_projects_are_nodes_joined_to_their_equipment(tmp_path):
         members = [m for m in plan["measures"] if m["project_id"] == project["id"]]
         assert all(node["key"] in joined(graph, f"plan:m:{m['id']}", "projekt") for m in members)
     first = by(graph, f"plan:m:{plan['measures'][0]['id']}")
-    assert first["attributes"]["Beginn"] and first["attributes"]["Zeilen"] and first["state"] == "ok"
+    assert first["attributes"]["Start"] and first["attributes"]["Rows"] and first["state"] == "ok"
 
 
 def test_a_refused_workbook_shows_in_the_graph_what_leads_nowhere(tmp_path):
@@ -154,14 +154,14 @@ def test_a_refused_workbook_shows_in_the_graph_what_leads_nowhere(tmp_path):
     network(client)
     graph = upload(client, "/api/plan/graph", "p.xlsx", data).json()
     first = by(graph, "plan:m:A")
-    assert first["state"] == "problem" and any("kein Datum" in p for p in first["problems"])
+    assert first["state"] == "problem" and any("not a date" in p for p in first["problems"])
     assert joined(graph, "plan:m:A", "betrifft") == {"fehlt:NIX-1"}
     assert by(graph, "fehlt:NIX-1")["state"] == "fehlt"
     second = by(graph, "plan:m:B")
-    assert second["attributes"]["Zeilen"] == "3, 4"
+    assert second["attributes"]["Rows"] == "3, 4"
     assert joined(graph, "plan:m:B", "betrifft") == {element(graph, "SK-380-DEMO0001")["key"], "fehlt:SS-NIX"}
     assert joined(graph, "plan:m:B", "projekt") == {"fehlt:P-NIX"}
-    assert any(p["sheet"] == "Massnahmen" for p in graph["problems"])
+    assert any(p["sheet"] == "Measures" for p in graph["problems"])
 
 
 def test_the_graph_with_a_plan_needs_the_client_header(tmp_path):

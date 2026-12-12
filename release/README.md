@@ -1,2 +1,2 @@
-python release/publish.py                                  # Vorschau
-python release/publish.py --publish --commit "Nachricht"   # echter Lauf
+python release/publish.py                                  # preview
+python release/publish.py --publish --commit "message"     # real run

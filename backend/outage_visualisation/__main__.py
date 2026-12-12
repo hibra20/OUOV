@@ -2,7 +2,7 @@
 
     python -m outage_visualisation                      # opens it in the browser
     python -m outage_visualisation --window             # opens it in its own window
-    python -m outage_visualisation --examples beispiele # example map and example workbook
+    python -m outage_visualisation --examples examples  # example map and example workbook
 """
 
 from __future__ import annotations
@@ -37,9 +37,9 @@ def _arguments(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--workspace", type=Path, help="where loaded files are kept")
     parser.add_argument("--map", type=Path, help="load this SVG map at start")
     parser.add_argument("--examples", type=Path, help="write example map and workbook into this folder and exit")
-    parser.add_argument("--figma", type=Path, nargs=2, metavar=("EINGABE", "AUSGABE"),
+    parser.add_argument("--figma", type=Path, nargs=2, metavar=("INPUT", "OUTPUT"),
                         help="sort a map into the Figma layer tree, check it and exit")
-    parser.add_argument("--figma-check", type=Path, metavar="DATEI",
+    parser.add_argument("--figma-check", type=Path, metavar="FILE",
                         help="check XML, layer tree and ids of a map and exit")
     parser.add_argument("--no-browser", action="store_true", help="only serve; print the address")
     parser.add_argument("--dev", action="store_true", help="port 8000 without key, for the development server")
@@ -61,7 +61,7 @@ def _keep_output(folder: Path) -> None:
     """A program without a console has nowhere to write; keep it in a file."""
     if sys.stdout is None or sys.stderr is None:
         folder.mkdir(mode=0o700, parents=True, exist_ok=True)
-        log = _private_file(folder / "protokoll.txt")
+        log = _private_file(folder / "log.txt")
         sys.stdout = sys.stdout or log
         sys.stderr = sys.stderr or log
 
@@ -78,19 +78,19 @@ def _system_libraries() -> None:
 def _in_browser(server: Server, announce: bool, console: bool) -> None:
     server.start()
     opened = announce and webbrowser.open(server.address)
-    note = ("\n\nHinweis: Der gewohnte Anschluss war belegt. Alte Lesezeichen und Tabs führen zu "
-            "einem anderen Programm; bitte schließen." if server.moved else "")
+    note = ("\n\nNote: the usual port was in use. Old bookmarks and tabs lead to another program; "
+            "please close them." if server.moved else "")
     if not console and sys.platform == "win32":
         import ctypes
 
         ctypes.windll.user32.MessageBoxW(
-            None, f"Das Werkzeug läuft jetzt im Browser.\n\nMit OK wird es beendet.{note}", NAME, 0x40)
+            None, f"The tool is now running in the browser.\n\nClick OK to quit it.{note}", NAME, 0x40)
     else:
         # without a console this goes into the log: there the key belongs only if it is needed
-        where = ("Es wurde im Browser geöffnet." if opened and not console
-                 else f"Adresse (gilt einmal):\n  {server.address}")
-        print(f"{NAME} läuft. {where}\n"
-              f"Zum Beenden dieses Fenster schließen oder Strg+C drücken.{note}", flush=True)
+        where = ("It was opened in the browser." if opened and not console
+                 else f"Address (valid once):\n  {server.address}")
+        print(f"{NAME} is running. {where}\n"
+              f"To quit, close this window or press Ctrl+C.{note}", flush=True)
         try:
             threading.Event().wait()
         except KeyboardInterrupt:
@@ -100,8 +100,8 @@ def _in_browser(server: Server, announce: bool, console: bool) -> None:
 
 def _report(issues) -> None:
     for issue in issues:
-        place = f"Zeile {issue.line}: " if issue.line else ""
-        print(f"{'Fehler' if issue.severity == 'error' else 'Hinweis'} – {place}{issue.message}")
+        place = f"line {issue.line}: " if issue.line else ""
+        print(f"{'Error' if issue.severity == 'error' else 'Note'} – {place}{issue.message}")
 
 
 def _check_tree(path: Path, data: bytes) -> None:
@@ -115,16 +115,16 @@ def _check_tree(path: Path, data: bytes) -> None:
         else:
             found.extend(i for i in warnings(data) if i.severity == "warning" and i not in found)
             _report(found)
-            print(f"{path}: XML, Ebenenstruktur und ids sind in Ordnung.")
+            print(f"{path}: XML, layer structure and ids are in order.")
             return
     _report(found)
-    print(f"{path}: {sum(i.severity == 'error' for i in found)} Fehler.")
+    print(f"{path}: errors: {sum(i.severity == 'error' for i in found)}.")
     raise SystemExit(1)
 
 
 def _figma(source: Path, target: Path) -> None:
     if target.exists() and target.samefile(source):
-        raise SystemExit("Die Ausgabe würde die Eingabe überschreiben; bitte einen anderen Namen wählen.")
+        raise SystemExit("The output would overwrite the input; please choose another name.")
     try:
         result = restructure(source.read_bytes())
     except MapError as error:
@@ -144,9 +144,9 @@ def main(argv: list[str] | None = None) -> None:
         return _check_tree(args.figma_check, args.figma_check.read_bytes())
     if args.examples:
         args.examples.mkdir(parents=True, exist_ok=True)
-        (args.examples / "beispielnetz.svg").write_bytes(demo_map())
-        (args.examples / "beispielplan.xlsx").write_bytes(demo_plan())
-        print(f"Beispiele geschrieben nach {args.examples}")
+        (args.examples / "example-network.svg").write_bytes(demo_map())
+        (args.examples / "example-plan.xlsx").write_bytes(demo_plan())
+        print(f"Examples written to {args.examples}")
         return
     _system_libraries()
     forbid_network()
@@ -155,10 +155,10 @@ def main(argv: list[str] | None = None) -> None:
 
         # a window program has no console: whoever wants to read the log says where it goes
         if sys.stdout is None or sys.stderr is None:
-            _keep_output(args.workspace or Path(tempfile.mkdtemp(prefix="gridhorizon-protokoll-")))
+            _keep_output(args.workspace or Path(tempfile.mkdtemp(prefix="gridhorizon-log-")))
         sys.exit(run(window=args.window))
     if args.dev and getattr(sys, "frozen", False):
-        sys.exit("--dev gibt es nur beim Start aus dem Quellcode.")
+        sys.exit("--dev only works when started from the source code.")
     folder = args.workspace or data_dir()
     _keep_output(folder)
     workspace = Workspace(folder)
@@ -166,8 +166,8 @@ def main(argv: list[str] | None = None) -> None:
         workspace.set_map(args.map.read_bytes(), args.map.name)
     if args.dev:
         server = Server(workspace, port=DEV_PORT, key=False, strict=True)  # the proxy knows only this one
-        print(f"Entwicklungsmodus ohne Sitzungsschlüssel auf Anschluss {server.port}: jeder Benutzer und "
-              "jedes Programm dieses Rechners kann die Daten lesen und ändern.", file=sys.stderr, flush=True)
+        print(f"Development mode without a session key on port {server.port}: every user and every program "
+              "on this computer can read and change the data.", file=sys.stderr, flush=True)
         server.run()
         return
     # a packaged program is a window program unless asked otherwise; the Linux package has no window
@@ -179,7 +179,7 @@ def main(argv: list[str] | None = None) -> None:
             desktop.run(workspace, port=args.port)
             return
         except Exception as error:  # no web view on this machine: the browser still works
-            print(f"Eigenes Fenster nicht möglich ({error}); öffne den Browser.", file=sys.stderr)
+            print(f"An own window is not possible ({error}); opening the browser.", file=sys.stderr)
     server = Server(workspace, port=args.port)
     _in_browser(server, announce=not args.no_browser, console=console)
 

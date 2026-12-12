@@ -56,7 +56,7 @@ def choose_version(args):
     major, minor, patch = parse(current)
     if args.version:
         if parse(args.version) is None:
-            raise SystemExit("--version muss die Form X.Y.Z haben.")
+            raise SystemExit("--version must have the form X.Y.Z.")
         return args.version
     if args.bump == "major":
         base = (major + 1, 0, 0)
@@ -82,18 +82,18 @@ def plan(args):
     version = choose_version(args)
     steps = []
     if output("git", "status", "--porcelain"):
-        steps.append(f'git add -A und committen: "{args.commit or "(--commit fehlt: Abbruch)"}"')
+        steps.append(f'git add -A and commit: "{args.commit or "(--commit missing: abort)"}"')
     if not args.dev:
-        steps.append(f"Version {source_version()} -> {version} in {VERSION_FILE.relative_to(ROOT)}, Commit und Tag v{version}")
+        steps.append(f"Version {source_version()} -> {version} in {VERSION_FILE.relative_to(ROOT)}, commit and tag v{version}")
     steps += [
         "Tests: pytest, npm test, npm run build",
-        "Pakete bauen: " + ", ".join(targets()),
-        "SHA256SUMS.txt schreiben",
-        "git push origin main" + ("" if args.dev else f" und v{version}"),
-        f"GitHub-Release v{version} in {args.repo} anlegen" + (" (Vorabversion)" if args.dev else "") + (" als Entwurf" if args.draft else ""),
+        "Build packages: " + ", ".join(targets()),
+        "Write SHA256SUMS.txt",
+        "git push origin main" + ("" if args.dev else f" and v{version}"),
+        f"Create GitHub release v{version} in {args.repo}" + (" (pre-release)" if args.dev else "") + (" as a draft" if args.draft else ""),
     ]
     if not args.draft and not args.dev and not args.keep_all:
-        steps.append(f"Ältere stabile Releases in {args.repo} löschen (Dev-Releases und Tags bleiben)")
+        steps.append(f"Delete older stable releases in {args.repo} (dev releases and tags stay)")
     print(f"Release: {source_version()} -> {version}")
     for number, step in enumerate(steps, 1):
         print(f"  {number}. {step}")
@@ -102,28 +102,28 @@ def plan(args):
 
 def preflight(args, version):
     if output("git", "branch", "--show-current") != "main":
-        raise SystemExit("Bitte auf dem Branch main starten.")
+        raise SystemExit("Please run this on the main branch.")
     if output("git", "status", "--porcelain") and not args.commit:
-        raise SystemExit('Uncommittete Änderungen vorhanden. Mit --commit "Nachricht" committen oder vorher selbst committen.')
+        raise SystemExit('There are uncommitted changes. Commit them with --commit "message" or commit them yourself first.')
     output("git", "var", "GIT_AUTHOR_IDENT")
     output("git", "var", "GIT_COMMITTER_IDENT")
     if not args.dev and (succeeds("git", "show-ref", "--verify", "--quiet", f"refs/tags/v{version}") or output("git", "ls-remote", "--tags", "origin", f"refs/tags/v{version}")):
-        raise SystemExit(f"Der Tag v{version} existiert schon lokal oder auf origin.")
+        raise SystemExit(f"The tag v{version} already exists locally or on origin.")
     if not succeeds("gh", "auth", "status"):
-        raise SystemExit("gh ist nicht angemeldet: gh auth login (für das Konto, dem das Releases-Repo gehört)")
+        raise SystemExit("gh is not signed in: gh auth login (for the account that owns the releases repository)")
     if not succeeds("gh", "repo", "view", args.repo):
-        raise SystemExit(f"Das Releases-Repo {args.repo} existiert nicht oder ist nicht erreichbar.")
+        raise SystemExit(f"The releases repository {args.repo} does not exist or cannot be reached.")
     if succeeds("gh", "release", "view", f"v{version}", "--repo", args.repo):
-        raise SystemExit(f"Das Release v{version} gibt es in {args.repo} schon.")
+        raise SystemExit(f"The release v{version} already exists in {args.repo}.")
     if importlib.util.find_spec("PyInstaller") is None:
-        raise SystemExit('PyInstaller fehlt: python -m pip install -c release/constraints.txt "./backend[desktop]" pyinstaller')
+        raise SystemExit('PyInstaller is missing: python -m pip install -c release/constraints.txt "./backend[desktop]" pyinstaller')
 
 
 def set_version(version):
     text = VERSION_FILE.read_text(encoding="utf-8")
     changed, count = re.subn(r'__version__ = "[^"]*"', f'__version__ = "{version}"', text, count=1)
     if count != 1:
-        raise SystemExit("Die Zeile __version__ wurde nicht gefunden.")
+        raise SystemExit("The __version__ line was not found.")
     VERSION_FILE.write_text(changed, encoding="utf-8")
 
 
@@ -139,9 +139,9 @@ def notes_file(version, dev):
     parts = [NOTES.read_text(encoding="utf-8").rstrip()] if NOTES.is_file() else []
     commit = output("git", "rev-parse", "HEAD")
     if dev:
-        parts.append(f"**Entwicklungsstand** aus Commit {commit}. Nicht für den produktiven Einsatz.")
+        parts.append(f"**Development build** from commit {commit}. Not for production use.")
     else:
-        parts.append(f"Quelle: Commit `{commit}`, Tag `v{version}` im Entwicklungs-Repository.")
+        parts.append(f"Source: commit `{commit}`, tag `v{version}` in the development repository.")
     handle, name = tempfile.mkstemp(suffix=".md", text=True)
     with os.fdopen(handle, "w", encoding="utf-8") as stream:
         stream.write("\n\n".join(parts) + "\n")
@@ -157,9 +157,9 @@ def prune_releases(repo, keep_tag):
         old = [r["tagName"] for r in listing if not r["isPrerelease"] and not r["isDraft"] and r["tagName"] != keep_tag]
         for tag in old:
             run("gh", "release", "delete", tag, "--repo", repo, "--yes")
-        print(f"Ältere stabile Releases gelöscht: {len(old)} (Dev-Releases und Tags bleiben).")
+        print(f"Older stable releases deleted: {len(old)} (dev releases and tags stay).")
     except (subprocess.CalledProcessError, json.JSONDecodeError, KeyError) as error:
-        print(f"Warnung: Ältere Releases konnten nicht aufgeräumt werden ({error}). Das neue Release ist trotzdem veröffentlicht.", file=sys.stderr)
+        print(f"Warning: older releases could not be cleaned up ({error}). The new release has been published nevertheless.", file=sys.stderr)
 
 
 def publish(args):
@@ -189,7 +189,7 @@ def publish(args):
             run(sys.executable, "release/build.py", what, "--version", version)
         assets = sorted(DIST.glob(f"{NAME}-{version}-*"))
         if not assets:
-            raise SystemExit("Es wurden keine Pakete gebaut.")
+            raise SystemExit("No packages were built.")
         sums = DIST / "SHA256SUMS.txt"
         sums.write_text("".join(f"{sha256(path)}  {path.name}\n" for path in assets), encoding="utf-8")
         assets.append(sums)
@@ -210,34 +210,34 @@ def publish(args):
         if not args.draft and not args.dev and not args.keep_all:
             prune_releases(args.repo, tag)
     except (subprocess.CalledProcessError, SystemExit) as error:
-        print(f"\nAbgebrochen: {error}", file=sys.stderr)
+        print(f"\nAborted: {error}", file=sys.stderr)
         if pushed:
-            print("Gepusht ist schon alles; nur das Release fehlt. Dateien liegen in dist/:", file=sys.stderr)
+            print("Everything is already pushed; only the release is missing. The files are in dist/:", file=sys.stderr)
             print(f"  gh release create {tag} dist/{NAME}-{version}-* dist/SHA256SUMS.txt --repo {args.repo} --target main --title {tag}", file=sys.stderr)
         else:
-            print("Nichts wurde gepusht. Lokal zurücksetzen, falls nötig (löscht lokale Commits und Tag!):", file=sys.stderr)
+            print("Nothing was pushed. Reset locally if needed (deletes local commits and the tag!):", file=sys.stderr)
             print(f"  git tag -d {tag}; git reset --hard {start}", file=sys.stderr)
         raise SystemExit(1) from error
     finally:
         if notes is not None:
             notes.unlink(missing_ok=True)
-    print(f"\n{tag} ist veröffentlicht: gh release view {tag} --repo {args.repo} --web")
+    print(f"\n{tag} is published: gh release view {tag} --repo {args.repo} --web")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--publish", action="store_true", help="wirklich ausführen (sonst nur Vorschau)")
+    parser.add_argument("--publish", action="store_true", help="really run (otherwise preview only)")
     parser.add_argument("--bump", choices=["patch", "minor", "major"], default="patch")
-    parser.add_argument("--version", help="genaue Versionsnummer X.Y.Z statt hochzählen")
-    parser.add_argument("--dev", action="store_true", help="Vorabversion X.Y.Z-dev.N ohne Versions-Commit und Tag")
-    parser.add_argument("--commit", metavar="NACHRICHT", help="uncommittete Änderungen vorher mit dieser Nachricht committen")
-    parser.add_argument("--draft", action="store_true", help="Release als Entwurf anlegen")
-    parser.add_argument("--keep-all", action="store_true", help="ältere stabile Releases nicht löschen")
+    parser.add_argument("--version", help="exact version number X.Y.Z instead of counting up")
+    parser.add_argument("--dev", action="store_true", help="pre-release X.Y.Z-dev.N without version commit and tag")
+    parser.add_argument("--commit", metavar="MESSAGE", help="commit pending changes with this message first")
+    parser.add_argument("--draft", action="store_true", help="create the release as a draft")
+    parser.add_argument("--keep-all", action="store_true", help="do not delete older stable releases")
     parser.add_argument("--repo", default=os.environ.get("OUOV_RELEASES_REPO", DEFAULT_REPO))
     args = parser.parse_args()
     if not args.publish:
         plan(args)
-        print("Vorschau: nichts wurde geändert. Ausführen mit --publish.")
+        print("Preview: nothing was changed. Run with --publish.")
         return
     publish(args)
 

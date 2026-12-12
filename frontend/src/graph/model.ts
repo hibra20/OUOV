@@ -5,29 +5,29 @@ export interface Link { a: string; b: string; kind: GraphEdge['kind'] | 'leitung
 export interface View { vertices: Vertex[]; links: Link[] }
 export interface Point { x: number; y: number }
 
-export const TYPES: Record<string, string> = { UA: 'Umspannanlage', SS: 'Sammelschiene', TR: 'Transformator', SK: 'Stromkreis',
-  BEIN: 'Bein', SKZ: 'Abschnitt', VS: 'Virtuelle Station', KUE: 'Kabelübergang', END: 'Offenes Ende',
-  FS: 'Freischaltung', ABN: 'Außerbetriebnahme', IBN: 'Inbetriebnahme', PROJECT: 'Projekt', MASSNAHME: 'Maßnahme' };
+export const TYPES: Record<string, string> = { UA: "Substation", SS: "Busbar", TR: "Transformer", SK: "Circuit",
+  BEIN: "Leg", SKZ: "Section", VS: "Junction", KUE: "Cable transition", END: "Open end",
+  FS: "Outage", ABN: "Decommissioning", IBN: "Commissioning", PROJECT: "Project", MEASURE: "Measure" };
 
 /** One colour per type, as a graph database shows its labels. */
 export const TYPE_COLOURS: Record<string, string> = { UA: '#1f3a5f', SS: '#3b82f6', TR: '#7c2d12', SK: '#d62027', SKZ: '#fb8a7a',
   BEIN: '#a16207', VS: '#0e7490', KUE: '#65a30d', END: '#64748b',
-  FS: '#f59e0b', ABN: '#d6249f', IBN: '#a3e635', PROJECT: '#7c3aed', MASSNAHME: '#92400e' };
+  FS: '#f59e0b', ABN: '#d6249f', IBN: '#a3e635', PROJECT: '#7c3aed', MEASURE: '#92400e' };
 
 /** How an edge reads from its source, and from its target. */
 export const RELATIONS: Record<GraphEdge['kind'], [string, string]> = {
-  teil: ['Teil von', 'Enthält'], stromkreis: ['Zugeordnet zu', 'Zugeordnet'],
-  von: ['Beginnt an', 'Anfang des Abschnitts'], nach: ['Endet an', 'Ende des Abschnitts'],
-  betrifft: ['Betrifft', 'Betroffen von'], projekt: ['Gehört zu', 'Maßnahme des Projekts'],
-  umfasst: ['Umfasst', 'Teil des Projekts'],
+  teil: ["Part of", "Contains"], stromkreis: ["Assigned to", "Assigned"],
+  von: ["Starts at", "Section start"], nach: ["Ends at", "Section end"],
+  betrifft: ["Affects", "Affected by"], projekt: ["Belongs to", "Project measure"],
+  umfasst: ["Includes", "Part of project"],
 };
 
-/** A relation as it stands within a sentence: „Abschnitt zugeordnet zu Stromkreis“. */
-export const phrase = (kind: GraphEdge['kind']) => RELATIONS[kind][0].replace(/^./, (c) => c.toLocaleLowerCase('de'));
-export const typeName = (type: string | null) => type ? TYPES[type] ?? type : 'Ohne Typ';
+/** A relation as it stands within a sentence: "Section assigned to Circuit". */
+export const phrase = (kind: GraphEdge['kind']) => RELATIONS[kind][0].replace(/^./, (c) => c.toLocaleLowerCase('en'));
+export const typeName = (type: string | null) => type ? TYPES[type] ?? type : "No type";
 export const inPlan = (node: GraphNode) => node.key.startsWith('plan:');
 
-export const kindOf = (node: GraphNode) => node.state === 'fehlt' ? 'Fehlt in der Karte' : node.type ? TYPES[node.type] ?? `Unbekannter Typ ${node.type}` : 'Ohne data-type';
+export const kindOf = (node: GraphNode) => node.state === 'fehlt' ? "Missing from map" : node.type ? TYPES[node.type] ?? `Unknown type ${node.type}` : "No data-type";
 export const nameOf = (node: GraphNode) => node.name || node.code || node.id || node.key;
 
 export const byKey = (data: GraphData) => new Map(data.nodes.map((n) => [n.key, n]));

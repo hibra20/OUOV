@@ -1,27 +1,26 @@
-## 1. Installierbare App
+## 1. Installable app
 
-| Rechner | Datei | Installieren |
+| Computer | File | Install |
 |---|---|---|
-| Windows | `…-windows-setup.exe` | ausführen; ohne Administratorrechte |
-| Mac mit Apple-Chip | `…-macos-arm64.dmg` | öffnen, `GridHorizon` auf `Applications` ziehen |
-| Mac mit Intel | `…-macos-x64.dmg` | ebenso |
-| Ubuntu ab 24.04, Debian ab 13 | `…-linux-amd64.deb` | `sudo apt install ./…-linux-amd64.deb` |
+| Windows | `…-windows-setup.exe` | run it; no administrator rights needed |
+| Mac with Apple silicon | `…-macos-arm64.dmg` | open, drag `GridHorizon` onto `Applications` |
+| Mac with Intel | `…-macos-x64.dmg` | the same |
+| Ubuntu 24.04 or later, Debian 13 or later | `…-linux-amd64.deb` | `sudo apt install ./…-linux-amd64.deb` |
 
-## 2. Python-Quellcode mit fertigem frontend/dist und Startskripten
+## 2. Python sources with built frontend/dist and start scripts
 
-| Rechner | Datei | Start |
+| Computer | File | Start |
 |---|---|---|
-| Windows, macOS, Linux mit Python 3.12 bis 3.14 | `…-python.zip` | `Starten.cmd`, `Starten.command`, `start.sh` |
-| Windows ohne Python (wenn neue Programme gesperrt werden) | `…-windows-browser.zip` | `Starten.cmd` |
+| Windows, macOS, Linux with Python 3.12 to 3.14 | `…-python.zip` | `Start.cmd`, `Start.command`, `start.sh` |
+| Windows without Python (when new programs are blocked) | `…-windows-browser.zip` | `Start.cmd` |
 
-Das Python-ZIP enthält Python-Quellcode, `frontend/dist`, `requirements.txt` und Startskripte.
-Beim ersten Start wird `.venv` angelegt und pip installiert die Abhängigkeiten. Dafür wird
-Internetzugang oder ein konfigurierter Paketserver benötigt. Wheels werden nicht mitgeliefert;
-Node.js ist zum Starten nicht nötig.
+The Python ZIP holds the Python sources, `frontend/dist`, `requirements.txt` and start scripts.
+The first start creates `.venv` and pip installs the dependencies. That needs internet access
+or a configured package server. No wheels are included; Node.js is not needed to run it.
 
-## 3. Quellcode
+## 3. Source code
 
-`…-quellcode.zip`
+`…-source.zip`
 
-Im Betrieb keine Verbindung ins Netz. Die Pakete sind nicht signiert; Hinweise zu Warnungen beim ersten Start
-stehen in `LIESMICH.txt`.
+No network connection while in use. The packages are not signed; notes on warnings at the first
+start are in `README.txt`.

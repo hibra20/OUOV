@@ -71,7 +71,7 @@ class Server:
         deadline = time.monotonic() + 15
         while not self._server.started:
             if not thread.is_alive() or time.monotonic() > deadline:
-                raise RuntimeError("Der lokale Server ist nicht gestartet.")
+                raise RuntimeError("The local server did not start.")
             time.sleep(0.02)
         return thread
 

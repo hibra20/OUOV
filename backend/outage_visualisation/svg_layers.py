@@ -19,7 +19,7 @@ _LAYER_ORDER = {
 
 
 def layer_key(value: str) -> str:
-    """A layer name without spelling differences: „Werke frame“, Werke_frame and werkeframe are one."""
+    """A layer name without spelling differences: “Station frames”, Station_frames and stationframes are one."""
     value = value.casefold().replace('ä', 'ae').replace('ö', 'oe').replace('ü', 'ue')
     return re.sub(r'[^a-z0-9]', '', value)
 

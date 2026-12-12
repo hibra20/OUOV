@@ -41,8 +41,8 @@ _HEADERS = {
     "Cross-Origin-Opener-Policy": "same-origin",
     "Cross-Origin-Resource-Policy": "same-origin",
 }
-_REFUSED = ("Diese Seite ist nicht mit dem laufenden GridHorizon verbunden (neu gestartet, anderer Tab oder "
-            "nicht über die Startadresse geöffnet). GridHorizon beenden und über das Startprogramm neu öffnen.")
+_REFUSED = ("This page is not connected to the running GridHorizon (restarted, another tab, or not opened through "
+            "the start address). Quit GridHorizon and reopen it using the launcher.")
 TOKEN_HEADER = "X-Outage-Visualisation-Session"
 
 
@@ -99,7 +99,7 @@ class Guard:
                 return refused  # the key stays good for its owner
             self.entry = None
             # what follows "#" is not sent to any server; the interface takes it from the address
-            response = RedirectResponse(f"/#sitzung={self.token}", 303)
+            response = RedirectResponse(f"/#session={self.token}", 303)
             response.set_cookie(self.cookie, self.session, max_age=7 * 24 * 3600, httponly=True, samesite="strict")
             return response
         held = cookie_parser(headers.get("cookie", "")).get(self.cookie, "")

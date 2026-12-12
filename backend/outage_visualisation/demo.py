@@ -97,7 +97,7 @@ def _circuits():
             port(er, 220, 552, "top", -1))], []),
         "SK-220-DEMO0003": ("Erlenbach – Sandberg", 220, [line(
             er, sa, 220, port(er, 220, 700, "top", 1), [(724, 780), (880, 780)], port(sa, 220, 904, "top", -1))], []),
-        "SK-220-DEMO0004": ("Sandberg – Steinbrück (Kabel)", 220, [line(
+        "SK-220-DEMO0004": ("Sandberg – Steinbrück (cable)", 220, [line(
             sa, sb, 220, port(sa, 220, 1030, "top", 1), [(1054, 800), (1200, 800)],
             port(sb, 220, 1176, "bottom", 1), cable=True)], []),
     }
@@ -136,42 +136,48 @@ def _node(code: str, circuit: str, *, drawing_only: bool = False) -> str:
     return _group(code, "node", kind, circuit=circuit, voltage=volt) + shape + "</g>"
 
 
-def demo_map() -> bytes:
-    """The network in the Figma layer tree, as it is handed out."""
-    return restructure(drawing(independent_legs=True)).svg
+# the circuits that share a route; each route is one "LK" container of the handed-out map
+_ROUTES = (("SK-380-DEMO0003",), ("SK-380-DEMO0001", "SK-380-DEMO0002"), ("SK-380-DEMO0004",),
+           ("SK-220-DEMO0001", "SK-220-DEMO0002"), ("SK-220-DEMO0003",), ("SK-220-DEMO0004",))
 
 
-def drawing(*, independent_legs: bool = False) -> bytes:
-    """The network as drawn, before it is sorted into the layer tree; ids read as codes."""
-    out = [f'<svg xmlns="{SVG_NS}" viewBox="0 0 1560 1090" width="1560" height="1090" '
-           'font-family="Inter, Helvetica, Arial, sans-serif" data-schema="gridplanner-svg/1" '
-           f'data-revision="demo-1" data-line-width="{_LINE}">',
-           "<title>Beispielnetz (frei erfunden)</title>",
-           '<rect id="background" x="0" y="0" width="1560" height="1090" fill="#FFFFFF"/>',
-           '<g id="highlights"></g>', '<g id="circuits" fill="none">']
-    for code, (name, volt, branches, legs) in CIRCUITS.items():
-        if independent_legs and legs:
-            out.append('<g data-name="LK1">')
+def _flat_circuit(identifier: str, name: str, circuit: str, branches: list, **data) -> list[str]:
+    """One group per circuit or leg that holds its vectors itself; no equipment inside."""
+    volt = CIRCUITS[circuit][1]
+    ends = [end for start_end in branches for end in start_end[:2]]
+    busbars = [end for end in ends if end.startswith("SS")]
+    out = [_group(identifier, "circuit", "SK", name=name, voltage=volt, operator="Example Grid AG",
+                  **{"from": busbars[0], "to": busbars[1] if len(busbars) > 1 else None}, **data)]
+    if data.get("junction"):
+        out.append(_node(data["junction"], circuit, drawing_only=True))
+    for _, _, conductor, points in branches:
+        out.append(_path(points, volt, conductor == "cable").replace(
+            "<path ", f'<path data-conductor="{conductor}" '))
+    out += [_node(end, circuit, drawing_only=True) for end in sorted(set(ends)) if end.startswith("KUE")]
+    out.append("</g>")
+    return out
+
+
+def _flat_lines() -> list[str]:
+    out: list[str] = []
+    for number, route_circuits in enumerate(_ROUTES, start=1):
+        out.append(f'<g data-name="LK{number}">')
+        for code in route_circuits:
+            name, _, branches, legs = CIRCUITS[code]
+            if not legs:
+                out += _flat_circuit(code, name, code, branches)
             for position, numbers in enumerate(legs, start=1):
-                station = next(end for n in numbers for end in branches[n - 1][:2] if end.startswith("SS"))
-                out.append(_group(f"{code}_B{position}", "circuit", "SK", name=f"{name} · Bein {position}",
-                                  voltage=volt, operator="Beispielnetz AG", junction="VS-DEMO0001",
-                                  **{"from": station}))
-                out.append(_node("VS-DEMO0001", code, drawing_only=True))
-                used = set()
-                for n in numbers:
-                    start, end, conductor, points = branches[n - 1]
-                    out.append(_path(points, volt, conductor == "cable").replace(
-                        '<path ', f'<path data-conductor="{conductor}" '))
-                    for endpoint in (start, end):
-                        if endpoint.startswith("KUE") and endpoint not in used:
-                            used.add(endpoint)
-                for endpoint in sorted(used):
-                    out.append(_node(endpoint, code, drawing_only=True))
-                out.append('</g>')
-            out.append('</g>')
-            continue
-        out.append(_group(code, "circuit", "SK", name=name, voltage=volt, operator="Beispielnetz AG",
+                out += _flat_circuit(f"{code}_B{position}", f"{name} · Leg {position}", code,
+                                     [branches[n - 1] for n in numbers], junction="VS-DEMO0001")
+        out.append("</g>")
+    return out
+
+
+def _sectioned_lines() -> list[str]:
+    """Circuits with their legs and sections as groups of their own, as older maps have them."""
+    out: list[str] = []
+    for code, (name, volt, branches, legs) in CIRCUITS.items():
+        out.append(_group(code, "circuit", "SK", name=name, voltage=volt, operator="Example Grid AG",
                           legs=len(legs) or None))
 
         def branch(number: int) -> str:
@@ -198,10 +204,27 @@ def drawing(*, independent_legs: bool = False) -> bytes:
                     used.add(node)
                     out.append(_node(node, code))
         out.append("</g>")
+    return out
+
+
+def demo_map() -> bytes:
+    """The network in the Figma layer tree, as it is handed out."""
+    return restructure(drawing(independent_legs=True)).svg
+
+
+def drawing(*, independent_legs: bool = False) -> bytes:
+    """The network as drawn, before it is sorted into the layer tree; ids read as codes."""
+    out = [f'<svg xmlns="{SVG_NS}" viewBox="0 0 1560 1090" width="1560" height="1090" '
+           'font-family="Inter, Helvetica, Arial, sans-serif" data-schema="gridplanner-svg/1" '
+           f'data-revision="demo-1" data-line-width="{_LINE}">',
+           "<title>Example network (fictional)</title>",
+           '<rect id="background" x="0" y="0" width="1560" height="1090" fill="#FFFFFF"/>',
+           '<g id="highlights"></g>', '<g id="circuits" fill="none">']
+    out += _flat_lines() if independent_legs else _sectioned_lines()
     out.append('</g><g id="stations">')
     number = 0
     for code, (name, left, width, levels, transformers, _) in STATIONS.items():
-        out.append(_group(code, "station", "UA", name=name, operator="Beispielnetz AG"))
+        out.append(_group(code, "station", "UA", name=name, operator="Example Grid AG"))
         for position, x in enumerate(transformers, start=1):
             number += 1
             top, bottom = levels[380], levels[220]
@@ -224,8 +247,8 @@ def drawing(*, independent_legs: bool = False) -> bytes:
     out.append(_text(634, 390, "VS-DEMO0001", 13,
                      "SK-380-DEMO0003_B1" if independent_legs else "VS-DEMO0001", "#5B6472"))
     out.append('</g><g id="legend">')
-    out.append(_text(40, 1000, "Beispielnetz · frei erfunden, keine realen Anlagen", 18, bold=True))
-    out.append(_text(40, 1030, "380 kV rot · 220 kV grün · Kabel gestrichelt · Planungsdarstellung, kein Netzführungsdokument", 14,
+    out.append(_text(40, 1000, "Example network · fictional, no real installations", 18, bold=True))
+    out.append(_text(40, 1030, "380 kV red · 220 kV green · cables dashed · planning view, not a grid operation document", 14,
                      colour="#5B6472"))
     out.append("</g></svg>")
     return "\n".join(out).encode("utf-8")
@@ -239,29 +262,29 @@ def demo_plan_items() -> tuple[list[Measure], list[Project]]:
     def measure(identifier, kind, status, start, end, elements, **extra) -> Measure:
         return Measure(id=identifier, type=kind, status=status, start=_at(start),
                        end=_at(end, "18:00") if end else None,
-                       targets=[Target(element_id=e, row=0) for e in elements], tso="Beispielnetz AG", **extra)
+                       targets=[Target(element_id=e, row=0) for e in elements], tso="Example Grid AG", **extra)
 
     measures = [
         measure("FS-2027-001", "FS", "Confirmed", "08.03.2027", "19.03.2027", ["SK-380-DEMO0001"],
-                reason="Seiltausch"),
+                reason="Conductor replacement"),
         measure("FS-2027-002", "FS", "Requested", "15.03.2027", "26.03.2027", ["SK-380-DEMO0002"],
-                reason="Isolatorenwechsel"),
+                reason="Insulator replacement"),
         measure("FS-2027-003", "FS", "Coordinated", "05.04.2027", "09.04.2027", ["SK-380-DEMO0003_B1"],
-                reason="Mastarbeiten auf einem Bein"),
+                reason="Tower work on one leg"),
         measure("FS-2027-004", "FS", "Under Coordination", "12.04.2027", "16.04.2027", ["TR-DEMO0002"],
-                reason="Stufenschalter"),
+                reason="Tap changer"),
         measure("FS-2027-005", "FS", "Draft", "19.04.2027", "23.04.2027",
-                ["SK-220-DEMO0001", "SK-220-DEMO0002", "SK-220-DEMO0003"], reason="Korrosionsschutz"),
+                ["SK-220-DEMO0001", "SK-220-DEMO0002", "SK-220-DEMO0003"], reason="Corrosion protection"),
         measure("FS-2027-006", "FS", "Postponed", "03.05.2027", "07.05.2027", ["SK-220-DEMO0004"]),
-        measure("ABN-2027-001", "ABN", "Confirmed", "01.06.2027", None, ["SK-220-DEMO0003"], project_id="P-RUECKBAU"),
-        measure("IBN-2027-001", "IBN", "Coordinated", "01.07.2027", None, ["SK-380-DEMO0004"], project_id="P-NEUBAU"),
+        measure("ABN-2027-001", "ABN", "Confirmed", "01.06.2027", None, ["SK-220-DEMO0003"], project_id="P-DISMANTLING"),
+        measure("IBN-2027-001", "IBN", "Coordinated", "01.07.2027", None, ["SK-380-DEMO0004"], project_id="P-NEWBUILD"),
     ]
     projects = [
-        Project(id="P-NEUBAU", name="Neubau 380 kV Hochmoor – Steinbrück", color="#7C3AED", status="In Execution",
+        Project(id="P-NEWBUILD", name="New 380 kV line Hochmoor – Steinbrück", color="#7C3AED", status="In Execution",
                 start=_at("01.02.2027"), end=_at("15.07.2027", "18:00"), element_ids=["SK-380-DEMO0004"]),
-        Project(id="P-RUECKBAU", name="Rückbau 220 kV Erlenbach – Sandberg", color="#0891B2", status="Approved",
+        Project(id="P-DISMANTLING", name="Dismantling 220 kV Erlenbach – Sandberg", color="#0891B2", status="Approved",
                 start=_at("01.05.2027"), end=_at("30.09.2027", "18:00"), element_ids=["SK-220-DEMO0003"]),
-        Project(id="P-NORDHAFEN", name="Verstärkung Nordhafen", color="#4338CA", status="In Planning",
+        Project(id="P-NORDHAFEN", name="Nordhafen reinforcement", color="#4338CA", status="In Planning",
                 start=_at("01.03.2027"), end=_at("31.12.2027", "18:00"), element_ids=["UA-DEMO0001"]),
     ]
     return measures, projects
@@ -273,7 +296,7 @@ def demo_plan() -> bytes:
     # A leg is addressed on its own. Leaving the optional circuit column empty also
     # keeps this plan compatible with older maps where that leg belonged to a parent SK.
     leg_codes = {e.code for e in index.elements.values() if e.type == "BEIN"}
-    for row in book["Massnahmen"].iter_rows(min_row=2):
+    for row in book["Measures"].iter_rows(min_row=2):
         if row[3].value in leg_codes:
             row[2].value = None
     out = io.BytesIO()

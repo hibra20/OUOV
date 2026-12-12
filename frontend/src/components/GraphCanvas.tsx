@@ -295,5 +295,5 @@ export function GraphCanvas({ view, free, byType = false, selected, onSelect }: 
 
   useEffect(() => redraw.current(), [selected]);
 
-  return <canvas ref={canvas} className="graph-canvas" aria-label={`Graph mit ${view.vertices.length} Knoten und ${view.links.length} Verbindungen`} />;
+  return <canvas ref={canvas} className="graph-canvas" aria-label={`Graph with ${view.vertices.length} nodes and ${view.links.length} connections`} />;
 }

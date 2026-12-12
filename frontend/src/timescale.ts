@@ -5,8 +5,8 @@ import type { Equipment, Plan } from './types';
 
 export type Range = [number, number];
 
-const MONTHS = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
-const WEEKDAYS = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+const MONTHS = ['Jan', 'Feb', "Mar", 'Apr', "May", 'Jun', 'Jul', 'Aug', 'Sep', "Oct", 'Nov', "Dec"];
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 /** Smallest and largest of many numbers; `Math.min(...list)` overflows with large plans. */
 export function bounds(values: number[]): [number, number] {
@@ -110,7 +110,7 @@ export function ticks([first, end]: Range, width: number): Tick[] {
   if (weeks) {
     let at = Math.ceil(first);
     while (date(at).getUTCDay() !== 1) at += 1;
-    for (; at < end; at += 7 * weeks) result.push({ at, label: perDay * 7 * weeks >= 100 ? `KW ${isoWeek(at)} · ${dayLabel(at)}` : `KW ${isoWeek(at)}` });
+    for (; at < end; at += 7 * weeks) result.push({ at, label: perDay * 7 * weeks >= 100 ? `Week ${isoWeek(at)} · ${dayLabel(at)}` : `Week ${isoWeek(at)}` });
     return result;
   }
   const months = [1, 2, 3, 6, 12, 24, 60].find((m) => perDay * 30 * m >= 52) ?? 120;

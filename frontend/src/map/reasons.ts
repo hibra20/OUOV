@@ -11,8 +11,8 @@ export interface Seen {
 /** Why a highlight on this equipment cannot be seen, or null if it can. */
 export function whyNotShown(id: string, seen: Seen): string | null {
   const element = seen.elements.get(id);
-  if (!element) return `${id} ist in der Karte nicht vorhanden`;
-  if (element.drawn === false) return `${element.name} hat in der Karte kein Symbol`;
+  if (!element) return `${id} is not present in the map`;
+  if (element.drawn === false) return `${element.name} has no symbol in the map`;
   const chain: string[] = [];
   for (let e: Equipment | undefined = element; e; e = e.parent ? seen.elements.get(e.parent) : undefined) chain.push(e.id);
   const sections = [...seen.elements.values()].filter((e) => {
@@ -20,13 +20,13 @@ export function whyNotShown(id: string, seen: Seen): string | null {
     return false;
   });
   if (chain.some((c) => seen.filtered.has(c)) || (sections.length > 0 && sections.every((s) => seen.filtered.has(s.id)))) {
-    return `${element.name} ist unter „Auf der Karte zeigen“ ausgeblendet`;
+    return `${element.name} is hidden under “Show on map”`;
   }
   if (seen.ghost) return null;
-  if (chain.some((c) => seen.manual.has(c))) return `${element.name} ist von Hand ausgeblendet`;
+  if (chain.some((c) => seen.manual.has(c))) return `${element.name} is manually hidden`;
   const gone = chain.map((c) => seen.removed.get(c)).find(Boolean);
   if (gone) {
-    return `${element.name} ist zum Stichtag ${gone.reason === 'decommissioned' ? 'außer Betrieb genommen' : 'noch nicht in Betrieb'} (${gone.measure_id})`;
+    return `${element.name} is, on the selected date, ${gone.reason === 'decommissioned' ? "decommissioned" : "not yet commissioned"} (${gone.measure_id})`;
   }
   return null;
 }

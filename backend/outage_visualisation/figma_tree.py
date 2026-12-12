@@ -1,14 +1,15 @@
 """The Figma layer tree of a map, for any number of networks in one file::
 
     svg
-    └── Netzkarte-Netz1-SVG
-        ├── Leitungen 380|220|110|52   containers › _UUID › .{Spannung}kV (vector), label, mastknoten › Rectangle, Text
-        ├── Werke_380|_220|_110|_52    containers › _UUID › substation-large|-small, divider
-        ├── Grossgeraete               containers › _UUID › main vectors, Text
-        ├── Werke frame                containers › _UUID › text, box › border
-        └── Grenzen, Legende, trafo, loose elements
+    └── Network-Map-1-SVG
+        ├── Lines_380|_220|_110|_52     containers › _UUID › .{voltage}kV (vector), label, tower node › Rectangle, Text
+        ├── Stations_380|_220|_110|_52  containers › _UUID › substation-large|-small, divider
+        ├── Large equipment             containers › _UUID › main vectors, Text
+        ├── Station frames              containers › _UUID › text, box › border
+        └── Boundaries, Legend, Transformers, loose elements
 
-Containers are optional, freely named and nested to any depth. There are no shadows and no
+The German layer names written earlier (Netzkarte-…, Leitungen, Werke, mastknoten, …) are
+still understood. Containers are optional, freely named and nested to any depth. There are no shadows and no
 symbols where lines cross: the higher voltage lies on top, 380 kV above all. 110 and 52 kV
 are drawn only. ``restructure`` sorts a drawing into this tree, ``check`` says where a
 file does not follow it. The file lists the layers from the back to the front.
@@ -38,21 +39,23 @@ class Category:
     kind: str  # line, station, frame, large or free
     layer: str = ""  # data-layer, for those the program orders
     voltage: Optional[int] = None
+    legacy: str = ""  # the German layer name; it is still read and is part of derived ids
 
 
 _LEVELS = (52, 110, 220, 380)  # from the back to the front
-_ORDERED = (*(Category(f"Leitungen {v}", "line", f"lines-{v}", v) for v in _LEVELS),
-            *(Category(f"Werke_{v}", "station", f"stations-{v}", v) for v in _LEVELS),
-            Category("Werke frame", "frame", "station-frames"),
-            Category("Grossgeraete", "large", "large-equipment"))
-_FREE = tuple(Category(name, "free") for name in ("Grenzen", "trafo", "Legende", "loose elements"))
+_ORDERED = (*(Category(f"Lines_{v}", "line", f"lines-{v}", v, f"Leitungen {v}") for v in _LEVELS),
+            *(Category(f"Stations_{v}", "station", f"stations-{v}", v, f"Werke_{v}") for v in _LEVELS),
+            Category("Station frames", "frame", "station-frames", legacy="Werke frame"),
+            Category("Large equipment", "large", "large-equipment", legacy="Grossgeraete"))
+_FREE = tuple(Category(name, "free", legacy=legacy) for name, legacy in (
+    ("Boundaries", "Grenzen"), ("Transformers", "trafo"), ("Legend", "Legende"), ("loose elements", "")))
 _BY_NAME = {c.name: c for c in (*_ORDERED, *_FREE)}
 _LOOSE = _BY_NAME["loose elements"]
-_BY_KEY = {layer_key(text): c for c in (*_ORDERED, *_FREE) for text in (c.name, c.layer) if text}
-_BY_KEY["legend"] = _BY_NAME["Legende"]
+_BY_KEY = {layer_key(text): c for c in (*_ORDERED, *_FREE) for text in (c.name, c.layer, c.legacy) if text}
 _DRAWN_ONLY = (110, 52)  # no equipment of the planning model
 
-_NETWORK = re.compile(r"netzkarte[-_ ].*svg(_\d+)?", re.IGNORECASE)
+_NETWORK = re.compile(r"(netzkarte|network[-_ ]?map)[-_ ].*svg(_\d+)?", re.IGNORECASE)
+_LEGACY_NETWORK = re.compile(r"Netzkarte-Netz(\d+)-SVG")  # the name the program gave a network earlier
 _OBJECT = re.compile(r"_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.IGNORECASE)
 _NAMESPACE = uuid.uuid5(uuid.NAMESPACE_URL, "gridhorizon:figma")  # never change: the ids derive from it
 _SHADOW = re.compile(r"\.?(drop[-_ ]?)?(shadows?|schatten)([-_ ]?\d+)?", re.IGNORECASE)
@@ -68,14 +71,15 @@ _DEFAULTS = {"fill": "#000000", "stroke": "none", "stroke-width": "1", "stroke-d
              "paint-order": "normal", "display": "inline"}
 
 # part kind -> (layer name pattern); which kinds an object of a category may have
-_PARTS = {"voltage": r"\.?(380|220|110|52)\s*kV", "label": r"\.?label", "mastknoten": r"\.?mastknoten.*",
+_PARTS = {"voltage": r"\.?(380|220|110|52)\s*kV", "label": r"\.?label",
+          "tower-node": r"\.?(tower[-_ ]?node|mastknoten).*",
           "substation": r"\.?substation[-_ ](large|small)", "divider": r"\.?divider",
           "vectors": r"\.?main[-_ ]vectors", "text": r"\.?text", "box": r"\.?box", "border": r"\.?border",
           "rectangle": r"\.?rectangle"}
-_ALLOWED = {"line": ("voltage", "label", "mastknoten"), "station": ("substation", "divider"),
-            "large": ("vectors", "text"), "frame": ("text", "box"), "mastknoten": ("rectangle", "text"),
+_ALLOWED = {"line": ("voltage", "label", "tower-node"), "station": ("substation", "divider"),
+            "large": ("vectors", "text"), "frame": ("text", "box"), "tower-node": ("rectangle", "text"),
             "box": ("border",)}
-_NAMES = {"label": "label", "mastknoten": "mastknoten", "divider": "divider", "vectors": "main vectors",
+_NAMES = {"label": "label", "tower-node": "tower node", "divider": "divider", "vectors": "main vectors",
           "box": "box", "border": "border", "rectangle": "Rectangle"}
 
 
@@ -97,7 +101,7 @@ def _is_network(attributes) -> bool:
 
 def _is_shadow(attributes) -> bool:
     if attributes.get("data-type") or attributes.get("data-code"):
-        return False  # a station may well be called Schatten
+        return False  # a station may well be called Schatten (shadow)
     identifier = attributes.get("id", "")
     if identifier == "highlights" or identifier.startswith(("highlights_", "Shadow_")):
         return True
@@ -468,14 +472,14 @@ class _Sorter:
         if item.voltage is None and given and given.voltage:
             item.voltage = given.voltage
         if item.type == "TR":
-            category = _BY_NAME["Grossgeraete"]
+            category = _BY_NAME["Large equipment"]
         elif item.voltage is None:
-            raise MapError(f"Für {item.code!r} ist keine Spannung bekannt.", [Issue(
+            raise MapError(f"No voltage is known for {item.code!r}.", [Issue(
                 severity="error", sheet=SHEET, reference=item.old or item.code,
-                message=f"Für {item.code!r} ist keine Spannung bekannt, die Kategorie bleibt offen.",
-                expected='data-voltage="380", "220", "110" oder "52"', fix="data-voltage ergänzen.")])
+                message=f"No voltage is known for {item.code!r}, so its category is open.",
+                expected='data-voltage="380", "220", "110" or "52"', fix="Add data-voltage.")])
         else:
-            kind = "Werke_" if item.type in ("UA", "SS") else "Leitungen "
+            kind = "Stations_" if item.type in ("UA", "SS") else "Lines_"
             category = _BY_NAME[f"{kind}{item.voltage}"]
         _hand_down(node, place.inherited)
         parent = network.parent(category, place.containers)
@@ -492,7 +496,10 @@ class _Sorter:
             node = wrapper
         shapes = ";".join(" ".join(f"{k}={v}" for k, v in sorted(e.attrib.items())) for e in node.iter())
         old = node.get("id", "")
-        key = f"drawing:{category.name}:{old or node.get('data-name') or shapes}"
+        given = node.get("data-name")
+        if given == category.name:
+            given = category.legacy or category.name
+        key = f"drawing:{category.legacy or category.name}:{old or given or shapes}"
         identifier = self.new_id(node, key)
         if old and old != identifier:
             self.renamed[old] = identifier
@@ -563,7 +570,7 @@ class _Sorter:
                 if inner.type == "TR" and category.kind == "station":  # large equipment has its own layer
                     _hand_down(child, _passing(target, {}))
                     child.attrib.setdefault("data-parent", target.get("id"))
-                    large = _BY_NAME["Grossgeraete"]
+                    large = _BY_NAME["Large equipment"]
                     network.parent(large, containers).append(self.build(child, large, network, containers, False))
                     continue
                 built = self.build(child, category, network, containers, nested=True)
@@ -573,7 +580,7 @@ class _Sorter:
                     target.append(built)
                 continue
             role = _role(child.attrib, category.kind) if parts else None
-            if category.voltage == 52 and category.kind == "line" and (role in ("label", "mastknoten") or name == "text"):
+            if category.voltage == 52 and category.kind == "line" and (role in ("label", "tower-node") or name == "text"):
                 self.notes["low"] += 1
                 continue
             if role:
@@ -590,7 +597,7 @@ class _Sorter:
                 run[1][0].append(child)
             else:
                 if category.kind == "frame" and target.get("data-for"):
-                    child.attrib.setdefault("data-for", target.get("data-for"))  # follows „station names“
+                    child.attrib.setdefault("data-for", target.get("data-for"))  # follows "station names"
                 collect(*(writing if name == "text" else default), child)
 
     def part(self, kind: str, node: ET.Element, category: Category) -> ET.Element:
@@ -615,7 +622,7 @@ class _Sorter:
             node.attrib.pop("data-name", None)
             group = _part(kind, name)
             group.append(node)
-        if kind in ("mastknoten", "box"):
+        if kind in ("tower-node", "box"):
             children = list(group)
             for child in children:
                 group.remove(child)
@@ -671,7 +678,7 @@ class _Sorter:
                     holder = ET.Element(_tag("g"), {"data-for": node.get("data-for")})
                     holder.set("id", self.new_id(holder, f"frame:{item.code}"))
                     frame = frames[key] = holder
-                    network.parent(_BY_NAME["Werke frame"], place.containers).append(frame)
+                    network.parent(_BY_NAME["Station frames"], place.containers).append(frame)
                 _hand_down(node, place.inherited)
                 _flatten(node)
                 if not len(frame) or frame[-1].get("data-part") != "text":
@@ -697,7 +704,7 @@ class _Sorter:
                 node.set(key, self.root.get(key, default))
 
     def place_frame(self, node: ET.Element, place: _Place, network: _Network, key: str) -> None:
-        frames = _BY_NAME["Werke frame"]
+        frames = _BY_NAME["Station frames"]
         _hand_down(node, place.inherited)
         if _local(node.tag) != "g":
             wrapper = ET.Element(_tag("g"), {"data-for": node.get("data-for")})
@@ -764,14 +771,18 @@ class _Sorter:
         number = 0
         used = {n.get("id") for n in networks}
         for network in order:
+            for key in ("id", "data-name"):
+                renamed = _LEGACY_NETWORK.sub(r"Network-Map-\1-SVG", network.group.get(key, ""))
+                if renamed and (key != "id" or renamed not in used):
+                    network.group.set(key, renamed)
             if not network.group.get("id"):
                 if network.group.get("data-name") and _NETWORK.fullmatch(network.group.get("data-name")):
                     identifier = network.group.get("data-name").replace(" ", "_")
                 else:
                     number += 1
-                    while f"Netzkarte-Netz{number}-SVG" in used:
+                    while f"Network-Map-{number}-SVG" in used:
                         number += 1
-                    identifier = f"Netzkarte-Netz{number}-SVG"
+                    identifier = f"Network-Map-{number}-SVG"
                 used.add(identifier)
                 network.group.set("id", identifier)
                 network.group.attrib.setdefault("data-name", identifier)
@@ -827,7 +838,7 @@ class _Sorter:
             identifier = node.get("id", "")
             if _PENDING in node.attrib:
                 del node.attrib[_PENDING]
-                base = re.sub(r"[^\w.-]+", "_", node.get("data-name", "")).strip("_") or "Ebene"
+                base = re.sub(r"[^\w.-]+", "_", node.get("data-name", "")).strip("_") or "Layer"
                 node.set("id", free(base if base[0].isalpha() else f"_{base}"))
             elif identifier and not (_OBJECT.fullmatch(identifier) or _is_network(node.attrib)):
                 node.set("id", free(identifier))
@@ -917,9 +928,9 @@ def restructure(data: bytes) -> Sorted:
         root = fromstring(data)
     except Exception as error:  # defusedxml raises its own types besides ParseError
         why = svg_source.why_unreadable(data, error)
-        raise MapError(f"Die Datei ist kein lesbares SVG: {why.reason}.") from error
+        raise MapError(f"The file is not a readable SVG: {why.reason}.") from error
     if root.tag != _tag("svg"):
-        raise MapError(f"Die Datei ist kein SVG: das erste Element ist <{_local(root.tag)}>.")
+        raise MapError(f"The file is not an SVG: its first element is <{_local(root.tag)}>.")
     refuse_depth(root)
     sorter = _Sorter(root)
     shadows = _remove_shadows(root)
@@ -929,11 +940,11 @@ def restructure(data: bytes) -> Sorted:
     result.tail = None
     _indent(result)
     ET.register_namespace("", SVG_NS)
-    messages = ((shadows, "{} Schatten-Zeichnung(en) entfernt."),
-                (hops, "Kreuzungsbögen entfernt: {}. Leitungen kreuzen sich ohne Bogen, 380 kV liegt oben."),
-                (sorter.notes["low"], "52 kV: {} Beschriftung(en) und Mastknoten entfernt."),
-                (sorter.notes["drawn"], "{} Betriebsmittel mit 110/52 kV sind jetzt reine Zeichnung "
-                                        "(ohne data-type und data-code) und nicht mehr planbar."))
+    messages = ((shadows, "Shadow drawings removed: {}."),
+                (hops, "Crossing arcs removed: {}. Lines cross without an arc, 380 kV lies on top."),
+                (sorter.notes["low"], "52 kV: labels and tower nodes removed: {}."),
+                (sorter.notes["drawn"], "Equipment at 110/52 kV that is now drawing only (without data-type "
+                                        "and data-code) and can no longer be planned: {}."))
     notes = [Issue(severity="warning", sheet=SHEET, message=text.format(count)) for count, text in messages if count]
     return Sorted(ET.tostring(result, encoding="utf-8") + b"\n", notes)
 
@@ -968,28 +979,28 @@ def check_tree(root: Node) -> Iterator[Issue]:
         identifier = node.attributes.get("id")
         if is_hop(node.attributes):
             yield Issue(severity="warning", sheet=SHEET, line=node.line, reference=identifier,
-                        message=f"{shown(node)} ist ein veralteter Kreuzungsbogen und wird beim Laden entfernt.")
+                        message=f"{shown(node)} is an outdated crossing arc and is removed on loading.")
             continue
         if node.tag == "filter" and any(e.tag in _BLURS for e in node.walk()):
             yield Issue(severity="warning", sheet=SHEET, line=node.line, reference=identifier,
-                        message=f"{shown(node)} ist ein Schatten-Filter und wird beim Laden entfernt.")
+                        message=f"{shown(node)} is a shadow filter and is removed on loading.")
             continue
         empty = identifier == "highlights" and not node.children
         if node is not root and _shadow_layer(node):
             if not empty:
                 yield Issue(severity="warning", sheet=SHEET, line=node.line, reference=identifier,
-                            message=f"{shown(node)} ist eine Schatten-Ebene und wird beim Laden entfernt.")
+                            message=f"{shown(node)} is a shadow layer and is removed on loading.")
             continue  # discarded geometry and ids cannot invalidate equipment
         pending.extend(reversed(node.children))
         if identifier:
             lines.setdefault(identifier, []).append(node)
         if node.tag in _BLURS:
             yield Issue(severity="warning", sheet=SHEET, line=node.line, reference=identifier,
-                        message=f"{shown(node)} ist ein Schatten-Filter und wird beim Laden entfernt.")
+                        message=f"{shown(node)} is a shadow filter and is removed on loading.")
     for identifier, nodes in lines.items():
         if len(nodes) > 1:
-            yield problem(f"Die id {identifier!r} ist mehrfach vergeben.", nodes[1],
-                          found="Zeilen " + ", ".join(str(n.line) for n in nodes), expected="jede id nur einmal")
+            yield problem(f"The id {identifier!r} is used more than once.", nodes[1],
+                          found="lines " + ", ".join(str(n.line) for n in nodes), expected="each id only once")
     networks = []
     for child in root.children:
         if child.tag in _NOT_DRAWN or child.attributes.get("id") in ("background", "highlights") \
@@ -998,11 +1009,11 @@ def check_tree(root: Node) -> Iterator[Issue]:
         if child.tag == "g" and _is_network(child.attributes):
             networks.append(child)
         else:
-            yield problem(f"{shown(child)} gehört in eine Netzkarte-Gruppe.", child,
-                          expected="direkt unter <svg> nur title, desc, defs, background und Netzkarte-…-SVG")
+            yield problem(f"{shown(child)} belongs in a Network-Map group.", child,
+                          expected="directly below <svg> only title, desc, defs, background and Network-Map-…-SVG")
     if not networks:
-        yield problem("Es gibt keine Gruppe Netzkarte-…-SVG.", root, expected="z. B. Netzkarte-Netz1-SVG",
-                      fix="Die Datei mit --figma umbauen.")
+        yield problem("There is no Network-Map-…-SVG group.", root, expected="e.g. Network-Map-1-SVG",
+                      fix="Rebuild the file with --figma.")
     for network in networks:
         present = set()
         top: Optional[Category] = None  # the highest voltage of lines drawn so far
@@ -1011,24 +1022,24 @@ def check_tree(root: Node) -> Iterator[Issue]:
                 continue  # already named
             category = _category(child.attributes) if child.tag == "g" else None
             if category is None:
-                yield problem(f"{shown(child)} liegt in {shown(network)} außerhalb aller Kategorien.", child,
+                yield problem(f"{shown(child)} lies in {shown(network)} outside every category.", child,
                               expected=", ".join(c.name for c in (*_ORDERED, *_FREE)))
                 continue
             present.add(category)
             if category.kind == "line":
                 if top and category.voltage < top.voltage:
-                    yield problem(f"In {shown(network)} liegt {category.name!r} über {top.name!r}; die höhere "
-                                  "Spannung liegt oben, 380 kV ganz oben.", child,
-                                  expected="von hinten nach vorne: Leitungen 52, 110, 220, 380",
-                                  fix="Die Ebenen umstellen (--figma tut das).")
+                    yield problem(f"In {shown(network)}, {category.name!r} lies above {top.name!r}; the higher "
+                                  "voltage goes on top, 380 kV topmost.", child,
+                                  expected="from back to front: lines 52, 110, 220, 380",
+                                  fix="Reorder the layers (--figma does that).")
                 else:
                     top = category
             if category.kind != "free":
                 yield from _check_category(child, category, problem, shown)
         for category in (*_ORDERED, *_FREE):
             if category not in present:
-                yield problem(f"In {shown(network)} fehlt die Kategorie {category.name!r}.", network,
-                              fix="Eine (leere) Gruppe mit diesem Namen ergänzen.")
+                yield problem(f"Category {category.name!r} is missing in {shown(network)}.", network,
+                              fix="Add an (empty) group with this name.")
 
 
 def _check_category(layer: Node, category: Category, problem, shown) -> Iterator[Issue]:
@@ -1041,11 +1052,11 @@ def _check_category(layer: Node, category: Category, problem, shown) -> Iterator
         if node.tag == "g" and _OBJECT.fullmatch(identifier):
             yield from _check_object(node, category, problem, shown)
         elif node.tag != "g":
-            yield problem(f"<{node.tag}> in {category.name!r} liegt außerhalb einer _UUID-Gruppe.", node,
-                          fix="Die Form in die Gruppe ihres Objekts legen.")
+            yield problem(f"<{node.tag}> in {category.name!r} lies outside a _UUID group.", node,
+                          fix="Move the shape into the group of its object.")
         elif _is_equipment(node.attributes):
-            yield problem(f"Das Betriebsmittel {shown(node)} hat keine id im Format _UUID.", node,
-                          found=f'id="{identifier}"', expected="_ und eine UUID")
+            yield problem(f"The equipment {shown(node)} has no id in the _UUID format.", node,
+                          found=f'id="{identifier}"', expected="_ and a UUID")
         else:
             pending.extend(reversed(node.children))
 
@@ -1063,14 +1074,14 @@ def _check_object(top: Node, category: Category, problem, shown) -> Iterator[Iss
         if kind:
             voltage = node.attributes.get("data-voltage")
             if category.voltage in _DRAWN_ONLY:
-                yield problem(f"{shown(node)} hat Betriebsmittel-Attribute in {category.name!r}; 110 und 52 kV "
-                              "sind reine Zeichnung.", node, fix="data-type und data-code entfernen.")
+                yield problem(f"{shown(node)} has equipment attributes in {category.name!r}; 110 and 52 kV "
+                              "are drawing only.", node, fix="Remove data-type and data-code.")
             elif kind not in _TYPES[category.kind]:
-                yield problem(f"{shown(node)} ({kind}) gehört nicht nach {category.name!r}.", node)
+                yield problem(f"{shown(node)} ({kind}) does not belong in {category.name!r}.", node)
             elif voltage in ("380", "220", "110", "52") and category.voltage and int(voltage) != category.voltage \
                     and not (nested and category.kind == "station"):
-                home = ("Werke_" if category.kind == "station" else "Leitungen ") + voltage
-                yield problem(f"{shown(node)} ({voltage} kV) gehört nach {home!r}, liegt aber in "
+                home = ("Stations_" if category.kind == "station" else "Lines_") + voltage
+                yield problem(f"{shown(node)} ({voltage} kV) belongs in {home!r} but lies in "
                               f"{category.name!r}.", node)
         plain = nested and category.kind == "station"  # busbars inside a station draw directly
         inside = [(child, False) for child in node.children]
@@ -1082,8 +1093,8 @@ def _check_object(top: Node, category: Category, problem, shown) -> Iterator[Iss
                 pending.append((child, True))
                 continue
             if child.tag == "g" and _is_equipment(child.attributes):
-                yield problem(f"Das Betriebsmittel {shown(child)} hat keine id im Format _UUID.", child,
-                              expected="_ und eine UUID")
+                yield problem(f"The equipment {shown(child)} has no id in the _UUID format.", child,
+                              expected="_ and a UUID")
                 continue
             if plain:
                 continue
@@ -1092,14 +1103,14 @@ def _check_object(top: Node, category: Category, problem, shown) -> Iterator[Iss
             if child.tag != "g" and role != "voltage":
                 role = None
             if role is None:
-                yield problem(f"{shown(child)} liegt direkt im Objekt {shown(node)} statt in einer Unterebene.", child,
+                yield problem(f"{shown(child)} lies directly in the object {shown(node)} instead of in a sublayer.", child,
                               expected=_expected(category))
                 continue
             name = child.attributes.get("data-name", "")
             if role == "voltage" and not name.lstrip(".").startswith(str(category.voltage)):
-                yield problem(f"Die Unterebene {name!r} gehört nicht nach {category.name!r}.", child)
-            if category.voltage == 52 and role in ("label", "mastknoten"):
-                yield problem(f"52-kV-Leitungen haben weder label noch mastknoten: {shown(node)}.", child)
+                yield problem(f"The sublayer {name!r} does not belong in {category.name!r}.", child)
+            if category.voltage == 52 and role in ("label", "tower-node"):
+                yield problem(f"52 kV lines have neither labels nor tower nodes: {shown(node)}.", child)
             for part in child.walk():  # objects may sit inside the parts of a station
                 if part is not child and part.tag == "g" and _OBJECT.fullmatch(part.attributes.get("id", "")) \
                         and not _OBJECT.fullmatch(part.parent.attributes.get("id", "")):
@@ -1107,7 +1118,7 @@ def _check_object(top: Node, category: Category, problem, shown) -> Iterator[Iss
 
 
 def _expected(category: Category) -> str:
-    return {"line": f".{category.voltage}kV (Vektor), label, mastknoten", "station": "substation-large/-small, divider",
+    return {"line": f".{category.voltage}kV (vector), label, tower node", "station": "substation-large/-small, divider",
             "large": "main vectors, Text", "frame": "text, box"}[category.kind]
 
 
@@ -1117,12 +1128,12 @@ def check(data: bytes) -> list[Issue]:
     if root is None:
         try:
             fromstring(data)
-            error: Exception = ValueError("nicht lesbar")
+            error: Exception = ValueError("not readable")
         except Exception as found:
             error = found
         why = svg_source.why_unreadable(data, error)
-        return [Issue(severity="error", sheet=SHEET, message=f"Die Datei ist kein lesbares XML: {why.reason}.",
+        return [Issue(severity="error", sheet=SHEET, message=f"The file is not readable XML: {why.reason}.",
                       line=why.line, found=why.found, fix=why.fix)]
     if root.tag != "svg" or root.foreign:
-        return [Issue(severity="error", sheet=SHEET, message=f"Das erste Element ist <{root.tag}>, nicht <svg>.", line=1)]
+        return [Issue(severity="error", sheet=SHEET, message=f"The first element is <{root.tag}>, not <svg>.", line=1)]
     return list(check_tree(root))

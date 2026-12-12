@@ -52,6 +52,6 @@ def workbook_tables(data: bytes) -> list[dict]:
     except PlanError:
         raise
     except Exception as error:
-        raise PlanError(f"Die Arbeitsmappe kann nicht vollständig gelesen werden: {type(error).__name__}: {error}") from error
+        raise PlanError(f"The workbook cannot be read completely: {type(error).__name__}: {error}") from error
     finally:
         book.close()

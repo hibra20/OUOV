@@ -33,12 +33,12 @@ class _Window:
 def _check(view, server: Server, outcome: list) -> None:
     """Self test: the interface came up in the window."""
     try:
-        print("Selbsttest Fenster: warte auf die Oberfläche …", flush=True)
+        print("Window self-test: waiting for the interface …", flush=True)
         deadline = time.monotonic() + 45
         while not server.page_seen and time.monotonic() < deadline:
             time.sleep(0.1)
         outcome.append(server.page_seen)
-        print(f"Selbsttest Fenster: Oberfläche {'geladen' if server.page_seen else 'nicht geladen'}; schließe Fenster …", flush=True)
+        print(f"Window self-test: interface {'loaded' if server.page_seen else 'not loaded'}; closing the window …", flush=True)
     finally:
         view.destroy()
 

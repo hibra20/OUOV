@@ -80,8 +80,8 @@ def test_the_version_in_the_sources_can_be_read():
 
 
 def test_the_template_map_of_the_guide_holds_every_kind_of_equipment():
-    """docs/SVG-KARTE.md shows this file; it has to stay what the program reads."""
-    _, index = load_map((RELEASE.parent / "docs" / "karten-vorlage.svg").read_bytes())
+    """docs/SVG-MAP.md shows this file; it has to stay what the program reads."""
+    _, index = load_map((RELEASE.parent / "docs" / "map-template.svg").read_bytes())
     found = index.elements.values()
     assert {e.type for e in found} == {"UA", "SS", "TR", "SK", "BEIN", "SKZ", "VS", "KUE", "END"}
     assert all(e.drawn and e.voltage in (220, 380) for e in found)
@@ -110,10 +110,10 @@ def test_the_python_package_holds_sources_interface_and_start_files(tmp_path):
         names = set(archive.namelist())
         requirements = archive.read("GridHorizon/requirements.txt").decode()
         shell = archive.read("GridHorizon/start.sh").decode()
-        command = archive.read("GridHorizon/Starten.cmd").decode()
+        command = archive.read("GridHorizon/Start.cmd").decode()
     assert {f"GridHorizon/{name}" for name in (
         "backend/outage_visualisation/__main__.py", "backend/pyproject.toml", "frontend/dist/index.html", "requirements.txt",
-        "start.sh", "Starten.command", "Starten.cmd", "LIESMICH.txt", "beispiele/beispielplan.xlsx")} <= names
+        "start.sh", "Start.command", "Start.cmd", "README.txt", "examples/example-plan.xlsx")} <= names
     assert not any(n.endswith(".whl") or "/wheels/" in n or "/.venv/" in n or "/node_modules/" in n for n in names)
     assert "fastapi==" in requirements and "pywebview" not in requirements
     for starter in (shell, command):
@@ -162,7 +162,7 @@ def test_the_debian_package_installs_a_command_and_a_menu_entry(tmp_path):
 
 verifier = load("verify_artifacts")
 
-LEGS = {"quellcode": "quellcode.zip", "python": "python.zip", "windows-browser": "windows-browser.zip",
+LEGS = {"source": "source.zip", "python": "python.zip", "windows-browser": "windows-browser.zip",
         "windows-setup": "windows-setup.exe", "macos-arm64": "macos-arm64.dmg", "macos-x64": "macos-x64.dmg",
         "linux-amd64": "linux-amd64.deb"}
 
@@ -188,9 +188,9 @@ def test_exactly_the_packages_that_were_built_are_published(tmp_path):
 
 @pytest.mark.parametrize("change", [
     lambda folder: (folder / "GridHorizon-marker").write_bytes(b"x"),
-    lambda folder: (folder / "GridHorizon-1.2.0-python.zip").write_bytes(b"vertauscht"),
+    lambda folder: (folder / "GridHorizon-1.2.0-python.zip").write_bytes(b"swapped"),
     lambda folder: (folder / "GridHorizon-1.2.0-linux-amd64.deb").unlink(),
-    lambda folder: (folder / "unter").mkdir(),
+    lambda folder: (folder / "sub").mkdir(),
 ])
 def test_anything_else_is_not_published(tmp_path, change):
     folder = tmp_path / "dist"
@@ -203,7 +203,7 @@ def test_anything_else_is_not_published(tmp_path, change):
 @pytest.mark.parametrize("spoil", [
     lambda lines: lines[:-1],  # a job reported nothing
     lambda lines: lines + [lines[0]],
-    lambda lines: [lines[0].replace("quellcode.zip", "anderes.zip"), *lines[1:]],
+    lambda lines: [lines[0].replace("source.zip", "other.zip"), *lines[1:]],
 ])
 def test_the_report_of_the_jobs_has_to_be_complete(tmp_path, spoil):
     folder = tmp_path / "dist"
@@ -250,19 +250,19 @@ def test_starting_from_the_sources_installs_no_test_tools():
 def test_files_somebody_left_in_the_folders_do_not_end_up_in_a_package(tmp_path):
     build = load("build")
     root = tmp_path / "repo"
-    for name in ("beispiele/beispielplan.xlsx", "beispiele/echter-plan.xlsx", "backend/outage_visualisation/__init__.py",
-                 "backend/outage_visualisation/geheim.xlsx", "LICENSE", "release/LIESMICH.txt",
+    for name in ("examples/example-plan.xlsx", "examples/real-plan.xlsx", "backend/outage_visualisation/__init__.py",
+                 "backend/outage_visualisation/secret.xlsx", "LICENSE", "release/README.txt",
                  "frontend/src/assets/Manrope-LICENSE.txt", "web/index.html"):
         (root / name).parent.mkdir(parents=True, exist_ok=True)
         (root / name).write_text(name, encoding="utf-8")
     build.ROOT, build.WEB = root, root / "web"
-    build.tracked = lambda folder: [root / "beispiele" / "beispielplan.xlsx"]
+    build.tracked = lambda folder: [root / "examples" / "example-plan.xlsx"]
     bundle = tmp_path / "bundle"
     build.copy_tool(bundle / "app")
     build.extras(bundle, "Start", windows=False)
     found = {p.relative_to(bundle).as_posix() for p in bundle.rglob("*") if p.is_file()}
-    assert "beispiele/beispielplan.xlsx" in found and "app/outage_visualisation/__init__.py" in found
-    assert not [n for n in found if "geheim" in n or "echter" in n]
+    assert "examples/example-plan.xlsx" in found and "app/outage_visualisation/__init__.py" in found
+    assert not [n for n in found if "secret" in n or "real" in n]
 
 
 @pytest.mark.parametrize("given", ["1.2.3", "v1.2.3", "1.2.1-dev.45", "1.2.3rc1"])

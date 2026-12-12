@@ -7,7 +7,7 @@ import type { MapData, Meta } from './types';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const meta = { statuses: ['Confirmed'], colours: {}, window: false } as unknown as Meta;
-const map = { title: 'Netz', schema_id: 'gridplanner-svg/1', revision: null, line_width: 3, elements: [],
+const map = { title: "Network", schema_id: 'gridplanner-svg/1', revision: null, line_width: 3, elements: [],
   svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"/>' } as MapData;
 
 let host: HTMLDivElement, root: Root;
@@ -32,24 +32,24 @@ const button = (text: string) => [...host.querySelectorAll('button')].find((b) =
 
 describe('start page', () => {
   it('says why stored data is missing', async () => {
-    await start({ problem: 'Der gespeicherte Plan konnte nicht geladen werden: defekt' });
-    expect(host.querySelector('[role=alert]')!.textContent).toContain('Der gespeicherte Plan konnte nicht geladen werden');
+    await start({ problem: "The saved plan could not be loaded: broken" });
+    expect(host.querySelector('[role=alert]')!.textContent).toContain("The saved plan could not be loaded");
   });
 
   it('asks before the example takes the place of loaded data', async () => {
     const demo = vi.spyOn(api, 'demo').mockResolvedValue(map);
     await start({ loaded: true });
-    await act(async () => button('Beispiel laden')!.click());
+    await act(async () => button("Load example")!.click());
     expect(demo).not.toHaveBeenCalled();
     expect(host.querySelector('dialog')!.textContent).toContain('history');
-    await act(async () => button('Beispiel laden und Stand archivieren')!.click());
+    await act(async () => button("Load example and archive current work")!.click());
     expect(demo).toHaveBeenCalledOnce();
   });
 
   it('loads the example at once when nothing is loaded', async () => {
     const demo = vi.spyOn(api, 'demo').mockResolvedValue(map);
     await start({});
-    await act(async () => button('Beispiel laden')!.click());
+    await act(async () => button("Load example")!.click());
     expect(demo).toHaveBeenCalledOnce();
   });
 

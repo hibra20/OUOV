@@ -32,7 +32,7 @@ def keyed(tmp_path, **options) -> TestClient:
 def enter(client: TestClient) -> str:
     entry = client.get("/?key=s3cret", follow_redirects=False)
     assert entry.status_code == 303, entry.text
-    address, token = entry.headers["location"].split("#sitzung=")
+    address, token = entry.headers["location"].split("#session=")
     assert address == "/" and len(token) > 30
     return token
 
@@ -41,7 +41,7 @@ def test_the_cookie_alone_does_not_reach_the_data(tmp_path):
     client = keyed(tmp_path)
     token = enter(client)
     refused = client.get("/api/health")  # as another port of this address could replay it
-    assert refused.status_code == 401 and "Startprogramm" in refused.json()["detail"]
+    assert refused.status_code == 401 and "launcher" in refused.json()["detail"]
     assert client.get("/api/health", headers={SESSION: "geraten"}).status_code == 401
     assert client.get("/api/health", headers={SESSION: token}).status_code == 200
     client.cookies.clear()
@@ -173,12 +173,12 @@ def test_the_log_is_private_and_does_not_follow_a_link(tmp_path, monkeypatch, op
     victim.write_text("bleibt")
     folder = tmp_path / "log"
     folder.mkdir()
-    (folder / "protokoll.txt").symlink_to(victim)
+    (folder / "log.txt").symlink_to(victim)
     monkeypatch.setattr(sys, "stdout", None)
     monkeypatch.setattr(sys, "stderr", None)
     program._keep_output(folder)
     print("neu", flush=True)
-    log = folder / "protokoll.txt"
+    log = folder / "log.txt"
     assert victim.read_text() == "bleibt" and not log.is_symlink()
     assert log.read_text() == "neu\n" and mode(log) == 0o600
 
@@ -230,7 +230,7 @@ def test_development_mode_wants_its_port_and_says_that_it_is_open(tmp_path, monk
     monkeypatch.setattr(program, "DEV_PORT", 0, raising=False)  # whatever holds 8000 here
     monkeypatch.setattr(program.Server, "run", lambda self: None)
     program.main(["--dev", "--workspace", str(tmp_path)])
-    assert "ohne Sitzungsschlüssel" in capsys.readouterr().err
+    assert "without a session key" in capsys.readouterr().err
 
 
 def test_a_packaged_program_has_no_development_mode(tmp_path, monkeypatch):
@@ -257,7 +257,7 @@ def test_the_server_stops_if_the_window_cannot_be_made(tmp_path, monkeypatch):
     stopped = []
 
     def fails(*args, **kwargs):
-        raise RuntimeError("kein Fenster")
+        raise RuntimeError("no window")
 
     fake = SimpleNamespace(create_window=fails, start=lambda *a, **k: None, FileDialog=None)
     monkeypatch.setitem(sys.modules, "webview", fake)
@@ -266,7 +266,7 @@ def test_the_server_stops_if_the_window_cannot_be_made(tmp_path, monkeypatch):
 
     monkeypatch.setattr(desktop.Server, "stop", lambda self: stopped.append(True) or
                         setattr(self._server, "should_exit", True))
-    with pytest.raises(RuntimeError, match="kein Fenster"):
+    with pytest.raises(RuntimeError, match="no window"):
         desktop.run(Workspace(tmp_path), port=0)
     assert stopped == [True]
     sys.modules.pop("outage_visualisation.desktop", None)

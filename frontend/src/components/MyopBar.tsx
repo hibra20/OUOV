@@ -26,7 +26,7 @@ export function MyopBar({ measure: m, group, range, color, preview, onPreview, o
   const changed = Boolean(m.myop_start && (m.myop_start !== m.start || m.myop_end !== m.end));
   const start = preview?.start ?? currentStart(m), end = preview?.end ?? currentEnd(m)!;
   const delta = dayNumber(start) - dayNumber(m.start);
-  const title = `${m.id}\nGemeldet: ${showPeriod(m.start, m.end)}\nMYOP: ${showPeriod(start, end)}\nAbweichung: ${signed(delta)}\nZiehen: verschieben · Balkenenden: Dauer ändern · Pfeiltasten: ein Tag`;
+  const title = `${m.id}\nReported: ${showPeriod(m.start, m.end)}\nMYOP: ${showPeriod(start, end)}\nDifference: ${signed(delta)}\nDrag: move · Bar ends: change duration · Arrow keys: one day`;
   const begin = (e: PointerEvent<HTMLButtonElement>, operation: Operation) => {
     if (e.button !== 0) return;
     e.preventDefault(); e.stopPropagation();
@@ -61,12 +61,12 @@ export function MyopBar({ measure: m, group, range, color, preview, onPreview, o
   });
   const visible = dayNumber(start) < range[1] && dayNumber(end) >= range[0];
   return <>
-    {changed && dayNumber(m.start) < range[1] && dayNumber(m.end!) >= range[0] && <span className="myop-reference" style={place(range, m.start, m.end!)} title={`Gemeldet: ${showPeriod(m.start, m.end)}`} />}
+    {changed && dayNumber(m.start) < range[1] && dayNumber(m.end!) >= range[0] && <span className="myop-reference" style={place(range, m.start, m.end!)} title={`Reported: ${showPeriod(m.start, m.end)}`} />}
     {visible && <div className={`myop-bar${preview ? ' preview' : ''}${changed ? ' updated' : ''}`} style={{ ...place(range, start, end), ['--bar' as string]: color }} title={title}>
-      <button className="myop-resize start" aria-label={`${m.id}: Beginn anpassen`} {...events('start')} />
-      <button className="myop-move" aria-label={`${m.id}: Zeitraum verschieben`} {...events('move')} onClick={(e) => { if (e.detail === 0) onPick(); }}>
+      <button className="myop-resize start" aria-label={`${m.id}: adjust start`} {...events('start')} />
+      <button className="myop-move" aria-label={`${m.id}: move date range`} {...events('move')} onClick={(e) => { if (e.detail === 0) onPick(); }}>
         <span>{changed || preview ? deviation(m, start, end) : m.id}</span></button>
-      <button className="myop-resize end" aria-label={`${m.id}: Ende anpassen`} {...events('end')} />
+      <button className="myop-resize end" aria-label={`${m.id}: adjust end`} {...events('end')} />
     </div>}
   </>;
 }

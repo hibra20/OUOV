@@ -94,19 +94,19 @@ describe('the buttons', () => {
 
   it('runs day by day, pauses, goes on and stops', async () => {
     expect(host.querySelectorAll('button')).toHaveLength(1); // nothing to pause or stop yet
-    await press(/Zeitsimulation/);
+    await press(/Date simulation/);
     expect(shown()).toBe('01.03.2027');
     await wait(800);
     expect(shown()).toBe('02.03.2027');
     await press(/Pause/);
     await wait(5000);
     expect(shown()).toBe('02.03.2027');
-    await press(/Weiter/);
+    await press(/Continue/);
     await wait(800);
     expect(shown()).toBe('03.03.2027');
     await wait(800);
     expect(button(/Pause/).disabled).toBe(true); // the end
-    await press(/Stopp/);
+    await press(/Stop/);
     expect(shown()).toBeUndefined();
     expect(asked.map((v) => v.start)).toEqual(['2027-03-01', '2027-03-02', '2027-03-03']);
     expect(asked.every((v) => v.start === v.end)).toBe(true);
@@ -114,21 +114,21 @@ describe('the buttons', () => {
 
   it('waits for each step to be answered before it moves on', async () => {
     vi.mocked(api.scene).mockImplementation(() => new Promise(() => {}));
-    await press(/Zeitsimulation/);
+    await press(/Date simulation/);
     await wait(10_000);
     expect(shown()).toBe('01.03.2027');
   });
 
   it('halts and reports if a step cannot be fetched', async () => {
-    vi.mocked(api.scene).mockRejectedValue(new Error('weg'));
-    await press(/Zeitsimulation/);
+    vi.mocked(api.scene).mockRejectedValue(new Error('gone'));
+    await press(/Date simulation/);
     await wait(2000);
-    expect(failed).toHaveBeenCalledWith('weg');
-    expect(button(/Weiter/).disabled).toBe(false);
+    expect(failed).toHaveBeenCalledWith('gone');
+    expect(button(/Continue/).disabled).toBe(false);
   });
 
   it('ends when another window is chosen', async () => {
-    await press(/Zeitsimulation/);
+    await press(/Date simulation/);
     await act(async () => root.render(<Harness view={{ ...filter, end: '2027-03-09' }} />));
     expect(shown()).toBeUndefined();
   });

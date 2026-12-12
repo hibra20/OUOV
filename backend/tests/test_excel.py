@@ -51,7 +51,7 @@ def test_rows_with_errors_are_reported_with_their_position_and_left_out(index):
     ])
     assert [m.id for m in result.measures] == ["OK"]
     assert [(i.row, i.severity) for i in result.issues] == [(r, "error") for r in range(3, 12)]
-    assert result.issues[0].column == "Stromkreis_ID"
+    assert result.issues[0].column == "Circuit_ID"
 
 
 def test_several_rows_with_one_id_form_one_measure(index):
@@ -87,28 +87,28 @@ def test_projects_without_measures_and_unknown_project_references(index):
 
 
 def test_missing_columns_and_foreign_files(index):
-    result = read(index, [["A"]], header=["Massnahme_ID"])
-    assert "Pflichtspalte" in result.issues[0].message
-    with pytest.raises(PlanError, match="keine lesbare"):
+    result = read(index, [["A"]], header=["Measure_ID"])
+    assert "Required column" in result.issues[0].message
+    with pytest.raises(PlanError, match="not a readable"):
         read_plan(b"text", "x.xlsx", index)
 
 
 def test_the_template_offers_the_equipment_of_the_map(index):
     book = load_workbook(io.BytesIO(write_workbook(index)))
-    assert book.sheetnames == ["Massnahmen", "Projekte", "Projekt_Equipment", "Betriebsmittel", "Anleitung"]
-    assert [c.value for c in book["Massnahmen"][1]] == MEASURE_HEADER
-    listed = [row[0].value for row in book["Betriebsmittel"].iter_rows(min_row=2)]
+    assert book.sheetnames == ["Measures", "Projects", "Project_Equipment", "Equipment", "Guide"]
+    assert [c.value for c in book["Measures"][1]] == MEASURE_HEADER
+    listed = [row[0].value for row in book["Equipment"].iter_rows(min_row=2)]
     assert set(listed) == set(index.elements)
     circuits = sum(1 for e in index.elements.values() if e.type == "SK")
     assert all(index.elements[i].type == "SK" for i in listed[:circuits])
-    assert len(book["Massnahmen"].data_validations.dataValidation) == 4
+    assert len(book["Measures"].data_validations.dataValidation) == 4
 
 
 def test_names_that_look_like_formulas_stay_text(index):
     changed = index.model_copy(deep=True)
     changed.elements["UA-DEMO0001"].name = '=HYPERLINK("http://example.org")'
     book = load_workbook(io.BytesIO(write_workbook(changed)))
-    cells = [c for row in book["Betriebsmittel"].iter_rows() for c in row if str(c.value).startswith("=")]
+    cells = [c for row in book["Equipment"].iter_rows() for c in row if str(c.value).startswith("=")]
     assert cells and all(c.data_type == "s" for c in cells)
 
 

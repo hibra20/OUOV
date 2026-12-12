@@ -23,7 +23,7 @@ export function Splitter({ axis, label, value, min, max, invert, className, onCh
     <div className={`splitter ${axis}${className ? ` ${className}` : ''}`} role="separator" tabIndex={0}
       aria-label={label} aria-orientation={axis === 'x' ? 'vertical' : 'horizontal'}
       aria-valuenow={value} aria-valuemin={min} aria-valuemax={max}
-      title={`${label} · ziehen, Doppelklick setzt zurück`}
+      title={`${label} · drag; double-click to reset`}
       onPointerDown={(e) => {
         if (e.button !== 0) return;
         e.preventDefault();

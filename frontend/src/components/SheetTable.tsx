@@ -29,7 +29,7 @@ export interface Editing {
   add: (sheet: string) => number; // the number of the new row
 }
 
-const named = (row: number) => row < 0 ? 'neu' : String(row);
+const named = (row: number) => row < 0 ? 'new' : String(row);
 
 export function SheetTable({ sheets, issues, onRow, show, edit }: {
   sheets: TableSheet[]; issues: Issue[]; onRow?: (sheet: string, row: number) => void; show?: Place | null; edit?: Editing;
@@ -92,7 +92,7 @@ export function SheetTable({ sheets, issues, onRow, show, edit }: {
     if (typing.text !== textOf(typing.row, typing.column)) edit?.change(typing.sheet, typing.row, typing.column, typing.text);
   }
   const start = (row: number, column: number) => {
-    const reason = edit!.deleted(sheet!.name, row) ? 'Diese Zeile wird gelöscht.' : edit!.locked(sheet!.name, row, column);
+    const reason = edit!.deleted(sheet!.name, row) ? "This row will be deleted." : edit!.locked(sheet!.name, row, column);
     setHint(reason ?? '');
     setSelected(row);
     setTyping(reason ? null : { sheet: sheet!.name, row, column, text: textOf(row, column) });
@@ -144,7 +144,7 @@ export function SheetTable({ sheets, issues, onRow, show, edit }: {
     setReveal(null);
   }, [reveal, rows]);
 
-  if (!sheet) return <p className="note window-note">Die Arbeitsmappe enthält keine Blätter.</p>;
+  if (!sheet) return <p className="note window-note">The workbook contains no sheets.</p>;
   const first_width = edit ? 92 : 58;
   const columns = `${first_width}px ${widths.map((w) => `${w}px`).join(' ')}`;
   const width = first_width + widths.reduce((a, b) => a + b, 0);
@@ -165,7 +165,7 @@ export function SheetTable({ sheets, issues, onRow, show, edit }: {
   return (
     <div className="sheet">
       <div className="sheet-tools">
-        {sheets.length > 1 && <div className="group" role="group" aria-label="Blätter">
+        {sheets.length > 1 && <div className="group" role="group" aria-label="Sheets">
           {sheets.map((s) => {
             const errors = [...(marks.get(s.name)?.values() ?? [])].flat().filter((i) => i.severity === 'error').length;
             return <button type="button" key={s.name} aria-pressed={s.name === sheet.name}
@@ -173,19 +173,19 @@ export function SheetTable({ sheets, issues, onRow, show, edit }: {
               {s.name}{errors > 0 && <span className="badge alert">{errors}</span>}</button>;
           })}
         </div>}
-        <input type="search" placeholder="In allen Spalten suchen" aria-label="In der Tabelle suchen" value={query}
+        <input type="search" placeholder="Search all columns" aria-label="Search table" value={query}
           onChange={(e) => { setQuery(e.target.value); restart(); }} />
-        <label className="sheet-only"><input type="checkbox" checked={onlyMarked} onChange={(e) => { setOnlyMarked(e.target.checked); restart(); }} />nur Zeilen mit Meldungen</label>
-        <small>{rows.length === sheet.rows.length ? `${rows.length.toLocaleString('de-DE')} Zeilen` : `${rows.length.toLocaleString('de-DE')} von ${sheet.rows.length.toLocaleString('de-DE')} Zeilen`}</small>
-        {edit && <button type="button" onClick={() => { commit(); setReveal(edit.add(sheet.name)); }}>Zeile hinzufügen</button>}
+        <label className="sheet-only"><input type="checkbox" checked={onlyMarked} onChange={(e) => { setOnlyMarked(e.target.checked); restart(); }} />only rows with messages</label>
+        <small>{rows.length === sheet.rows.length ? `${rows.length.toLocaleString("en-GB")} rows` : `${rows.length.toLocaleString("en-GB")} of ${sheet.rows.length.toLocaleString("en-GB")} rows`}</small>
+        {edit && <button type="button" onClick={() => { commit(); setReveal(edit.add(sheet.name)); }}>Add row</button>}
       </div>
-      {above.length > 0 && <div className="sheet-above">{above.map((i, n) => <p key={n} className={i.severity === 'error' ? 'missing' : ''}>Zeile 1: {i.message}{i.fix ? ` ${i.fix}` : ''}</p>)}</div>}
+      {above.length > 0 && <div className="sheet-above">{above.map((i, n) => <p key={n} className={i.severity === 'error' ? 'missing' : ''}>Row 1: {i.message}{i.fix ? ` ${i.fix}` : ''}</p>)}</div>}
       <div className="sheet-scroll" ref={scroller} onScroll={(e) => setTop(e.currentTarget.scrollTop)}
         style={{ scrollPaddingTop: HEAD, scrollPaddingLeft: frozen ? first_width + widths[0] : first_width }}>
         <div className="sheet-head" style={{ gridTemplateColumns: columns, width }}>
-          <button type="button" className="frozen" onClick={() => { setSort(null); restart(); }} title="Reihenfolge der Datei">Zeile</button>
+          <button type="button" className="frozen" onClick={() => { setSort(null); restart(); }} title="File order">Row</button>
           {sheet.headers.map((header, column) => (
-            <button type="button" key={column} title={`Spalte ${letters(column)} · sortieren`}
+            <button type="button" key={column} title={`Column ${letters(column)} · sort`}
               className={frozen && column === 0 ? 'frozen' : undefined} style={frozen && column === 0 ? pinned : undefined}
               onClick={() => { setSort((s) => ({ column, down: s?.column === column ? !s.down : false })); restart(); }}>
               {header || `(${letters(column)})`}{sort?.column === column ? sort.down ? ' ▼' : ' ▲' : ''}
@@ -203,10 +203,10 @@ export function SheetTable({ sheets, issues, onRow, show, edit }: {
                   <span className="sheet-number frozen" title={found ? [...found.values()].flat().join('\n') : undefined}>
                     {edit ? <>
                       <button type="button" className="sheet-delete" onClick={() => { setTyping(null); edit.toggleDelete(sheet.name, number); }}
-                        aria-label={`Zeile ${named(number)} ${edit.deleted(sheet.name, number) ? 'behalten' : 'löschen'}`}
-                        title={edit.deleted(sheet.name, number) ? 'Zeile behalten' : 'Zeile löschen'}>{edit.deleted(sheet.name, number) ? '↺' : '✕'}</button>
+                        aria-label={`${edit.deleted(sheet.name, number) ? 'Keep' : 'Delete'} row ${named(number)}`}
+                        title={edit.deleted(sheet.name, number) ? "Keep row" : "Delete row"}>{edit.deleted(sheet.name, number) ? '↺' : '✕'}</button>
                       {onRow && number > 0 && sheet.measures
-                        ? <button type="button" className="sheet-goto" title="Auf der Karte zeigen" onClick={() => { setSelected(number); onRow(sheet.name, number); }}>{number}</button>
+                        ? <button type="button" className="sheet-goto" title="Show on map" onClick={() => { setSelected(number); onRow(sheet.name, number); }}>{number}</button>
                         : named(number)}
                     </> : number}
                   </span>
@@ -217,7 +217,7 @@ export function SheetTable({ sheets, issues, onRow, show, edit }: {
                       <span key={column} data-column={column} style={frozen && column === 0 ? pinned : undefined} className={`sheet-cell${frozen && column === 0 ? ' frozen' : ''}${found?.has(column) ? ` ${worst}` : ''}${locked ? ' locked' : ''}${edit?.changed(sheet.name, number, column) ? ' changed' : ''}`}
                         title={found?.has(column) ? found.get(column)!.join('\n') : locked ?? cell}
                         onClick={edit && !active ? () => start(number, column) : undefined}>
-                        {active ? <input className="sheet-input" autoFocus value={typing.text} aria-label={`${sheet.headers[column]}, Zeile ${named(number)}`}
+                        {active ? <input className="sheet-input" autoFocus value={typing.text} aria-label={`${sheet.headers[column]}, row ${named(number)}`}
                           onChange={(e) => setTyping({ ...typing, text: e.target.value })} onKeyDown={keys} onBlur={commit} /> : cell}
                       </span>
                     );

@@ -37,7 +37,7 @@ export async function exportPng(svg: SVGSVGElement, longest = 6000): Promise<Blo
     context.fillRect(0, 0, canvas.width, canvas.height);
     context.drawImage(image, 0, 0, canvas.width, canvas.height);
     return await new Promise((resolve, reject) =>
-      canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Das PNG konnte nicht erzeugt werden.'))), 'image/png'));
+      canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("The PNG could not be generated."))), 'image/png'));
   } finally {
     URL.revokeObjectURL(url);
   }

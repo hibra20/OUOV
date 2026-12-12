@@ -7,23 +7,23 @@ const STEP = 200; // drawn at once; further ones on request, none are left out
 export function where(issue: Issue): string {
   return [
     issue.sheet,
-    issue.row ? issue.row < 0 ? 'neue Zeile' : `Zeile ${issue.row}` : '',
-    issue.cell ? `Zelle ${issue.cell}` : '',
-    issue.column ? `Spalte „${issue.column}“` : '',
-    issue.line ? `SVG-Zeile ${issue.line}` : '',
+    issue.row ? issue.row < 0 ? "new row" : `Row ${issue.row}` : '',
+    issue.cell ? `Cell ${issue.cell}` : '',
+    issue.column ? `Column “${issue.column}“` : '',
+    issue.line ? `SVG line ${issue.line}` : '',
     issue.line && issue.reference ? issue.reference : '',
   ].filter(Boolean).join(' · ');
 }
 
-const FACTS = [['Gefunden', 'found'], ['Erwartet', 'expected'], ['Abhilfe', 'fix']] as const;
+const FACTS = [["Found", 'found'], ["Expected", 'expected'], ["Remedy", 'fix']] as const;
 
 function asText(issue: Issue): string {
-  return [`[${issue.severity === 'error' ? 'Fehler' : 'Hinweis'}] ${where(issue)}`, `  ${issue.message}`,
+  return [`[${issue.severity === 'error' ? "Errors" : "Notice"}] ${where(issue)}`, `  ${issue.message}`,
     ...FACTS.filter(([, key]) => issue[key]).map(([label, key]) => `  ${label}: ${issue[key]}`)].join('\n');
 }
 
 export function reportText(report: ImportReport): string {
-  return [`Prüfbericht ${report.filename}: ${report.errors} Fehler, ${report.warnings} Hinweise`, '',
+  return [`Validation report ${report.filename}: ${report.errors} errors, ${report.warnings} notices`, '',
     ...errorsFirst(report.issues).map(asText)].join('\n');
 }
 
@@ -51,12 +51,12 @@ export function IssueList({ issues, onShow, compact }: { issues: Issue[]; onShow
   return (
     <div className="issue-box">
       {!(compact && issues.length <= 5) && <div className="issue-tools">
-        <div className="group" role="group" aria-label="Meldungen filtern">
-          <button type="button" aria-pressed={severity === 'all'} onClick={() => choose('all')}>Alle {issues.length}</button>
-          <button type="button" aria-pressed={severity === 'error'} onClick={() => choose('error')}>Fehler {errors}</button>
-          <button type="button" aria-pressed={severity === 'warning'} onClick={() => choose('warning')}>Hinweise {issues.length - errors}</button>
+        <div className="group" role="group" aria-label="Filter messages">
+          <button type="button" aria-pressed={severity === 'all'} onClick={() => choose('all')}>All {issues.length}</button>
+          <button type="button" aria-pressed={severity === 'error'} onClick={() => choose('error')}>Errors {errors}</button>
+          <button type="button" aria-pressed={severity === 'warning'} onClick={() => choose('warning')}>Notices {issues.length - errors}</button>
         </div>
-        <input type="search" placeholder="Meldungen durchsuchen" aria-label="Meldungen durchsuchen" value={query}
+        <input type="search" placeholder="Search messages" aria-label="Search messages" value={query}
           onChange={(e) => { setQuery(e.target.value); setLimit(STEP); }} />
       </div>}
       <ul className="issue-list">
@@ -65,12 +65,12 @@ export function IssueList({ issues, onShow, compact }: { issues: Issue[]; onShow
             <b className="issue-place">{where(issue)}</b>
             <span className="issue-message">{issue.message}</span>
             <Facts issue={issue} />
-            {onShow && !!issue.row && <button type="button" className="link" onClick={() => onShow(issue)}>In der Tabelle zeigen</button>}
+            {onShow && !!issue.row && <button type="button" className="link" onClick={() => onShow(issue)}>Show in table</button>}
           </li>
         ))}
       </ul>
-      {found.length > limit && <button type="button" className="issue-more" onClick={() => setLimit(limit + STEP)}>Weitere {Math.min(STEP, found.length - limit)} anzeigen ({found.length - limit} übrig)</button>}
-      {!found.length && <p className="note">Keine Meldung passt zur Suche.</p>}
+      {found.length > limit && <button type="button" className="issue-more" onClick={() => setLimit(limit + STEP)}>More {Math.min(STEP, found.length - limit)} show ({found.length - limit} remaining)</button>}
+      {!found.length && <p className="note">No messages match the search.</p>}
     </div>
   );
 }

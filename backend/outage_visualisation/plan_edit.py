@@ -21,7 +21,7 @@ from openpyxl.utils.exceptions import IllegalCharacterError
 from pydantic import BaseModel, Field
 
 from .excel import (LINK_COLUMNS, MEASURE_COLUMNS, PROJECT_COLUMNS, PlanError, _key, _moment, _status,
-                    measure_sheet_name, read_plan, shown)
+                    measure_sheet_name, read_plan, shown, spellings)
 from .import_validation import rejection
 from .model import MEASURE_STATUSES, TIMEZONE, DiscussionEntry, Issue, Measure, Plan
 from .myop import check_records
@@ -29,18 +29,18 @@ from .myop_excel import COLUMNS, _extent, _keep_formula_values, export
 from .tables import workbook_tables
 from .workspace import Workspace
 
-_PROJECT_SHEETS = ("Projekte", "Outage_Visualisation_Projects", "Projects")
+_PROJECT_SHEETS = ("Projects", "Projekte", "Outage_Visualisation_Projects")
 _LINK_SHEETS = ("Projekt_Equipment", "Project_Equipment")
-AGREED = {"myop_start": "Besprochen Beginn", "myop_end": "Besprochen Ende"}
+AGREED = {"myop_start": "Discussed Start", "myop_end": "Discussed End"}
 _RECORD_NAMES = {COLUMNS[1]: AGREED["myop_start"], COLUMNS[2]: AGREED["myop_end"]}
 # cells that say which measure a row belongs to: they change for all of its rows
 _SHARED = ("id", "type", "start", "end", "status", "project")
 
-_REPORTED = "Der gemeldete Termin bleibt stehen. Änderungen unter „Besprochen Beginn / Ende“ eintragen."
-_ONLY_OUTAGES = "Besprochene Termine gibt es nur für Freischaltungen. Bei ABN und IBN den Termin selbst ändern."
-_DISCUSSED = "Über diese Maßnahme wurde schon gesprochen: Kennung und Typ bleiben stehen."
-_NO_MEASURE = "Diese Zeile gehört zu keiner Maßnahme."
-_NOT_YET = "Neue Zeilen zuerst übernehmen, dann besprochene Termine eintragen."
+_REPORTED = "The reported date stays. Enter changes under “Discussed Start / End”."
+_ONLY_OUTAGES = "Discussed dates exist only for outages. For ABN and IBN change the date itself."
+_DISCUSSED = "This measure has already been discussed: its code and type stay."
+_NO_MEASURE = "This row belongs to no measure."
+_NOT_YET = "Apply new rows before entering discussed dates."
 
 
 class CellEdit(BaseModel):
@@ -77,7 +77,7 @@ class Refused(Exception):
     def __init__(self, issues: list[Issue], message: Optional[str] = None) -> None:
         errors = [i for i in issues if i.severity == "error"]
         more = len(errors) - 1
-        self.message = message or (errors[0].message + (f" (und {more} weitere Fehler)" if more > 0 else ""))
+        self.message = message or (errors[0].message + (f" (and {more} more errors)" if more > 0 else ""))
         self.issues = issues
         super().__init__(self.message)
 
@@ -89,8 +89,8 @@ def _fault(sheet: str, message: str, row: Optional[int] = None, column: Optional
 def _positions(headers: list[str], names: dict[str, tuple[str, ...]]) -> dict[str, int]:
     """Which column of the sheet holds what, by its header."""
     at = {_key(h): i for i, h in enumerate(headers) if h}
-    return {key: next(at[_key(n)] for n in spellings if _key(n) in at)
-            for key, spellings in names.items() if any(_key(n) in at for n in spellings)}
+    return {key: next(at[_key(n)] for n in spellings(known) if _key(n) in at)
+            for key, known in names.items() if any(_key(n) in at for n in known)}
 
 
 def _when(moment: Optional[datetime]) -> str:
@@ -231,10 +231,10 @@ def _validate(request: EditRequest, sheets: dict[str, dict]) -> None:
     keys = {name: {c["key"]: (n, c["title"]) for n, c in enumerate(sheet["columns"])} for name, sheet in sheets.items()}
     for edit in [*request.cells, *request.deleted]:
         if edit.sheet not in sheets or edit.row not in rows[edit.sheet]:
-            issues.append(_fault(edit.sheet, "Diese Zeile gibt es nicht mehr.", edit.row))
+            issues.append(_fault(edit.sheet, "This row no longer exists.", edit.row))
         elif isinstance(edit, CellEdit):
             if edit.key not in keys[edit.sheet]:
-                issues.append(_fault(edit.sheet, "Diese Spalte gibt es nicht.", edit.row))
+                issues.append(_fault(edit.sheet, "This column does not exist.", edit.row))
                 continue
             index, title = keys[edit.sheet][edit.key]
             reason = rows[edit.sheet][edit.row][2].get(str(index))
@@ -242,7 +242,7 @@ def _validate(request: EditRequest, sheets: dict[str, dict]) -> None:
                 issues.append(_fault(edit.sheet, reason, edit.row, title))
     for new in request.added:
         if new.sheet not in sheets or any(k not in keys[new.sheet] for k in new.values):
-            issues.append(_fault(new.sheet, "Diese Spalte gibt es nicht."))
+            issues.append(_fault(new.sheet, "This column does not exist."))
         elif any(k in AGREED and v.strip() for k, v in new.values.items()):
             issues.append(_fault(new.sheet, _NOT_YET))
     if issues:
@@ -262,9 +262,9 @@ def _spread(edits: dict, sheet: dict, plan: Plan, deleted: set) -> None:
             if (name, target.row) in deleted:
                 continue
             if edits.get(other, value) != value:
-                raise Refused([_fault(name, f"Die Zeilen von {of_row[row].id} bekommen verschiedene Werte.",
+                raise Refused([_fault(name, f"The rows of {of_row[row].id} get different values.",
                                       target.row, titles[key],
-                                      fix="In allen Zeilen derselben Maßnahme denselben Wert eintragen.")])
+                                      fix="Enter the same value in all rows of one measure.")])
             edits[other] = value
 
 
@@ -307,14 +307,14 @@ def _changed_workbook(data: bytes, request: EditRequest, sheets: dict[str, dict]
             title = next(c["title"] for c in sheet["columns"] if c["key"] == key)
             cell = book[name].cell(row, index + 1)
             if cell.data_type == "f":
-                issues.append(_fault(name, "Die Zelle enthält eine Formel. Bitte in Excel ändern.", row, title,
+                issues.append(_fault(name, "The cell contains a formula. Please change it in Excel.", row, title,
                                      found=str(cell.value)))
                 return
             at = _positions(_headers(sheet), _names(sheet))
             try:
                 _write(cell, value, index in {at.get("start"), at.get("end")})
             except IllegalCharacterError:
-                issues.append(_fault(name, "Der Text enthält Steuerzeichen, die Excel nicht speichern kann.", row, title))
+                issues.append(_fault(name, "The text contains control characters that Excel cannot store.", row, title))
 
         for (name, row, key), value in edits.items():
             put(name, row, key, value)
@@ -367,7 +367,7 @@ def _agree(plan: Plan, request: EditRequest, sheets: dict[str, dict], before: Pl
             continue
         known = wanted.setdefault(of_row[edit.row], {})
         if edit.key in known and known[edit.key][2].strip() != edit.value.strip():
-            raise Refused([_fault(edit.sheet, "Die Zeilen derselben Maßnahme bekommen verschiedene Termine.",
+            raise Refused([_fault(edit.sheet, "The rows of one measure get different dates.",
                                   edit.row, AGREED[edit.key])])
         known[edit.key] = (edit.sheet, edit.row, edit.value)
     measures = {m.fs_id: m for m in plan.measures}
@@ -395,23 +395,23 @@ def _agree(plan: Plan, request: EditRequest, sheets: dict[str, dict], before: Pl
                                       else (measure.start, measure.end)[number])
                 except ValueError as error:
                     raise Refused([_fault(sheet, str(error), row, AGREED[key], found=shown(text),
-                                          fix="Als Datum im Format TT.MM.JJJJ oder TT.MM.JJJJ HH:MM eintragen.")]) from error
+                                          fix="Enter it as a date in the format DD.MM.YYYY or DD.MM.YYYY HH:MM.")]) from error
             start, end = period
         if end < start:
             key = "myop_end" if "myop_end" in entered else "myop_start"
-            raise Refused([_fault(sheet, f"{measure.id}: das besprochene Ende liegt vor dem Beginn.", row, AGREED[key],
-                                  found=f"Beginn {_when(start)} · Ende {_when(end)}", fix="Beginn oder Ende korrigieren.")])
+            raise Refused([_fault(sheet, f"{measure.id}: the discussed end is before the start.", row, AGREED[key],
+                                  found=f"Start {_when(start)} · End {_when(end)}", fix="Correct the start or the end.")])
         if (start, end) == current:
             continue
         if not name:
-            raise Refused([_fault(sheet, "Bitte den Bearbeiter angeben: Besprochene Termine werden mit Namen "
-                                         "im Verlauf festgehalten.", row)])
+            raise Refused([_fault(sheet, "Please name the editor: discussed dates are recorded in the history "
+                                         "with a name.", row)])
         measure.revision += 1
         plan.discussion_history.append(DiscussionEntry(
             id=str(uuid4()), fs_id=fs_id, project_id=measure.project_id, meeting_id=meeting.id if meeting else None,
             meeting_date=meeting.date if meeting else now.date(), recorded_at=now, modified_by=name, kind="confirmed",
             previous_start=current[0], previous_end=current[1], new_start=start, new_end=end,
-            comment=request.comment.strip() or "In der Tabelle eingetragen", revision=measure.revision))
+            comment=request.comment.strip() or "Entered in the table", revision=measure.revision))
         measure.myop_start, measure.myop_end, measure.myop_status = start, end, "Discussed in MYOP"
 
 
@@ -425,9 +425,9 @@ def _note_moved(plan: Plan, before: Plan, name: str, comment: str) -> None:
             continue
         plan.discussion_history.append(DiscussionEntry(
             id=str(uuid4()), fs_id=measure.fs_id, project_id=measure.project_id, meeting_date=now.date(),
-            recorded_at=now, modified_by=name or "Tabelle", kind="comment", previous_start=known.start,
+            recorded_at=now, modified_by=name or "Table", kind="comment", previous_start=known.start,
             previous_end=known.end, new_start=measure.start, new_end=measure.end,
-            comment="Gemeldeter Termin in der Tabelle geändert" + (f": {comment}" if comment else ""),
+            comment="Reported date changed in the table" + (f": {comment}" if comment else ""),
             revision=measure.revision))
 
 
@@ -436,7 +436,7 @@ def apply(workspace: Workspace, request: EditRequest) -> tuple[Plan, list[int]]:
     with workspace.lock:
         stored = workspace.stored_plan()
         if stored is None or request.version != workspace.version:
-            raise Outdated("Der Plan wurde inzwischen geändert. Die Tabelle neu laden und die Änderungen wiederholen.")
+            raise Outdated("The plan has changed in the meantime. Reload the table and repeat the changes.")
         before, data = workspace.plan, stored[1]
         sheets = {s["name"]: s for s in _sheets(data, before)}
         _validate(request, sheets)

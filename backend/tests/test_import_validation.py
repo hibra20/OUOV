@@ -18,7 +18,7 @@ def test_preview_is_read_only_and_only_validated_files_can_be_applied(client):
     identifier = report.json()['id']
     applied = client.post(f'/api/imports/{identifier}/apply', headers=CLIENT)
     assert applied.status_code == 200, applied.text
-    assert applied.json()['map']['title'].startswith('Beispielnetz')
+    assert applied.json()['map']['title'].startswith('Example network')
     assert client.post(f'/api/imports/{identifier}/apply', headers=CLIENT).status_code == 409
     invalid = upload(client, '/api/imports/validate/plan', 'kaputt.xlsx', b'kein Excel')
     assert invalid.status_code == 200
@@ -37,12 +37,12 @@ def test_shadow_decoration_does_not_block_preview_or_import(client):
     from xml.etree import ElementTree as ET
 
     root = ET.fromstring(GOOD)
-    line = first_line(layer(root, 'Netzkarte-Netz1-SVG'))
+    line = first_line(layer(root, 'Network-Map-1-SVG'))
     shadow = ET.SubElement(line, f'{NS}g', {'id': 'shadow'})
     ET.SubElement(shadow, f'{NS}path', {'id': line.get('id'), 'd': 'M0 0 L9 0'})
     report = upload(client, '/api/imports/validate/map', 'shadow.svg', ET.tostring(root)).json()
     assert report['valid'] and report['errors'] == 0
-    assert any(i['severity'] == 'warning' and 'Schatten' in i['message'] for i in report['issues'])
+    assert any(i['severity'] == 'warning' and 'shadow' in i['message'] for i in report['issues'])
     applied = client.post(f"/api/imports/{report['id']}/apply", headers=CLIENT)
     assert applied.status_code == 200, applied.text
     assert 'id="shadow"' not in applied.json()['map']['svg']
@@ -53,12 +53,12 @@ def test_legacy_crossings_do_not_block_preview_or_import(client):
     from xml.etree import ElementTree as ET
 
     root = ET.fromstring(GOOD)
-    line = first_line(layer(root, 'Netzkarte-Netz1-SVG'))
+    line = first_line(layer(root, 'Network-Map-1-SVG'))
     hop = ET.SubElement(line, f'{NS}g', {'class': 'crossing', 'id': line.get('id')})
     ET.SubElement(hop, f'{NS}path', {'id': line.get('id'), 'd': 'M0 0 L9 0'})
     report = upload(client, '/api/imports/validate/map', 'legacy-crossing.svg', ET.tostring(root)).json()
     assert report['valid'] and report['errors'] == 0
-    assert any(i['severity'] == 'warning' and 'Kreuzungsbogen' in i['message'] for i in report['issues'])
+    assert any(i['severity'] == 'warning' and 'crossing arc' in i['message'] for i in report['issues'])
     applied = client.post(f"/api/imports/{report['id']}/apply", headers=CLIENT)
     assert applied.status_code == 200, applied.text
     assert 'class="crossing"' not in applied.json()['map']['svg']
@@ -105,7 +105,7 @@ def test_reset_discards_pending_imports_and_requires_a_new_map(client):
 def test_sharepoint_table_identity_columns_style_and_original_cells_survive_roundtrip(client):
     client.post('/api/demo', headers=CLIENT)
     book = load_workbook(io.BytesIO(demo_plan()))
-    sheet = book['Massnahmen']
+    sheet = book['Measures']
     table = Table(displayName='SharePoint_Freischaltungen', ref=sheet.dimensions)
     table.tableStyleInfo = TableStyleInfo(name='TableStyleMedium9', showRowStripes=True, showFirstColumn=True)
     sheet.add_table(table)
@@ -117,7 +117,7 @@ def test_sharepoint_table_identity_columns_style_and_original_cells_survive_roun
     assert client.post(f"/api/imports/{report['id']}/apply", headers=CLIENT).status_code == 200
     exported = client.get('/api/plan.xlsx').content
     output = load_workbook(io.BytesIO(exported))
-    result = output['Massnahmen']
+    result = output['Measures']
     restored_table = result.tables['SharePoint_Freischaltungen']
     assert restored_table.tableStyleInfo == table.tableStyleInfo
     assert range_boundaries(restored_table.ref) == (1, 1, 20, sheet.max_row)
@@ -133,8 +133,8 @@ def test_sharepoint_table_identity_columns_style_and_original_cells_survive_roun
     assert imported['valid'], imported
     assert client.post(f"/api/imports/{imported['id']}/apply", headers=CLIENT).status_code == 200
     second = load_workbook(io.BytesIO(client.get('/api/plan.xlsx').content))
-    assert second['Massnahmen'].tables['SharePoint_Freischaltungen'].ref == restored_table.ref
-    assert len(second['Massnahmen'].tables['SharePoint_Freischaltungen'].tableColumns) == 20
+    assert second['Measures'].tables['SharePoint_Freischaltungen'].ref == restored_table.ref
+    assert len(second['Measures'].tables['SharePoint_Freischaltungen'].tableColumns) == 20
 
 
 def test_sharepoint_query_connection_metadata_is_retained(client):
@@ -142,7 +142,7 @@ def test_sharepoint_query_connection_metadata_is_retained(client):
     from xml.etree import ElementTree as ET
     client.post('/api/demo', headers=CLIENT)
     book = load_workbook(io.BytesIO(demo_plan()))
-    sheet = book['Massnahmen']
+    sheet = book['Measures']
     sheet.add_table(Table(displayName='SharePoint_Query', ref=sheet.dimensions,
                           tableType='queryTable', connectionId=7))
     buffer = io.BytesIO(); book.save(buffer)
@@ -180,5 +180,5 @@ def test_sharepoint_query_connection_metadata_is_retained(client):
             assert archive.read('xl/tables/_rels/table1.xml.rels') == relation
             assert any(r.attrib['Type'].endswith('/connections') for r in ET.fromstring(archive.read('xl/_rels/workbook.xml.rels')))
             assert any(r.attrib.get('PartName') == '/xl/queryTables/queryTable1.xml' for r in ET.fromstring(archive.read('[Content_Types].xml')))
-        assert load_workbook(io.BytesIO(exported))['Massnahmen'].tables['SharePoint_Query'].connectionId == 7
+        assert load_workbook(io.BytesIO(exported))['Measures'].tables['SharePoint_Query'].connectionId == 7
         assert upload(client, '/api/plan', 'SharePoint_Query.xlsx', exported).status_code == 200

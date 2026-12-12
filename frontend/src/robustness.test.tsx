@@ -40,7 +40,7 @@ describe('entry', () => {
   };
 
   it('takes the session token out of the entry address and keeps sending it', async () => {
-    window.history.replaceState(null, '', '/#sitzung=abc_123-x');
+    window.history.replaceState(null, '', '/#session=abc_123-x');
     takeSession();
     expect(window.location.hash).toBe('');
     expect(await sent()).toBe('abc_123-x');
@@ -99,7 +99,7 @@ describe('maps', () => {
   });
 
   it('names every kind of equipment as text', () => {
-    expect(typeName('UA')).toBe('Umspannanlage');
+    expect(typeName('UA')).toBe("Substation");
     for (const odd of ['__proto__', 'constructor', 'toString', 'XY']) expect(typeName(odd)).toBe(odd);
   });
 });
@@ -158,7 +158,7 @@ describe('recovery', () => {
     act(() => root.render(<Recovery reload={reload}><Broken /></Recovery>));
     expect(host.querySelector('[role=alert]')!.textContent).toContain('Zeichnung kaputt');
     const labels = [...host.querySelectorAll('button')].map((b) => b.textContent);
-    expect(labels).toEqual(['Neu laden', 'Plan schließen', 'Neu beginnen']);
+    expect(labels).toEqual(["Reload", "Close plan", "Start again"]);
     await act(async () => host.querySelectorAll('button')[1].click());
     expect(close).toHaveBeenCalledOnce();
     expect(reload).toHaveBeenCalledOnce();

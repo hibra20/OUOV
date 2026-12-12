@@ -2,407 +2,410 @@
 
 **Multi-Year Outage Coordination**
 
-Hebt geplante Freischaltungen (FS), Außerbetriebnahmen (ABN), Inbetriebnahmen (IBN) und Projekte auf einer
-SVG-Netzkarte hervor. Der Plan kommt aus einer Excel-Datei.
+Highlights planned outages (FS), decommissionings (ABN), commissionings (IBN) and projects on an SVG network
+map. The plan comes from an Excel file.
 
-**Reine Planungsdarstellung.** Eine geplante Freischaltung ist kein bestätigter Schaltzustand und keine
-Schaltfreigabe. Die Hinweise sind aus der Zeichnung abgeleitet und ersetzen keine Netzberechnung.
+**A planning picture only.** A planned outage is not a confirmed switching state and not a switching
+authorisation. The hints are derived from the drawing and do not replace a network calculation.
 
-## Starten
+## Starting
 
-Jedes Release enthält drei Arten von Dateien.
+Every release contains three kinds of files.
 
-**1. Installierbare App**
+**1. Installable app**
 
-| Rechner | Datei | Installieren und starten |
+| Computer | File | Install and start |
 |---|---|---|
-| Windows | `…-windows-setup.exe` | ausführen, dann Startmenü. Nur für den angemeldeten Benutzer, ohne Administratorrechte |
-| Mac mit Apple-Chip / Intel | `…-macos-arm64.dmg` / `…-macos-x64.dmg` | öffnen, `GridHorizon` auf `Applications` ziehen |
-| Ubuntu ab 24.04, Debian ab 13 | `…-linux-amd64.deb` | `sudo apt install ./…-linux-amd64.deb`; öffnet sich im Browser |
+| Windows | `…-windows-setup.exe` | run it, then use the Start menu. For the signed-in user only, without administrator rights |
+| Mac with Apple silicon / Intel | `…-macos-arm64.dmg` / `…-macos-x64.dmg` | open, drag `GridHorizon` onto `Applications` |
+| Ubuntu 24.04 or later, Debian 13 or later | `…-linux-amd64.deb` | `sudo apt install ./…-linux-amd64.deb`; opens in the browser |
 
-**2. Python-Quellcode mit fertig gebauter Oberfläche** (entpacken, Startskript ausführen)
+**2. Python sources with the interface already built** (unpack, run the start script)
 
-| Rechner | Datei | Start |
+| Computer | File | Start |
 |---|---|---|
-| mit Python 3.12 bis 3.14 (64 Bit; Windows, Linux, Mac) | `…-python.zip` | `Starten.cmd`, `Starten.command` oder `start.sh`. Erstellt beim ersten Start `.venv`, installiert die Abhängigkeiten und öffnet die Anwendung im Browser |
-| Windows ohne Python | `…-windows-browser.zip` | `Starten.cmd`. Keine eigene `.exe`, sondern das von der Python Software Foundation signierte Python: der Ausweichweg, wo neue Programme gesperrt werden |
+| with Python 3.12 to 3.14 (64 bit; Windows, Linux, Mac) | `…-python.zip` | `Start.cmd`, `Start.command` or `start.sh`. The first start creates `.venv`, installs the dependencies and opens the application in the browser |
+| Windows without Python | `…-windows-browser.zip` | `Start.cmd`. No `.exe` of its own, but the Python signed by the Python Software Foundation: the way round where new programs are blocked |
 
-Das Python-ZIP enthält `backend/` mit den Python-Quellen, `frontend/dist/`, `requirements.txt`
-und die Startskripte. Es enthält keine `.whl`-Dateien, keine virtuelle Umgebung und keine
-Node-Abhängigkeiten. Nur die erste Einrichtung benötigt Internetzugang oder einen konfigurierten
-Paketserver für pip. Spätere Starts verwenden die vorhandene `.venv`; die Anwendung arbeitet lokal.
-Node.js wird für dieses Paket nicht benötigt.
+The Python ZIP contains `backend/` with the Python sources, `frontend/dist/`, `requirements.txt`
+and the start scripts. It contains no `.whl` files, no virtual environment and no Node
+dependencies. Only the first setup needs internet access or a configured package server for pip.
+Later starts use the existing `.venv`; the application works locally. Node.js is not needed for this package.
 
-**3. Quellcode:** `…-quellcode.zip`
+**3. Source code:** `…-source.zip`
 
-Gekaufte Signaturzertifikate gibt es nicht; Windows und macOS können beim ersten Start warnen (siehe
-`release/LIESMICH.txt`). Die Windows-App braucht für ihr Fenster die WebView2-Laufzeit (auf Windows 11
-vorhanden); fehlt sie, öffnet sich der Browser.
+There are no purchased signing certificates; Windows and macOS may warn at the first start (see
+`release/README.txt`). The Windows app needs the WebView2 runtime for its window (present on Windows 11);
+without it the browser opens.
 
-Geladene Dateien liegen unter `%LOCALAPPDATA%\GridHorizon`, `~/Library/Application Support/GridHorizon`
-bzw. `~/.local/share/GridHorizon`, beim Start aus dem Quellcode unter `var/`.
+Loaded files are kept in `%LOCALAPPDATA%\GridHorizon`, `~/Library/Application Support/GridHorizon`
+or `~/.local/share/GridHorizon`, and in `var/` when started from the sources.
 
-Zum Ausprobieren: **Beispiel laden** (frei erfundenes Netz) oder die Dateien aus `beispiele/`.
+To try it: **Load example** (an entirely fictional network) or the files in `examples/`.
 
-### Aus dem Quellcode
+### From the sources
 
 ```sh
-./start.sh                      # richtet ein und öffnet den Browser
-./start.sh --port 8100          # anderer Port (Standard: 47615, sonst ein freier)
-./start.sh --map karte.svg      # Karte gleich beim Start laden
-./start.sh --workspace ordner   # geladene Dateien woanders ablegen
-./start.sh --no-browser         # nur die Adresse ausgeben
+./start.sh                      # sets up and opens the browser
+./start.sh --port 8100          # another port (default: 47615, otherwise a free one)
+./start.sh --map map.svg        # load a map right at the start
+./start.sh --workspace folder   # keep the loaded files elsewhere
+./start.sh --no-browser         # only print the address
 ```
 
-Voraussetzungen: Python ab 3.12 und Node.js. Nur beim ersten Einrichten werden Pakete aus dem Internet geladen.
+Requirements: Python 3.12 or later and Node.js. Packages are downloaded from the internet at the first setup only.
 
 ## Releases
 
-Jeder Push auf `main` veröffentlicht auf GitHub ein Release:
+Every push to `main` publishes a release on GitHub:
 
-| Was du tust | Was entsteht |
+| What you do | What is created |
 |---|---|
-| committen und pushen | **Dev-Release** (als „Pre-release“ markiert), z. B. `v1.2.1-dev.45` nach `v1.2.0` |
-| Version in `backend/outage_visualisation/__init__.py` hochzählen, committen, pushen | **Release**, z. B. `v1.3.0` |
+| commit and push | a **dev release** (marked as "Pre-release"), e.g. `v1.2.1-dev.45` after `v1.2.0` |
+| count up the version in `backend/outage_visualisation/__init__.py`, commit, push | a **release**, e.g. `v1.3.0` |
 
-Von Hand geht es auch: **Actions → Release → Run workflow** auf `main` (mit Versionsnummer), oder `git tag v1.3.0 && git push
-origin v1.3.0`. Mit `[skip ci]` in der Commit-Nachricht entsteht nichts. Mehrere Commits in einem Push ergeben ein
-Dev-Release für den neuesten Stand.
+It also works by hand: **Actions → Release → Run workflow** on `main` (with a version number), or `git tag v1.3.0 && git push
+origin v1.3.0`. With `[skip ci]` in the commit message nothing is created. Several commits in one push give one
+dev release of the newest state.
 
-GitHub testet, prüft die Abhängigkeiten auf bekannte Schwachstellen, baut alle Pakete, startet jedes zur
-Probe und legt das Release mit `SHA256SUMS.txt` an. Pull Requests durchlaufen dasselbe ohne Veröffentlichung
-(`ci.yml`), montags läuft es zusätzlich von selbst.
+GitHub runs the tests, checks the dependencies for known vulnerabilities, builds all packages, starts each one as a
+trial and creates the release with `SHA256SUMS.txt`. Pull requests go through the same without publishing
+(`ci.yml`), and on Mondays it runs by itself as well.
 
-Die Paketversionen stehen in `release/constraints.txt`, die Version und Prüfsumme des Windows-Pythons in
-`release/build.py`, die Versionen von Python, Node und den Build-Rechnern in `.github/workflows/build.yml`.
-Veröffentlicht werden nur genau die sieben Dateien, die die Paket-Jobs gebaut haben (Prüfsummen werden
-verglichen). Der Veröffentlichungsschritt läuft in der GitHub-Umgebung `release`; Freigaberegeln dafür sowie
-Schutz für `main` und `v*`-Tags stellt der Eigentümer in den Repository-Einstellungen ein.
+The package versions are in `release/constraints.txt`, the version and checksum of the Windows Python in
+`release/build.py`, the versions of Python, Node and the build machines in `.github/workflows/build.yml`.
+Only exactly the seven files the package jobs built are published (checksums are compared). The publishing step
+runs in the GitHub environment `release`; approval rules for it and the protection of `main` and the `v*` tags
+are set by the owner in the repository settings.
 
-## Ablauf
+## Workflow
 
-1. **Netzkarte:** SVG auswählen, Prüfergebnis ansehen und **SVG übernehmen · Weiter zu Schritt 2** wählen. Der Assistent wechselt zum Plan; die geladene SVG bleibt als kompakte Bestätigung sichtbar.
-2. **Plan:** Excel-Datei aus SharePoint auswählen, prüfen und mit **Plan übernehmen · Weiter zur Übersicht** übernehmen. Dieser Schritt ist erst nach der SVG freigeschaltet.
-3. **Planung:** Beide Dateien in der Übersicht kontrollieren und **Planung öffnen** wählen, oder direkt mit **Plan als Tabelle bearbeiten** bzw. **Netzgraph öffnen** beginnen. Über **Zurück** oder die Schrittanzeige lassen sich Dateien ersetzen, ohne den bisherigen Stand zu verlieren.
+1. **Network map:** select the SVG, look at the validation result and choose **Import SVG · Continue to step 2**. The assistant moves on to the plan; the loaded SVG stays visible as a compact confirmation.
+2. **Plan:** select the Excel file from SharePoint, validate it and apply it with **Import plan · Continue to overview**. This step is unlocked only after the SVG.
+3. **Planning:** check both files in the overview and choose **Open planning view**, or start directly with **Edit plan as a table** or **Open network graph**. With **Back** or the step indicator, files can be replaced without losing the current state.
 
-Ohne eigene Dateien: **Beispiel laden**. Fehlt noch eine Excel-Vorlage, öffnet **Optional: nur die Netzkarte ansehen** die Kartenansicht mit dem Vorlagen-Download. Das Blatt `Massnahmen` enthält eine Zeile je Maßnahme und Betriebsmittel.
+Without files of your own: **Load example**. If there is no Excel template yet, **Optional: view the map only** opens the map view, where the template can be downloaded. The sheet `Measures` holds one row per measure and piece of equipment.
 
-Die Leiste **Geladener Datenstand** zeigt in jeder Ansicht die SVG- und Excel-Dateinamen sowie den
-aktuellen Schritt bzw. Planungsstand. **Speicherort** zeigt die lokal gespeicherten Arbeitsdateien.
-Beim erneuten Öffnen des Programms wird der aktive Arbeitsstand wiederhergestellt.
-Die bestätigte Rückkehr über das GridHorizon-Logo schließt dagegen Netzkarte und Plan und beginnt
-bei Schritt 1 mit einer neuen Dateiauswahl. Der letzte Stand einschließlich MYOP-Dokumentation
-wird vorher unter `history/` archiviert. Auch nach einem Neustart bleiben die aktiven Dateien dann leer.
+The **Loaded data** bar shows the SVG and Excel file names and the current step or planning state in every view.
+**Storage location** shows the working files stored locally.
+When the program is opened again, the active working state is restored.
+Returning through the GridHorizon logo (after confirmation), on the other hand, closes the network map and plan and
+starts again at step 1 with a new file selection. The last state, including the MYOP documentation,
+is archived under `history/` first. The active files then stay empty, even after a restart.
 
-## Bedienung
+## Using it
 
-Beim ersten Start führt eine kurze Einführung durch die Oberfläche. Sie lässt sich in jedem Schritt
-überspringen (auch mit Esc) und mit **?** oben rechts erneut aufrufen. Sie erklärt auch den Rückweg zur Startseite über das GridHorizon-Logo. Ohne geladene Karte bietet sie das
-Beispielnetz an.
+At the first start a short introduction leads through the interface. It can be skipped at every step
+(also with Esc) and called up again with **?** at the top right. It also explains the way back to the start page through the GridHorizon logo. Without a loaded map it offers the
+example network.
 
-| Bereich | Funktion |
+| Area | Function |
 |---|---|
-| Auf der Karte zeigen | 380 kV, 380/220 kV und 220 kV einzeln ein- und ausblenden („nur“ zeigt genau eine Ebene), dazu Freileitungen, Kabel, Trafos, Namen und Betreiber |
-| Planansicht | **Maßnahmen** hebt hervor. **Netzstand** entfernt zusätzlich, was am letzten Tag des Zeitraums außer Betrieb oder noch nicht in Betrieb ist |
-| Zeitplan (Gantt) | Die Achse reicht genau von **von** bis **bis**, gelistet sind nur Maßnahmen in diesem Zeitraum. Tag, Woche, Monat, Quartal, Jahr, Gesamt; ◀ ▶ blättert. Der Filter über den Namen arbeitet wie in Excel: Maßnahmen suchen (Nummer, Typ, Name, Kennung; mehrere Suchen mit Komma), anhaken, OK |
-| Streifen „Gesamtplan“ | Klick verschiebt den Zeitraum, Ziehen wählt ihn neu |
-| Zeitsimulation (in der Zeitplanleiste) | Durchläuft den Zeitraum von **von** bis **bis** je Tag, Woche oder Monat; Karte und Details zeigen den jeweiligen Schritt, der Zeitplan markiert ihn. **Pause** hält an, **Weiter** setzt fort, **Stopp** zeigt wieder den ganzen Zeitraum. Ist der Zeitraum nur einen Schritt lang, läuft sie bis zum Ende des Plans. Ein anderer Zeitraum, Plan oder eine andere Karte beendet sie |
-| Karte | Ziehen verschiebt, Mausrad zoomt, Klick wählt ein Betriebsmittel |
-| Details | Daten zur Auswahl, Maßnahmenliste, Hinweise, Importmeldungen |
+| Show on map | show and hide 380 kV, 380/220 kV and 220 kV one by one ("only" shows exactly one level), plus overhead lines, cables, transformers, names and operators |
+| Plan view | **Measures** highlights. **Network state** additionally removes what is out of operation or not yet in operation on the last day of the range |
+| Timeline (Gantt) | the axis reaches exactly from the start date to the end date, and only measures in that range are listed. Day, week, month, quarter, year, all; ◀ ▶ page through. The filter above the names works as in Excel: search for measures (number, type, name, code; several searches separated by commas), tick them, OK |
+| **Full plan** strip | a click moves the date range, dragging selects a new one |
+| Date simulation (in the timeline bar) | walks through the date range by day, week or month; the map and details show the current step and the timeline marks it. **Pause** holds, **Continue** carries on, **Stop** shows the whole range again. If the range is only one step long, it runs to the end of the plan. Another range, plan or map ends it |
+| Map | drag to pan, mouse wheel to zoom, click to select a piece of equipment |
+| Details | data on the selection, list of measures, hints, import messages |
 
-Nach dem Import zeigt der Zeitplan 30 Tage: ab heute, wenn der Plan gerade läuft, sonst ab der ersten Maßnahme.
+Dates are written as DD.MM.YYYY. After the import the timeline shows 30 days: from today if the plan is running,
+otherwise from the first measure.
 
-Außerbetriebnahmen (ABN) erhalten in der Maßnahmenansicht eine kräftig gepunktete Kontur in der
-ABN-Farbe und ein rotes × auf weißem Grund am betroffenen Betriebsmittel. Das Zeichen lässt sich
-wie das Betriebsmittel auswählen; beim Überfahren erscheint dessen Name. Die Markierung wird
-auch als SVG oder PNG exportiert. In der Netzstandansicht gilt weiterhin der Zustand am Stichtag:
-außer Betrieb genommene Betriebsmittel werden entfernt oder auf Wunsch blass angezeigt.
+In the measures view, decommissionings (ABN) get a heavy dotted outline in the ABN colour and a red × on a white
+background on the equipment concerned. The mark can be selected like the equipment itself; pointing at it shows the
+equipment name. The mark is exported to SVG and PNG as well. In the network state view the state on the reference
+day still applies: decommissioned equipment is removed, or shown faded if you wish.
 
-Maßgeblich ist in beiden Ansichten der Zustand am letzten Tag des Zeitraums (ohne Zeitraum: heute),
-auch während der Zeitsimulation. In der Maßnahmenansicht gilt:
+In both views the state on the last day of the range is decisive (without a range: today), also during the date
+simulation. In the measures view:
 
-- **Nach einer ABN** ist das Betriebsmittel dauerhaft nicht mehr vorhanden: Es ist grau und behält in
-  jedem späteren Zeitraum die ABN-Markierung, bis eine neue IBN folgt.
-- **Vor seiner IBN** (ohne frühere ABN) gibt es das Betriebsmittel noch nicht: Es ist grau markiert
-  und wird ab dem IBN-Datum in seinen Farben gezeichnet; auch die Projektfarbe erscheint erst dann.
-  Eine Freischaltung in diesem Zeitraum bleibt sichtbar.
+- **After an ABN** the equipment is permanently gone: it is grey and keeps the ABN mark in every later range,
+  until a new IBN follows.
+- **Before its IBN** (without an earlier ABN) the equipment does not exist yet: it is marked grey and is drawn in
+  its own colours from the IBN date on; the project colour appears only then, too. An outage in this period stays
+  visible.
 
-Der Status- und der Projektfilter wirken auf diesen Zustand. Wird „Außerbetriebnahme“ unter
-„Hervorheben“ abgewählt, entfällt nur die ABN-Markierung; das Grau bleibt.
+The status and project filters act on this state. If "Decommissioning" is unticked under "Highlight", only the ABN
+mark goes; the grey stays.
 
-### Bereiche anpassen
+### Adjusting the areas
 
-- Die grauen Griffe zwischen den Bereichen lassen sich ziehen: Filter, Details, Zeitplan, die Namensspalte im
-  Zeitplan und die Höhe der Auswahl in den Details.
-- Doppelklick auf einen Griff stellt die Standardgröße wieder her. Mit der Tastatur: Pfeiltasten
-  (mit Umschalt in großen Schritten), Pos1, Ende, Eingabe.
-- Kleine Pfeile direkt an **Filter**, **Zeitplan** und **Details** blenden die Bereiche aus und ein. Eingeklappte Bereiche behalten einen kleinen Pfeil zum Öffnen.
-- Das Vollbildsymbol oben rechts öffnet die Anwendung im Browser-Vollbild; erneuter Klick oder Esc beendet es.
-- Klick auf das GridHorizon-Logo führt nach Bestätigung zur Willkommensseite und leert die aktive Dateiauswahl. Netzkarte und Plan werden vorher mit MYOP-Dokumentation archiviert. Danach zuerst die SVG und anschließend den Excel-Plan neu auswählen. **Abbrechen** lässt den geladenen Stand unverändert.
-- Die Abschnitte der Filterleiste lassen sich einklappen.
-- Größen und Zustände merkt sich der Browser.
+- The grey handles between the areas can be dragged: filter, details, timeline, the name column in the timeline and
+  the height of the selection in the details.
+- Double-clicking a handle restores the default size. With the keyboard: arrow keys (with Shift in large steps),
+  Home, End, Enter.
+- Small arrows right next to **Filter**, **Timeline** and **Details** hide and show these areas. Collapsed areas keep a small arrow to open them.
+- The full-screen symbol at the top right opens the application in browser full screen; another click or Esc ends it.
+- A click on the GridHorizon logo leads, after confirmation, to the welcome page and clears the active file selection. The network map and plan are archived with the MYOP documentation first. Then select the SVG and after it the Excel plan again. **Cancel** leaves the loaded state unchanged.
+- The sections of the filter rail can be collapsed.
+- The browser remembers sizes and states.
 
-Das Ausblenden betrifft nur die Darstellung. Listen und Hinweise bleiben vollständig.
+Hiding affects the picture only. Lists and hints stay complete.
 
-## Wenn etwas nicht dargestellt werden kann
+## When something cannot be shown
 
-Nichts wird stillschweigend übergangen oder erraten:
+Nothing is skipped silently or guessed:
 
-- Nennt der Plan ein Betriebsmittel, das in der Karte fehlt, nicht zum angegebenen Stromkreis gehört oder kein
-  Symbol hat, öffnet sich beim Import ein Fehlerdialog mit Maßnahme, Kennung, Grund, Blatt und Zeile.
-- **⚠ n nicht darstellbar** oben öffnet den Dialog erneut. Die Maßnahmenliste führt die Fälle unter
-  „Nicht darstellbar“.
-- Beim Klick auf eine Maßnahme oder einen Suchtreffer, der gerade nicht sichtbar ist, nennt eine rote Meldung
-  den Grund (ausgeblendet, entfernt, außerhalb von Zeitraum oder Filtern).
-- Findet die Suche nichts, steht das darunter.
+- If the plan names equipment that is missing from the map, does not belong to the stated circuit or has no symbol,
+  an error dialog opens during the import with the measure, code, reason, sheet and row.
+- The notice about equipment that cannot be shown, at the top, opens the dialog again. The list of measures collects
+  these cases.
+- Clicking a measure or search hit that is not visible at the moment brings up a red message with the reason (hidden,
+  removed, outside the date range or filters).
+- If the search finds nothing, it says so below.
 
-## Wenn eine Datei nicht passt
+## When a file does not match
 
-Der Dialog **Datei prüfen** nennt unter **Warum die SVG nicht passt** bzw. **Warum die Excel-Datei nicht
-passt** den ersten Fehler mit allem, was zum Korrigieren nötig ist:
+The **Validate file** dialog names, under **Why the SVG does not match** or **Why the Excel file does not match**,
+the first error with everything needed to correct it:
 
-- **Wo:** bei Excel Blatt, Zeile, Zelle und Spalte; bei der SVG die Zeile in der Datei und die Kennung.
-- **Gefunden** und **Erwartet:** was dort steht und was dort stehen müsste.
-- **Abhilfe:** was zu tun ist. Bei einer unbekannten Kennung nennt sie ähnliche Kennungen der Karte (abweichende
-  Schreibweise, führende Nullen, ein Tippfehler) oder weist darauf hin, dass der Name statt der Kennung
-  eingetragen ist. Übernommen wird nur, was wirklich in der Datei steht; ähnliche Kennungen sind Vorschläge.
+- **Where:** for Excel the sheet, row, cell and column; for the SVG the line in the file and the code.
+- **Found** and **Expected:** what is there and what should be there.
+- **Remedy:** what to do. For an unknown code it names similar codes of the map (different spelling, leading zeros, a
+  typo) or points out that the name was entered instead of the code. Only what really is in the file is taken over;
+  similar codes are suggestions.
 
-Darunter steht das **Prüfprotokoll** mit allen Fehlern und Hinweisen, filter- und durchsuchbar. **Bericht
-kopieren** legt es als Text in die Zwischenablage. **Datei als Tabelle ansehen** markiert die fehlerhaften
-Zellen der Arbeitsmappe, **Struktur als Graph ansehen** zeigt den Aufbau der SVG – auch wenn die Datei
-abgewiesen wurde. Passt eine neue Karte nicht zum geladenen Plan, lässt sich auch dieser mit markierten Zeilen
-öffnen.
+Below is the validation log with all errors and notices, which can be filtered and searched. **Copy report** puts it
+on the clipboard as text. **View file as a table** marks the faulty cells of the workbook, **View structure as a
+graph** shows how the SVG is built, even if the file was refused. If a new map does not match the loaded plan, the
+plan can also be opened with the affected rows marked.
 
-**Prüfung nicht möglich** heißt dagegen: Die Datei wurde gar nicht geprüft, etwa weil das Programm nicht
-antwortet. **Keine Verbindung zur Sitzung** erscheint, wenn die Seite nicht mehr zum laufenden Programm gehört,
-zum Beispiel nach einem Neustart oder Update: GridHorizon beenden und über das Startprogramm neu öffnen.
+**Validation unavailable**, on the other hand, means that the file was not checked at all, for example because the
+program does not answer. **No connection to the session** appears when the page no longer belongs to the running
+program, for example after a restart or update: quit GridHorizon and reopen it with the launcher.
 
-## Plan als Tabelle und Netzgraph
+## Plan as a table and network graph
 
-In der Planung schaltet **Karte · Tabelle · Netzgraph** über der Karte um, was in der Mitte steht. Dieselben
-Ansichten öffnen sich über die Knöpfe oben in einem Fenster neben der Anwendung, das sich verschieben, in der
-Größe ändern, vergrößern und mit **×** oder Esc schließen lässt.
+In planning, **Map · Table · Network graph** above the map switches what is in the middle. The same views also open
+through the buttons at the top in a window beside the application that can be moved, resized, maximised and closed
+with **×** or Esc.
 
-### Tabelle
+### Table
 
-Eine Tabelle für den ganzen Plan: das Blatt `Massnahmen`, dazu `Projekte` und `Projekt_Equipment`, wenn sie
-ausgefüllt sind. Rechts neben **Ende** stehen **Besprochen Beginn** und **Besprochen Ende**. Die MYOP-Blätter und
--Spalten werden hier nicht gezeigt, bleiben aber in der Excel-Datei. Suche über alle Spalten, Sortieren per Klick
-auf die Spaltenüberschrift, **nur Zeilen mit Meldungen**; ein Klick auf die Zeilennummer zeigt die Maßnahme auf
-der Karte. Zeilennummer und erste Spalte bleiben beim seitlichen Scrollen stehen.
+One table for the whole plan: the sheet `Measures`, plus `Projects` and `Project_Equipment` if they are filled in.
+To the right of **End** are **Discussed Start** and **Discussed End**. The MYOP sheets and columns are not shown
+here, but stay in the Excel file. Search across all columns, sort by clicking a column heading, show only rows with
+messages; clicking a row number shows the measure on the map. The row number and first column stay in place when
+scrolling sideways.
 
-| Bedienung | Wirkung |
+| Action | Effect |
 |---|---|
-| Zelle anklicken | Bearbeiten. **Tab** zur nächsten änderbaren Zelle, **Enter** eine Zeile tiefer, **Esc** bricht ab |
-| **Zeile hinzufügen** | Neue Maßnahme oder weiteres Betriebsmittel; besprochene Termine nach dem Übernehmen |
-| **✕** vor der Zeile | Zeile löschen (**↺** nimmt das zurück). In Excel bleibt sie als leere Zeile stehen, damit Formeln stimmen |
-| **Prüfen & übernehmen** | Prüft alle gesammelten Änderungen wie beim Import. Übernommen wird alles oder nichts; bei Fehlern stehen Grund und Stelle dabei, die Eingaben bleiben erhalten |
-| **Verwerfen** | Alle noch nicht übernommenen Eingaben zurücknehmen |
+| click a cell | edit. **Tab** to the next editable cell, **Enter** one row down, **Esc** cancels |
+| **Add row** | a new measure or further equipment; discussed dates after applying |
+| **✕** in front of the row | delete the row (**↺** takes it back). In Excel it remains as an empty row so that formulas stay correct |
+| **Validate & apply** | checks all collected changes as during an import. All or nothing is taken over; on errors the reason and place are shown and your entries are kept |
+| **Discard** | take back all entries not yet applied |
 
-Was gesperrt ist, ist grau; ein Klick darauf nennt den Grund:
+What is locked is grey; clicking it names the reason:
 
-- **Freischaltungen:** Der gemeldete **Beginn** und das gemeldete **Ende** bleiben stehen. Neue Termine kommen unter
-  **Besprochen Beginn / Ende** und werden wie in einer Besprechung als bestätigte Änderung im Verlauf
-  festgehalten. Dafür ist ein **Bearbeiter** nötig, sofern keine Besprechung läuft. Beide Zellen leeren führt zum
-  gemeldeten Zeitraum zurück. Ist etwas besprochen, bleiben `Massnahme_ID` und `Typ` fest.
-- **ABN und IBN:** Hier gibt es keine besprochenen Termine. Beginn und Ende werden direkt geändert, mit einem Vermerk
-  im Verlauf.
-- **Formeln** werden nicht überschrieben, und eingetippter Text wird nie zu einer Formel. Formeln, die von geänderten
-  Zellen abhängen, rechnet erst Excel neu.
-- Hat eine Maßnahme mehrere Zeilen, gelten ID, Typ, Termine, Status und Projekt für alle gemeinsam.
+- **Outages:** the reported **Start** and **End** stay. New dates are entered under **Discussed Start / End** and are
+  recorded in the history as a confirmed change, as in a meeting. This needs a name under **Modified by** unless a
+  meeting is running. Clearing both cells returns to the reported period. Once something has been discussed,
+  `Measure_ID` and `Type` are fixed.
+- **ABN and IBN:** there are no discussed dates here. Start and end are changed directly, with a note in the history.
+- **Formulas** are not overwritten, and typed text never becomes a formula. Formulas that depend on changed cells are
+  only recalculated by Excel.
+- If a measure has several rows, ID, type, dates, status and project apply to all of them together.
 
-Vor jeder Übernahme wird der bisherige Stand unter `history/` abgelegt (Dateiname mit `Stand-`). Bei sehr großen
-Plänen dauert das Prüfen und Speichern: bei 50.000 Zeilen auf einem aktuellen Mac etwa eine halbe Minute für
-besprochene Termine und knapp eine Minute für andere Zellen.
+Before every change the previous state is stored under `history/` (file name with `Previous-`). Very large plans take
+a while to check and save: with 50,000 rows on a current Mac about half a minute for discussed dates and just under a
+minute for other cells.
 
-### Netzgraph
+### Network graph
 
-| Bedienung | Wirkung |
+| Action | Effect |
 |---|---|
-| **Netz** / **Datenbank** | Anlagen und ihre Verbindungen, oder alles als Knoten wie in einer Graphdatenbank: jede Gruppe der SVG und, mit geladenem Plan, jede Maßnahme und jedes Projekt |
-| Knotentypen (Datenbank) | Mit Anzahl; Anklicken blendet einen Typ aus und ein |
-| **nur Auffälliges** | Nur Knoten mit Meldungen oder fehlendem Ziel und was an ihnen hängt |
-| **Struktur der Daten** | Welche Typen wie verbunden sind und wie oft; **… ohne Ziel** listet Verweise ins Leere |
-| **Wie in der Karte** / **Entzerrt** | Lage wie in der Zeichnung, oder frei angeordnet |
-| **Umgebung der Auswahl** | Nur zeigen, was 1, 2 oder 4 Schritte von der Auswahl entfernt ist |
-| Suche (Name, Code, id) | Treffer anklicken: Die Auswahl wird hervorgehoben und ins Bild geholt |
-| Klick auf einen Knoten | Verbindungen, Beziehungen, Attribute; bei Maßnahmen die Werte und **Zur Zeile in der Tabelle** |
-| **ohne Verbindung**, **auffällige Knoten** | Listen dessen, was vermutlich nicht stimmt |
+| **Network** / **Database** | equipment and its connections, or everything as nodes as in a graph database: every group of the SVG and, with a loaded plan, every measure and project |
+| node types (Database) | with their number; a click hides and shows a type |
+| only issues | only nodes with messages or a missing target, and what is attached to them |
+| **Data structure** | which types are connected how and how often; **… no target** lists references that lead nowhere |
+| **As drawn on the map** / **Spread out** | positions as in the drawing, or freely arranged |
+| **Selection neighbourhood** | show only what is 1, 2 or 4 steps away from the selection |
+| search (name, code, id) | click a hit: the selection is highlighted and brought into view |
+| click a node | connections, relations, attributes; for measures the values and **Go to table row** |
+| nodes without a connection, nodes with issues | lists of what is probably wrong |
 
-Gestrichelt umrandet ist, worauf verwiesen wird, was aber fehlt. Namen, die übereinander lägen, erscheinen beim
-Hineinzoomen oder beim Zeigen auf den Knoten. Einen abgewiesenen Plan zeigt **Datei als Graph ansehen** im
-Prüfdialog genauso: So sieht man, welche Maßnahmen ins Leere verweisen.
+What is referenced but missing has a dashed outline. Names that would overlap appear when zooming in or pointing at
+the node. A refused plan is shown in the same way with **View file as a graph** in the validation dialog, so you can
+see which measures lead nowhere.
 
 ## MYOP Meeting Mode
 
-**Besprechung starten** erfasst Datum, Titel, Bearbeiter und optional Teilnehmer. Die laufende
-Besprechung bleibt auch nach einem Neustart verfügbar. Unter **Discussed in MYOP** lassen sich
-FS-Balken in ganzen Kalendertagen verschieben und an beiden Enden anpassen. Verschieben erhält
-die Freischaltdauer auch über einen Sommer-/Winterzeitwechsel; falls nötig passt sich die Enduhrzeit an.
-Checkboxen wählen mehrere Freischaltungen für eine gemeinsame
-Verschiebung. Der Griff ↕ ändert per Ziehen oder Pfeiltasten die Zeilenreihenfolge.
-Die Balken und ihre Enden lassen sich ebenfalls mit Links/Rechts bedienen; Umschalt bewegt sieben Tage.
+**Start meeting** records the date, title, editor and optionally the participants. The running meeting stays
+available after a restart. Under **Discussed in MYOP**, FS bars can be moved in whole calendar days and adjusted at
+both ends. Moving keeps the duration of the outage, also across a summer/winter time change; the end time adjusts if
+necessary. Checkboxes select several outages to move together. The ↕ handle changes the row order by dragging or with
+the arrow keys. The bars and their ends can also be operated with left/right; Shift moves seven days.
 
-Nach einer Terminänderung zeigt ein Dialog bisherigen und neuen Zeitraum, Verschiebung und
-Daueränderung. Erst **Änderung bestätigen** übernimmt und protokolliert die Änderung.
-**Verwerfen** stellt den bisherigen Stand wieder her. **Als Vorschlag protokollieren** hält einen
-Vorschlag im Verlauf fest, ohne die Planung zu ändern.
+After a change of dates a dialog shows the previous and new period, the shift and the change in duration. Only
+**Confirm change** applies and records it. **Discard** restores the previous state. **Record as proposal** notes a
+proposal in the history without changing the plan.
 
-Ein grauer Referenzbalken zeigt weiterhin den ursprünglich gemeldeten Zeitraum. Farbige Balken
-und Abweichungsmarkierungen zeigen die MYOP-Planung. Der Tooltip vergleicht beide Zeiträume.
-**Gemeldet / Discussed in MYOP** schaltet Gantt, Details und Netzkarte gemeinsam um.
+A grey reference bar still shows the originally reported period. Coloured bars and deviation marks show the MYOP
+planning. The tooltip compares both periods. **Reported / Discussed in MYOP** switches the Gantt, details and network
+map together.
 
-**Discussion History** zeigt den unveränderlichen Verlauf je Freischaltung oder Projekt.
-Projektverläufe enthalten auch die Einträge ihrer Freischaltungen. Während einer Besprechung können
-allgemeine Kommentare und offene Klärungspunkte ohne Terminänderung ergänzt werden.
-**Beenden & Summary** fasst Freischaltungen, Änderungen, Kommentare, offene Punkte und Projekte
-zusammen. Frühere Zusammenfassungen bleiben über die Besprechungsliste erreichbar.
+**Discussion History** shows the unchangeable history of each outage or project. Project histories also contain the
+entries of their outages. During a meeting, general comments and open issues can be added without changing dates.
+**End meeting & summary** sums up outages, changes, comments, open issues and projects. Earlier summaries remain
+available from the list of meetings.
 
-**Plan exportieren** speichert die ursprüngliche Arbeitsmappe mit separaten MYOP-Daten:
+**Export plan** saves the original workbook with separate MYOP data:
 
-- `FS_ID` identifiziert jeden getrennten Zeitraum eindeutig, auch bei wiederholter `Massnahme_ID`.
-- Unter dem Spaltenpräfix `Discussed in MYOP |` stehen `MYOP Start`, `MYOP End`, `MYOP Status`,
-  `Meeting Date`, `Comment`, `Modified By` und `Revision`.
-- `MYOP Discussion History` enthält alle ursprünglichen Meldungen, Vorschläge, bestätigten
-  Änderungen, Kommentare und offenen Punkte. Kommentare werden mit Datum ergänzt.
-- `MYOP Meetings`, `MYOP Meeting Summary` und `MYOP Row Order` erhalten Besprechungen,
-  Zusammenfassungen und Zeilenreihenfolge für den erneuten Import.
+- `FS_ID` identifies every separate period, also when a `Measure_ID` is repeated.
+- Under the column prefix `Discussed in MYOP |` are `MYOP Start`, `MYOP End`, `MYOP Status`,
+  `Meeting Date`, `Comment`, `Modified By` and `Revision`.
+- `MYOP Discussion History` contains all original reports, proposals, confirmed changes, comments and open issues.
+  Comments are added with their date.
+- `MYOP Meetings`, `MYOP Meeting Summary` and `MYOP Row Order` keep meetings, summaries and row order for the next
+  import.
 
-Gemeldete Termine, ursprüngliche Kommentare, zusätzliche Spalten, Blätter und Formeln bleiben
-bestehen. Für den Rückweg nach SharePoint bleibt eine vorhandene strukturierte Excel-Tabelle
-mit ihrem Namen, Tabellenstil und ihren Originalspalten erhalten. Die MYOP-Spalten werden in
-dieselbe Tabelle aufgenommen; Filter und Tabellenbereich werden entsprechend erweitert. Auch
-die Dokumentationsblätter sind strukturierte Excel-Tabellen. Der Download verwendet den
-ursprünglichen Dateinamen, sodass die Datei als neue Dokumentversion in SharePoint abgelegt werden kann. Der Export lässt sich mit **Plan importieren** einschließlich MYOP-Historie wieder laden.
-Sehr lange Kommentarzusammenstellungen werden in Übersichts-Zellen gekürzt; die vollständigen
-Einträge bleiben im Historienblatt erhalten.
+Reported dates, original comments, additional columns, sheets and formulas are kept. For the way back to SharePoint,
+an existing structured Excel table keeps its name, table style and original columns. The MYOP columns are added to the
+same table; filter and table range are extended accordingly. The documentation sheets are structured Excel tables,
+too. The download uses the original file name, so the file can be stored in SharePoint as a new document version. The
+export can be loaded again with **Import plan**, including the MYOP history. Very long collections of comments are
+shortened in overview cells; the complete entries stay in the history sheet.
 
-Beim Import eines älteren Stands derselben FS-IDs bleiben bekannte Historieneinträge und neuere
-MYOP-Revisionen erhalten. Widersprüchliche Einträge werden mit einer Meldung zurückgewiesen, ebenso neue
-Einträge in beendeten Besprechungen und MYOP-Termine ohne passenden bestätigten Historieneintrag. Die Prüfung
-vor dem Import listet unter „MYOP-Abgleich“, was die Datei am abgestimmten Stand ändert.
-Beim Schließen oder Ersetzen eines besprochenen Plans wird der vollständige MYOP-Stand unter
-`history/` archiviert.
+When an older state with the same FS IDs is imported, known history entries and newer MYOP revisions are kept.
+Contradicting entries are refused with a message, as are new entries in finished meetings and MYOP dates without a
+matching confirmed history entry. The check before the import lists under "MYOP comparison" what the file changes
+compared with the agreed state. When a discussed plan is closed or replaced, the complete MYOP state is archived under
+`history/`.
 
-**Eine bestätigte MYOP-Terminänderung ist keine verbindliche betriebliche Freigabe.**
+**A confirmed MYOP date change is not a binding operational approval.**
 
-## Excel-Format
+## Excel format
 
-Spaltennamen in der ersten Zeile. Vor der Übernahme prüft die Oberfläche Datei, Struktur, Termine, Kennungen und MYOP-Daten. Fehler mit Blatt und Zeile blockieren den Import; Hinweise können nach Prüfung übernommen werden. Bis zur Bestätigung bleibt der bisherige Datenstand unverändert.
+Column names in the first row. Before applying, the interface checks the file, structure, dates, codes and MYOP data.
+Errors with sheet and row block the import; notices can be accepted after review. Until confirmation the previous data
+stays unchanged.
 
-### Blatt `Massnahmen`
+### Sheet `Measures`
 
-Eine Zeile je Maßnahme und Betriebsmittel. Für mehrere Betriebsmittel dieselbe `Massnahme_ID` wiederholen.
+One row per measure and piece of equipment. Repeat the same `Measure_ID` for several pieces of equipment.
 
-| Spalte | Pflicht | Inhalt |
+| Column | Required | Content |
 |---|---|---|
-| `Massnahme_ID` | ja | eigene Kennung, z. B. `FS-2027-001` |
-| `Typ` | ja | `FS`, `ABN` oder `IBN` |
-| `Stromkreis_ID` | eine von beiden | ganzer Stromkreis |
-| `Equipment_ID` | eine von beiden | einzelnes Teil: Bein (`…_B1`), Abschnitt, Trafo, Sammelschiene, Anlage. Zusammen mit `Stromkreis_ID` wird geprüft, dass das Teil dazugehört |
-| `Beginn` | ja | Datum oder Datum mit Uhrzeit (Europe/Berlin) |
-| `Ende` | bei FS | ein Ende ohne Uhrzeit gilt bis Tagesende |
-| `Status` | nein | `Draft` (Standard), `Requested`, `Under Coordination`, `Coordinated`, `Confirmed`, `In Progress`, `Completed`, `Postponed`, `Rejected`, `Cancelled`; auch deutsch |
-| `Projekt_ID` | nein | Verweis auf das Blatt `Projekte` |
-| `UENB`, `Grund`, `Verantwortlich`, `Kommentar` | nein | Zusatzangaben |
+| `Measure_ID` | yes | your own code, e.g. `FS-2027-001` |
+| `Type` | yes | `FS` (outage), `ABN` (decommissioning) or `IBN` (commissioning) |
+| `Circuit_ID` | one of the two | the whole circuit |
+| `Equipment_ID` | one of the two | a single part: leg (`…_B1`), section, transformer, busbar, station. Together with `Circuit_ID` it is checked that the part belongs to it |
+| `Start` | yes | a date, or a date with time (Europe/Berlin) |
+| `End` | for FS | an end without a time lasts until the end of the day |
+| `Status` | no | `Draft` (default), `Requested`, `Under Coordination`, `Coordinated`, `Confirmed`, `In Progress`, `Completed`, `Postponed`, `Rejected`, `Cancelled` |
+| `Project_ID` | no | reference to the sheet `Projects` |
+| `TSO`, `Reason`, `Responsible`, `Comment` | no | additional information |
 
-Kennungen sind die Codes (`data-code`) oder Gruppen-ids der Karte; auch UUID und frühere ids (`data-alias`)
-werden angenommen. Es wird nie ungefähr
-zugeordnet. Englische Spaltennamen wie `Measure_ID`, `Circuit_ID` oder `Start_Date` werden ebenfalls erkannt.
+Codes are the codes (`data-code`) or group ids of the map; UUIDs and earlier ids (`data-alias`) are accepted too.
+Nothing is ever matched approximately.
 
-### Blatt `Projekte`
+### Sheet `Projects`
 
-`Projekt_ID`, `Projektname`, `Farbe` (`#RRGGBB`, optional), `Status`, `Beginn`, `Ende`.
+`Project_ID`, `Project_Name`, `Color` (`#RRGGBB`, optional), `Status`, `Start`, `End`.
 
-### Blatt `Projekt_Equipment`
+### Sheet `Project_Equipment`
 
-`Projekt_ID`, `Stromkreis_ID`, `Equipment_ID`. So sind Projekte auch ohne Maßnahmen sichtbar.
+`Project_ID`, `Circuit_ID`, `Equipment_ID`. This makes projects visible without any measures.
 
-## Kartenformat `gridplanner-svg/1`
+### Older German workbooks
 
-- Wurzelelement mit `data-schema="gridplanner-svg/1"`, `viewBox`, `data-line-width`.
-- `<g id="highlights">` hinter dem Netz.
-- Jedes Betriebsmittel ist eine Gruppe `<g id="…" data-type="…" data-code="…" data-uuid="…">`.
-  Typen: `UA`, `SS`, `TR`, `SK`, `BEIN`, `SKZ`, `VS`, `KUE`, `END`.
-- Verschachtelung: Stromkreis → Beine → Abschnitte; Anlage → Sammelschienen und Trafos. Ein Dreibein ist eine
-  Gruppe mit drei Bein-Gruppen, die einzeln geschaltet werden können.
-- Die Datei folgt der Figma-Ebenenstruktur: beliebig viele Netze `Netzkarte-…-SVG`, darin je Spannungsebene
-  eigene Kategorien (`Leitungen …`, `Werke_…`), dazu `Werke frame`, `Grossgeraete`, `Grenzen`, `trafo`,
-  `Legende` und `loose elements`. Container sind frei benennbar und beliebig tief verschachtelbar.
-- Jedes Objekt ist eine Gruppe mit einer id `_UUID`; die fachliche Kennung steht in `data-code`.
-  `data-parent="ELTERN-ID"` verknüpft einen Trafo mit seiner Anlage, `data-for` Beschriftungen und Werksrahmen.
-- 110 und 52 kV werden nur gezeichnet. Schatten gibt es nicht.
-- Leitungen kreuzen sich ohne Bogen; `Leitungen 380` liegt immer oben.
-- Hover über Leitung oder Abschnitt zeigt den Leitungsnamen direkt am Mauszeiger.
+Workbooks with the earlier German sheet names, column names and status words (`Massnahmen`, `Beginn`, `Ende`,
+`Stromkreis_ID`, …) can still be imported. The template and everything the program creates are in English.
+
+## Map format `gridplanner-svg/1`
+
+- Root element with `data-schema="gridplanner-svg/1"`, `viewBox`, `data-line-width`.
+- `<g id="highlights">` behind the network.
+- Every piece of equipment is a group `<g id="…" data-type="…" data-code="…" data-uuid="…">`.
+  Types: `UA`, `SS`, `TR`, `SK`, `BEIN`, `SKZ`, `VS`, `KUE`, `END`.
+- Nesting: circuit → legs → sections; station → busbars and transformers. A three-leg line is three independent
+  equipment groups side by side in one line container, each switched on its own.
+- The file follows the Figma layer structure: any number of networks `Network-Map-…-SVG`, each with categories per
+  voltage level (`Lines_…`, `Stations_…`), plus `Station frames`, `Large equipment`, `Boundaries`, `Transformers`,
+  `Legend` and `loose elements`. Containers can be named freely and nested to any depth.
+- Lines are structured like this:
+
+  ```text
+  Lines_380
+  └── LK1                 line container
+      ├── _equipment-ID   one equipment group with its vectors directly inside
+      └── _equipment-ID
+  ```
+
+- Every object is a group with an id `_UUID`; the technical code is in `data-code`.
+  `data-parent="PARENT-ID"` links a transformer to its station, `data-for` links labels and station frames.
+- 110 and 52 kV are drawn only. There are no shadows.
+- Lines cross without arcs; `Lines_380` is always on top.
+- Pointing at a line or section shows the line name right at the mouse pointer.
 
 ```sh
-.venv/bin/python -m outage_visualisation --figma alt.svg neu.svg   # Zeichnung in die Struktur umbauen
-.venv/bin/python -m outage_visualisation --figma-check neu.svg     # XML, Ebenenstruktur und ids prüfen
+.venv/bin/python -m outage_visualisation --figma old.svg new.svg   # rebuild a drawing into the structure
+.venv/bin/python -m outage_visualisation --figma-check new.svg     # check XML, layer structure and ids
 ```
 
-**Vollständiger Baum, Attributmatrix und Beispiele: [docs/SVG-KARTE.md](docs/SVG-KARTE.md).** Direkt ladbares
-Figma-Muster: [docs/figma-netzkarte.svg](docs/figma-netzkarte.svg). Die ergänzende
-[Musterkarte aller Betriebsmittel](docs/karten-vorlage.svg) enthält auch Dreibein, Kabelübergang und offenes Ende.
+**Complete tree, attribute matrix and examples: [docs/SVG-MAP.md](docs/SVG-MAP.md).** A Figma sample that loads
+directly: [docs/figma-network-map.svg](docs/figma-network-map.svg). The additional
+[map with all equipment](docs/map-template.svg) also contains a three-leg line, a cable transition and an open end.
 
-Beispiel: `beispiele/beispielnetz.svg`. `betriebsmittel-bibliothek.svg` zeigt alle Symbole und lässt sich als
-Karte laden.
+Example: `examples/example-network.svg`. `equipment-library.svg` shows all symbols and can be loaded as a map.
 
-## Aufbau
+## Layout of the repository
 
-| Ordner | Inhalt |
+| Folder | Content |
 |---|---|
-| `backend/` | Python (FastAPI, Paket `outage_visualisation`): Karte und Excel lesen, Planungsregeln, lokaler Server, Fenster, Tests |
-| `frontend/` | React und TypeScript (Vite): Oberfläche, Tests |
-| `beispiele/` | Beispielkarte und Beispielplan |
-| `release/` | Pakete bauen (`build.py`), festgeschriebene Versionen, Anleitung für Empfänger |
-| `.github/` | Prüfungen, Paketbau und Release auf GitHub |
-| `var/` | die zuletzt geladene Karte und der Plan, ältere Stände unter `history/` |
+| `backend/` | Python (FastAPI, package `outage_visualisation`): reading map and Excel, planning rules, local server, window, tests |
+| `frontend/` | React and TypeScript (Vite): interface, tests |
+| `examples/` | example map and example plan |
+| `release/` | building packages (`build.py`), pinned versions, instructions for recipients |
+| `.github/` | checks, package build and release on GitHub |
+| `var/` | the map and plan loaded last, older states under `history/` |
 
-## Entwickeln und prüfen
+## Developing and checking
 
 ```sh
 (cd backend && ../.venv/bin/python -m pytest -q)
 (cd frontend && npm test && npm run build)
-.venv/bin/python -m outage_visualisation --selftest   # mit --window auch das eigene Fenster (pywebview)
+.venv/bin/python -m outage_visualisation --selftest   # with --window also the own window (pywebview)
 
-# Oberfläche mit Live-Neuladen, in zwei Terminals
-./start.sh --dev                # Port 8000, ohne Sitzungsschlüssel
+# interface with live reload, in two terminals
+./start.sh --dev                # port 8000, without a session key
 (cd frontend && npm run dev)
 ```
 
-Der Modus `--dev` hat keinen Zugangsschutz; jeder Benutzer des Rechners erreicht ihn. Feste Versionen der
-Testwerkzeuge stehen in `release/constraints-test.txt`.
+The `--dev` mode has no access protection; every user of the computer can reach it. Pinned versions of the test tools
+are in `release/constraints-test.txt`.
 
-## Gestaltung
+## Design
 
-Farben, Schrift, Buttons und die gefederte Auswahlmarke folgen dem Designsystem „Matte Liquid UI“ von
-Rayan Property Services. Alle Farbwerte stehen in `frontend/src/styles.css`. Die Schrift Manrope liegt mit
-ihrer Lizenz (SIL Open Font License 1.1) in `frontend/src/assets/`.
+Colours, type, buttons and the sprung selection mark follow the "Matte Liquid UI" design system of
+Rayan Property Services. All colour values are in `frontend/src/styles.css`. The Manrope font is in
+`frontend/src/assets/` with its licence (SIL Open Font License 1.1).
 
-## Sicherheit und Grenzen
+## Security and limits
 
-- Alles bleibt auf dem Rechner. Der Server hört nur auf `127.0.0.1`; das Programm sperrt jede andere
-  Verbindung seines Python-Codes, und die Sicherheitsrichtlinie der Seite (CSP) erlaubt ihr nur das Programm
-  selbst. Was Browser oder WebView2 von sich aus im Hintergrund senden, steuert das Werkzeug nicht.
-- Zugang hat nur, wer die Startadresse bekommt: Ihr Schlüssel gilt einmal und wird gegen ein Cookie und ein
-  Sitzungstoken getauscht, das nur die Oberfläche selbst mitschickt. Unter Linux kann außerdem kein anderer
-  Benutzer des Rechners den Schlüssel einlösen. Meldet die Seite „Keine Verbindung zur Sitzung“, GridHorizon neu starten.
-- Gespeicherte Karten, Pläne und das Archiv `history/` sind unter Linux und macOS nur für das eigene
-  Benutzerkonto lesbar. Unter Windows gelten die Rechte des Ordners im Benutzerprofil.
-- Anfragen mit fremdem Hostnamen und ändernde Anfragen anderer Webseiten werden abgewiesen.
-- Karten und Pläne dürfen beliebig groß sein; das Programm setzt keine Größen- oder Zeilengrenzen. Grenzen setzen
-  nur Arbeitsspeicher und Geduld: Eine sehr große oder beschädigte Datei kann den Rechner stark belasten. Dann das
-  Programm beenden; vor dem Übernehmen wurde noch nichts geändert.
-- Von geladenen SVG-Dateien bleiben nur erlaubte Elemente und Attribute übrig (keine Skripte, keine externen
-  Verweise, auch nicht verschleiert). Namen, die mit `outage-visualisation-` beginnen, sind dem Programm
-  vorbehalten.
-- **Exportierte Excel-Dateien** behalten Formeln, externe Verweise und Datenverbindungen der importierten
-  Mappe, damit der Rückweg nach SharePoint funktioniert. Sie werden nicht bereinigt wie die Karte; Mappen aus
-  fremder Quelle entsprechend behandeln. Verbundene Zellen im Bereich der Datentabelle werden beim Speichern
-  aufgelöst, weil eine Excel-Tabelle keine enthalten kann.
-- **SVG- und PNG-Export** zeigen die Ansicht: Entfernte oder ausgeblendete Betriebsmittel sind nicht in der
-  Datei, blass dargestellte schon. Alle sichtbaren Betriebsmittel stehen mit Namen und Kennungen darin.
-- Jede importierte Datei bleibt unter `history/`, auch nach „Plan schließen“. Wer vertrauliche Stände
-  entfernen will, löscht sie dort selbst.
-- Für eine Person gedacht. SharePoint-Dateien werden lokal geprüft und bearbeitet; der Rückweg nach SharePoint erfolgt über den Excel-Export und manuellen Upload.
-- Aus OpenStreetMap abgeleitete Karten unterliegen der ODbL 1.0. Ihre Topologie ist ungeprüft.
+- Everything stays on the computer. The server listens on `127.0.0.1` only; the program blocks every other connection
+  of its Python code, and the security policy of the page (CSP) allows it the program itself only. What a browser or
+  WebView2 sends in the background of its own accord is not controlled by the tool.
+- Access is given only to whoever gets the start address: its key is valid once and is exchanged for a cookie and a
+  session token that only the interface itself sends. On Linux, no other user of the computer can redeem the key
+  either. If the page reports "No connection to the session", restart GridHorizon.
+- Stored maps, plans and the `history/` archive are readable on Linux and macOS by your own user account only. On
+  Windows the permissions of the folder in the user profile apply.
+- Requests with a foreign host name and changing requests from other websites are refused.
+- Maps and plans may be of any size; the program sets no size or row limits. Only memory and patience set limits: a
+  very large or damaged file can put a heavy load on the computer. Quit the program then; nothing has been changed
+  before applying.
+- Of loaded SVG files only permitted elements and attributes remain (no scripts, no external references, not even
+  disguised ones). Names that begin with `outage-visualisation-` are reserved for the program.
+- **Exported Excel files** keep formulas, external references and data connections of the imported workbook so that the
+  way back to SharePoint works. They are not cleaned like the map; treat workbooks from a foreign source accordingly.
+  Merged cells in the range of the data table are unmerged when saving, because an Excel table cannot contain any.
+- **SVG and PNG export** show the view: removed or hidden equipment is not in the file, faded equipment is. All visible
+  equipment is in it with names and codes.
+- Every imported file stays under `history/`, even after "Close plan". Whoever wants to remove confidential states
+  deletes them there.
+- Meant for one person. SharePoint files are checked and edited locally; the way back to SharePoint is the Excel export
+  and a manual upload.
+- Maps derived from OpenStreetMap are subject to the ODbL 1.0. Their topology is unchecked.

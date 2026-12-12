@@ -40,11 +40,11 @@ describe('time axis', () => {
 
   it('picks marks that fit the width', () => {
     const month = axisRange('2027-03-01', '2027-03-30', [0, 1]);
-    expect(ticks(month, 600)[0].label).toBe('KW 9 · 01.03.');
-    expect(ticks(month, 300)[0].label).toBe('KW 9');
-    expect(ticks(month, 2000)[0].label).toBe('Mo 01.03.');
-    expect(ticks(axisRange('2027-03-01', '2027-03-01', [0, 1]), 600).map((t) => t.label).slice(0, 2)).toEqual(['Mo 01.03.', '03:00']);
-    expect(ticks(axisRange('2027-01-01', '2027-12-31', [0, 1]), 500).map((t) => t.label).slice(0, 2)).toEqual(['Jan 27', 'Mär 27']);
+    expect(ticks(month, 600)[0].label).toBe('Week 9 · 01.03.');
+    expect(ticks(month, 300)[0].label).toBe('Week 9');
+    expect(ticks(month, 2000)[0].label).toBe('Mon 01.03.');
+    expect(ticks(axisRange('2027-03-01', '2027-03-01', [0, 1]), 600).map((t) => t.label).slice(0, 2)).toEqual(['Mon 01.03.', '03:00']);
+    expect(ticks(axisRange('2027-01-01', '2027-12-31', [0, 1]), 500).map((t) => t.label).slice(0, 2)).toEqual(['Jan 27', 'Mar 27']);
     for (const t of ticks(month, 900)) expect(t.at).toBeGreaterThanOrEqual(month[0]);
   });
 
@@ -62,7 +62,7 @@ describe('filter of the name column', () => {
     ({ ...measure(id, '2027-03-01T07:00:00+01:00', null), type: id.split('-')[0] as Measure['type'], targets: targets.map((element_id) => ({ element_id, row: 2 })) });
   const elements = new Map([
     ['SK-1', { id: 'SK-1', code: 'SK-380-1', name: 'Nordhafen – Weidenfeld 1' }],
-    ['TR-2', { id: 'TR-2', code: 'TR-2', name: 'Steinbrück · Transformator' }],
+    ['TR-2', { id: 'TR-2', code: 'TR-2', name: "Steinbrück · Transformer" }],
   ] as unknown as [string, Equipment][]);
   const texts = nameTexts(plan(on('FS-2027-001', 'SK-1'), on('FS-2027-002', 'TR-2'), on('IBN-7', 'SK-1', 'TR-2'), on('FS-9', 'weg')), elements);
   const found = (query: string) => texts.map((text, i) => (matchName(text, query) ? i : -1)).filter((i) => i >= 0);

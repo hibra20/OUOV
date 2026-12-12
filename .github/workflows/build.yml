@@ -12,7 +12,7 @@ on:
       digests:
         description: One line "sha256  file name" for every package built
         value: |
-          ${{ jobs.package.outputs.quellcode }}
+          ${{ jobs.package.outputs.source }}
           ${{ jobs.package.outputs.python }}
           ${{ jobs.package.outputs.windows-browser }}
           ${{ jobs.package.outputs.windows-setup }}
@@ -97,7 +97,7 @@ jobs:
   package:
     needs: [test, audit]
     outputs: # one name per matrix leg, so that no leg overwrites another
-      quellcode: ${{ steps.digest.outputs.quellcode }}
+      source: ${{ steps.digest.outputs.source }}
       python: ${{ steps.digest.outputs.python }}
       windows-browser: ${{ steps.digest.outputs.windows-browser }}
       windows-setup: ${{ steps.digest.outputs.windows-setup }}
@@ -108,7 +108,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: ubuntu-24.04, what: source, name: quellcode }
+          - { os: ubuntu-24.04, what: source, name: source }
           - { os: ubuntu-24.04, what: python, name: python }
           - { os: windows-2025, what: windows-browser, name: windows-browser }
           - { os: windows-2025, what: desktop, name: windows-setup, install: "./backend[desktop]" }
@@ -192,4 +192,4 @@ jobs:
         shell: pwsh
         run: |
           Expand-Archive (Get-Item GridHorizon-*-python.zip) -DestinationPath .
-          .\GridHorizon\Starten.cmd --selftest
+          .\GridHorizon\Start.cmd --selftest

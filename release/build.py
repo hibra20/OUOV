@@ -57,7 +57,7 @@ def version(wanted: str | None) -> str:
     if wanted:
         wanted = wanted.removeprefix("v")
         if not re.fullmatch(r"\d+\.\d+\.\d+(?:[.-]?[0-9A-Za-z])*", wanted):
-            raise SystemExit(f"Keine Versionsnummer: {wanted!r} (erwartet z. B. 1.2.0)")
+            raise SystemExit(f"Not a version number: {wanted!r} (expected e.g. 1.2.0)")
         text = re.sub(r'__version__ = "[^"]*"', f'__version__ = "{wanted}"', text)
         VERSION_FILE.write_text(text, encoding="utf-8", newline="\n")
     return re.search(r'__version__ = "([^"]*)"', text).group(1)
@@ -86,14 +86,14 @@ def tracked(folder: Path) -> list[Path]:
 
 def extras(bundle: Path, start: str, windows: bool) -> None:
     # examples are what the repository holds: never a workbook somebody tried out there
-    for path in tracked(ROOT / "beispiele"):
-        target = bundle / "beispiele" / path.relative_to(ROOT / "beispiele")
+    for path in tracked(ROOT / "examples"):
+        target = bundle / "examples" / path.relative_to(ROOT / "examples")
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(path, target)
     shutil.copy(ROOT / "LICENSE", bundle / "LICENSE.txt")
     shutil.copy(ROOT / "frontend" / "src" / "assets" / "Manrope-LICENSE.txt", bundle / "Manrope-LICENSE.txt")
-    guide = (ROOT / "release" / "LIESMICH.txt").read_text(encoding="utf-8")
-    text(bundle / "LIESMICH.txt", guide.replace("{START}", start), windows)
+    guide = (ROOT / "release" / "README.txt").read_text(encoding="utf-8")
+    text(bundle / "README.txt", guide.replace("{START}", start), windows)
 
 
 def runtime_requirements() -> list[str]:
@@ -121,21 +121,21 @@ def source(release: str) -> Path:
     """The files under version control, as they are now (with the version written into them)."""
     listed = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, check=True, capture_output=True).stdout
     DIST.mkdir(parents=True, exist_ok=True)
-    target = DIST / f"{NAME}-{release}-quellcode.zip"
+    target = DIST / f"{NAME}-{release}-source.zip"
     with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as archive:
         for name in filter(None, listed.decode("utf-8").split("\0")):
             if (ROOT / name).is_file():
                 archive.write(ROOT / name, f"{NAME}-{release}/{name}")
-    print(f"Fertig: {target}")
+    print(f"Done: {target}")
     return target
 
 
 START_SH = """#!/bin/sh
-# Beim ersten Start werden eine virtuelle Umgebung angelegt und die Abhängigkeiten
-# mit pip installiert. Danach startet das Werkzeug im Browser.
+# The first start creates a virtual environment and installs the dependencies
+# with pip. After that the tool starts in the browser.
 set -e
 cd "$(dirname "$0")"
-if [ ! -f .venv/bereit ]; then
+if [ ! -f .venv/ready ]; then
   PY=""
   for p in python3.14 python3.13 python3.12 python3; do
     if "$p" -c 'import sys; sys.exit(not (3, 12) <= sys.version_info[:2] <= (3, 14))' 2>/dev/null; then
@@ -143,12 +143,12 @@ if [ ! -f .venv/bereit ]; then
       break
     fi
   done
-  [ -n "$PY" ] || { echo "Python 3.12 bis 3.14 wird gebraucht (python.org)."; exit 1; }
-  echo "Erste Einrichtung: virtuelle Umgebung und Python-Abhängigkeiten installieren …"
+  [ -n "$PY" ] || { echo "Python 3.12 to 3.14 is required (python.org)."; exit 1; }
+  echo "First setup: installing the virtual environment and Python dependencies …"
   rm -rf .venv
   "$PY" -m venv .venv
   .venv/bin/python -m pip install -r requirements.txt
-  : > .venv/bereit
+  : > .venv/ready
 fi
 PYTHONPATH=backend exec .venv/bin/python -m outage_visualisation --browser "$@"
 """
@@ -158,23 +158,23 @@ title GridHorizon
 cd /d "%~dp0"
 rem search for py and python only in PATH, not in the folder of this file
 set "NoDefaultCurrentDirectoryInExePath=1"
-if exist ".venv\\bereit" goto start
+if exist ".venv\\ready" goto start
 set "PY="
 for %%v in (3.14 3.13 3.12) do if not defined PY py -%%v -c "" >nul 2>&1 && set "PY=py -%%v"
 if not defined PY python -c "import sys; sys.exit(not (3, 12) <= sys.version_info[:2] <= (3, 14))" >nul 2>&1 && set "PY=python"
 if not defined PY goto missing
-echo Erste Einrichtung: virtuelle Umgebung und Python-Abhaengigkeiten installieren ...
+echo First setup: installing the virtual environment and Python dependencies ...
 if exist .venv rmdir /s /q .venv
 %PY% -m venv .venv || goto failed
 .venv\\Scripts\\python.exe -m pip install -r requirements.txt || goto failed
-type nul > .venv\\bereit
+type nul > .venv\\ready
 :start
 set "PYTHONPATH=%~dp0backend"
 .venv\\Scripts\\python.exe -m outage_visualisation --browser %*
 if errorlevel 1 goto failed
 exit /b 0
 :missing
-echo Python 3.12 bis 3.14 wird gebraucht (python.org).
+echo Python 3.12 to 3.14 is required (python.org).
 :failed
 pause
 exit /b 1
@@ -189,23 +189,23 @@ def python_package(release: str) -> Path:
     shutil.copytree(WEB, bundle / "frontend" / "dist")
     requirements = bundle / "requirements.txt"
     text(requirements, "\n".join(runtime_requirements()) + "\n", windows=False)
-    text(bundle / "Starten.cmd", START_CMD, windows=True)
+    text(bundle / "Start.cmd", START_CMD, windows=True)
     for name, content in (("start.sh", START_SH),
-                          ("Starten.command", '#!/bin/sh\nexec "$(dirname "$0")/start.sh" "$@"\n')):
+                          ("Start.command", '#!/bin/sh\nexec "$(dirname "$0")/start.sh" "$@"\n')):
         text(bundle / name, content, windows=False)
         (bundle / name).chmod(0o755)
-    extras(bundle, "Python 3.12 bis 3.14 muss installiert sein. ZIP vollständig entpacken, dann\n"
-                   "Windows: Starten.cmd   Mac: Starten.command   Linux: ./start.sh\n"
-                   "Beim ersten Start wird .venv angelegt und pip installiert die Abhängigkeiten aus\n"
-                   "requirements.txt. Dafür ist Internetzugang oder ein konfigurierter Paketserver nötig.\n"
-                   "Danach öffnet sich die Anwendung im Browser. Node.js wird nicht benötigt.", windows=False)
+    extras(bundle, "Python 3.12 to 3.14 must be installed. Unpack the whole ZIP, then\n"
+                   "Windows: Start.cmd   Mac: Start.command   Linux: ./start.sh\n"
+                   "The first start creates .venv and pip installs the dependencies from\n"
+                   "requirements.txt. That needs internet access or a configured package server.\n"
+                   "Then the application opens in the browser. Node.js is not needed.", windows=False)
     return zipped(bundle, f"{NAME}-{release}-python")
 
 
 def windows_browser(release: str) -> Path:
     """No program of our own: python.exe as published, our code next to it."""
     if sys.platform != "win32" or sys.version_info[:2] != tuple(map(int, EMBED_VERSION.split(".")[:2])):
-        raise SystemExit(f"windows-browser wird unter Windows mit Python {EMBED_VERSION[:4]} gebaut.")
+        raise SystemExit(f"windows-browser is built on Windows with Python {EMBED_VERSION[:4]}.")
     archive = BUILD / "cache" / f"python-{EMBED_VERSION}-embed-amd64.zip"
     if not archive.exists():
         archive.parent.mkdir(parents=True, exist_ok=True)
@@ -213,7 +213,7 @@ def windows_browser(release: str) -> Path:
     found = hashlib.sha256(archive.read_bytes()).hexdigest()
     if found != EMBED_SHA256:
         archive.unlink()
-        raise SystemExit(f"Prüfsumme von {archive.name} stimmt nicht: {found}")
+        raise SystemExit(f"Checksum of {archive.name} does not match: {found}")
     bundle = fresh(BUILD / "windows-browser") / NAME
     with zipfile.ZipFile(archive) as source:
         source.extractall(bundle / "python")
@@ -225,10 +225,10 @@ def windows_browser(release: str) -> Path:
     # the embeddable Python looks only where this file says
     paths = next((bundle / "python").glob("python*._pth"))
     text(paths, paths.read_text(encoding="utf-8").rstrip() + "\n..\\app\n", windows=True)
-    text(bundle / "Starten.cmd", f'@echo off\ntitle {NAME}\n"%~dp0python\\python.exe" -m outage_visualisation --browser\n'
+    text(bundle / "Start.cmd", f'@echo off\ntitle {NAME}\n"%~dp0python\\python.exe" -m outage_visualisation --browser\n'
                                  "if errorlevel 1 pause\n", windows=True)
-    extras(bundle, "ZIP vollständig entpacken, dann Doppelklick auf  Starten.cmd\n"
-                   "Zu installieren ist nichts, Administratorrechte werden nicht gebraucht.", windows=True)
+    extras(bundle, "Unpack the whole ZIP, then double-click  Start.cmd\n"
+                   "Nothing has to be installed and no administrator rights are needed.", windows=True)
     run(bundle / "python" / "python.exe", "-m", "outage_visualisation", "--selftest", timeout=180)
     # compiled once here, so that the first start on the user's machine is quick
     run(bundle / "python" / "python.exe", "-m", "compileall", "-q", app, timeout=600)
@@ -252,8 +252,8 @@ def desktop(release: str) -> Path:
         text(bundle / f"{NAME}.exe.config",
              '<?xml version="1.0" encoding="utf-8"?>\n<configuration>\n  <runtime>\n'
              '    <loadFromRemoteSources enabled="true"/>\n  </runtime>\n</configuration>\n', windows=True)
-        extras(bundle, f'Setup ausführen, danach "{NAME}" im Startmenü. Installiert wird nur für den\n'
-                       "angemeldeten Benutzer, ohne Administratorrechte. Entfernen: Einstellungen, Apps.",
+        extras(bundle, f'Run the setup, then open "{NAME}" from the Start menu. It is installed for the\n'
+                       "signed-in user only, without administrator rights. Remove it under Settings, Apps.",
                windows=True)
         selftest(bundle / f"{NAME}.exe")
         return setup(bundle, release)
@@ -261,23 +261,23 @@ def desktop(release: str) -> Path:
         bundle = work / NAME
         bundle.mkdir()
         shutil.move(work / "dist" / f"{NAME}.app", bundle / f"{NAME}.app")
-        extras(bundle, f'{NAME}.app auf "Applications" ziehen und dort starten.', windows=False)
+        extras(bundle, f'Drag {NAME}.app onto "Applications" and start it there.', windows=False)
         selftest(bundle / f"{NAME}.app" / "Contents" / "MacOS" / NAME)
         return disk_image(bundle, f"{NAME}-{release}-macos-{'arm64' if platform.machine() == 'arm64' else 'x64'}")
     bundle = work / "dist" / NAME
-    extras(bundle, f'sudo apt install ./{NAME}-{release}-linux-amd64.deb, danach "{NAME}" im\n'
-                   "Anwendungsmenü. Das Werkzeug öffnet sich im Browser; wer das Terminalfenster schließt,\n"
-                   "beendet es.", windows=False)
+    extras(bundle, f'sudo apt install ./{NAME}-{release}-linux-amd64.deb, then open "{NAME}" from the\n'
+                   "application menu. The tool opens in the browser; closing the terminal window\n"
+                   "quits it.", windows=False)
     selftest(bundle / NAME, window=False)
     return debian_package(bundle, release)
 
 
 def selftest(program: Path, window: bool = True) -> None:
-    with tempfile.TemporaryDirectory(prefix="gridhorizon-protokoll-") as folder:
+    with tempfile.TemporaryDirectory(prefix="gridhorizon-log-") as folder:
         try:
             run(program, "--selftest", "--workspace", folder, *(["--window"] if window else []), timeout=180)
         except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
-            log = Path(folder) / "protokoll.txt"  # a window program has no console
+            log = Path(folder) / "log.txt"  # a window program has no console
             if log.exists():
                 print(log.read_text(encoding="utf-8", errors="replace"), flush=True)
             raise
@@ -297,7 +297,7 @@ def inno_setup() -> str:
             candidate = folder / "Inno Setup 6" / "ISCC.exe"
             found = str(candidate) if candidate.exists() else None
     if not found:
-        raise SystemExit("Inno Setup 6 fehlt (https://jrsoftware.org/isdl.php).")
+        raise SystemExit("Inno Setup 6 is missing (https://jrsoftware.org/isdl.php).")
     return found
 
 
@@ -314,7 +314,7 @@ def setup(bundle: Path, release: str) -> Path:
         run(target, *quiet, "/CURRENTUSER", f"/DIR={installed}", timeout=300)
         selftest(installed / f"{NAME}.exe")
         run(installed / "unins000.exe", *quiet, timeout=300)
-    print(f"Fertig: {target}")
+    print(f"Done: {target}")
     return target
 
 
@@ -333,7 +333,7 @@ def disk_image(bundle: Path, name: str) -> Path:
         finally:
             run("hdiutil", "detach", mounted, "-force")
         selftest(installed / "Contents" / "MacOS" / NAME)
-    print(f"Fertig: {target}")
+    print(f"Done: {target}")
     return target
 
 
@@ -369,7 +369,7 @@ def debian_package(bundle: Path, release: str) -> Path:
         run("sudo", "apt-get", "install", "-y", target.resolve(), timeout=600)
         selftest(Path("/usr/bin") / NAME.lower(), window=False)
         run("sudo", "apt-get", "remove", "-y", NAME.lower(), timeout=600)
-    print(f"Fertig: {target}")
+    print(f"Done: {target}")
     return target
 
 
@@ -381,7 +381,7 @@ def zipped(bundle: Path, name: str) -> Path:
         run("ditto", "-c", "-k", "--sequesterRsrc", "--keepParent", bundle, target)
     else:
         shutil.make_archive(str(target.with_suffix("")), "zip", bundle.parent, bundle.name)
-    print(f"Fertig: {target}")
+    print(f"Done: {target}")
     return target
 
 
@@ -391,7 +391,7 @@ def main() -> None:
     parser.add_argument("--version", help="release number; default: the one in the sources")
     args = parser.parse_args()
     if args.what != "source" and not (WEB / "index.html").exists():
-        raise SystemExit("Zuerst die Oberfläche bauen: cd frontend && npm ci && npm run build")
+        raise SystemExit("Build the interface first: cd frontend && npm ci && npm run build")
     build = {"source": source, "python": python_package, "windows-browser": windows_browser, "desktop": desktop}
     build[args.what](version(args.version))
 

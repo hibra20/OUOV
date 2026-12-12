@@ -65,12 +65,12 @@ def combined(graph: dict, data: bytes, index: MapIndex, issues: list[Issue]) -> 
                 title = next((t for k, t in zip(COLUMNS[1:3], AGREED.values()) if header == k), None)
                 if value.strip() and (title or header not in COLUMNS):
                     item["attributes"][title or header] = value
-            item["attributes"]["Zeilen"] = str(number)
+            item["attributes"]["Rows"] = str(number)
         else:
-            item["attributes"]["Zeilen"] += f", {number}"
+            item["attributes"]["Rows"] += f", {number}"
         for message in about.get((table["name"], number), []):
             item["state"] = "problem"
-            item["problems"].append(f"Zeile {number}: {message}")
+            item["problems"].append(f"Row {number}: {message}")
 
     named = lambda spellings: {_key(n) for n in spellings}
     projects = [t for t in tables if _key(t["name"]) in named(_PROJECT_SHEETS)]
@@ -87,15 +87,15 @@ def combined(graph: dict, data: bytes, index: MapIndex, issues: list[Issue]) -> 
         for number, cells, values in rows(table, MEASURE_COLUMNS):
             identifier = values.get("id")
             key = f"plan:m:{identifier}" if identifier else f"plan:row:{table['name']}:{number}"
-            kind = _TYPES.get(values.get("type", "").casefold(), "MASSNAHME")
-            item = node(key, type=kind, code=identifier or f"Zeile {number}", sheet=table["name"], row=number)
+            kind = _TYPES.get(values.get("type", "").casefold(), "MEASURE")
+            item = node(key, type=kind, code=identifier or f"Row {number}", sheet=table["name"], row=number)
             described(item, table, number, cells)
             target(key, values, "betrifft")
             project = values.get("project")
             if project:
                 known = f"plan:p:{project}"
                 join(key, known if known in nodes
-                     else missing(project, f"Projekt {project!r} steht nicht im Blatt Projekte."), "projekt")
+                     else missing(project, f"Project {project!r} is not listed in the Projects sheet."), "projekt")
     for table in links:
         for number, cells, values in rows(table, LINK_COLUMNS):
             project = values.get("project")
@@ -103,7 +103,7 @@ def combined(graph: dict, data: bytes, index: MapIndex, issues: list[Issue]) -> 
                 continue
             known = f"plan:p:{project}"
             if known not in nodes:
-                known = missing(project, f"Projekt {project!r} steht nicht im Blatt Projekte.")
+                known = missing(project, f"Project {project!r} is not listed in the Projects sheet.")
             target(known, values, "umfasst")
     return {**graph, "nodes": list(nodes.values()), "edges": [*graph["edges"], *edges.values()],
             "problems": [*graph["problems"], *(i.model_dump() for i in issues)]}

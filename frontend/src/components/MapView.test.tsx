@@ -9,7 +9,7 @@ const item = (id: string, type: string, name: string, parent: string | null = nu
   id, type, code: id, name, parent, circuit: 'line', voltage: 380, operator: null, conductor: null,
   stations: [], uuid: null, drawn: true,
 });
-const elements = new Map([item('line', 'SK', 'Nordhafen – Weidenfeld'), item('part', 'SKZ', 'Abschnitt', 'line')].map((e) => [e.id, e]));
+const elements = new Map([item('line', 'SK', 'Nordhafen – Weidenfeld'), item('part', 'SKZ', "Section", 'line')].map((e) => [e.id, e]));
 const map: MapData = { title: 'Testkarte', schema_id: 'gridplanner-svg/1', revision: null, line_width: 3,
   elements: [...elements.values()], svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 200"><g id="line" data-type="SK" data-code="line"><g id="part" data-type="SKZ" data-code="part"><path d="M10 50 L300 50" stroke="#D62027" stroke-width="3"/></g></g></svg>' };
 const drawing = { ghost: false, manuallyHidden: [], filtered: [], stationNames: true, lineNames: true };

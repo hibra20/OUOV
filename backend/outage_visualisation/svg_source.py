@@ -61,19 +61,19 @@ def read(data: bytes) -> Optional[Node]:
 
 
 _REASONS = (
-    ("mismatched tag", "Start- und End-Tag passen nicht zusammen"),
-    ("not well-formed", "ungültiges Zeichen oder unvollständiges Element"),
-    ("unclosed token", "ein Element oder Text ist nicht abgeschlossen"),
-    ("no element found", "die Datei bricht vorzeitig ab"),
-    ("duplicate attribute", "ein Attribut steht zweimal am selben Element"),
-    ("unbound prefix", "ein Präfix ohne Namensraum (xmlns:…)"),
-    ("junk after document element", "hinter dem Ende des SVG steht noch Inhalt"),
-    ("undefined entity", "eine unbekannte Entity (&…;), z. B. &nbsp;"),
-    ("syntax error", "das ist kein XML"),
+    ("mismatched tag", "start and end tag do not match"),
+    ("not well-formed", "invalid character or incomplete element"),
+    ("unclosed token", "an element or text is not closed"),
+    ("no element found", "the file ends early"),
+    ("duplicate attribute", "an attribute appears twice on the same element"),
+    ("unbound prefix", "a prefix without a namespace (xmlns:…)"),
+    ("junk after document element", "there is content after the end of the SVG"),
+    ("undefined entity", "an unknown entity (&…;), e.g. &nbsp;"),
+    ("syntax error", "this is not XML"),
 )
-_BINARY = ((b"\x89PNG", "ein PNG-Bild"), (b"%PDF", "eine PDF-Datei"), (b"\xff\xd8\xff", "ein JPEG-Bild"),
-           (b"PK\x03\x04", "ein ZIP-Archiv"), (b"\x1f\x8b", "eine komprimierte SVGZ-Datei"))
-_EXPORT = "Die Karte im Zeichenprogramm als normales, unkomprimiertes SVG exportieren."
+_BINARY = ((b"\x89PNG", "a PNG image"), (b"%PDF", "a PDF file"), (b"\xff\xd8\xff", "a JPEG image"),
+           (b"PK\x03\x04", "a ZIP archive"), (b"\x1f\x8b", "a compressed SVGZ file"))
+_EXPORT = "Export the map from the drawing program as a normal, uncompressed SVG."
 
 
 @dataclass
@@ -88,27 +88,27 @@ class Unreadable:
 def why_unreadable(data: bytes, error: Exception) -> Unreadable:
     """What keeps a file from being read as XML."""
     if not data.strip():
-        return Unreadable("sie ist leer", found=f"{len(data)} Bytes")
+        return Unreadable("it is empty", found=f"{len(data)} bytes")
     for start, what in _BINARY:
         if data.startswith(start):
-            return Unreadable(f"es ist {what}", found=what)
+            return Unreadable(f"it is {what}", found=what)
     name = type(error).__name__
     if "Forbidden" in name:
-        return Unreadable("sie definiert eigene XML-Entities (<!ENTITY …>), das ist nicht erlaubt",
-                          found="<!DOCTYPE … <!ENTITY …>", fix="Den DOCTYPE-Block am Anfang der Datei entfernen.")
+        return Unreadable("it defines its own XML entities (<!ENTITY …>), which is not allowed",
+                          found="<!DOCTYPE … <!ENTITY …>", fix="Remove the DOCTYPE block at the start of the file.")
     position = getattr(error, "position", None)
     if position is None:
         return Unreadable(f"{name}: {error}")
     line, column = position[0], position[1] + 1
     text = str(error)
-    reason = next((german for english, german in _REASONS if english in text), text.split(":")[0])
+    reason = next((words for parser, words in _REASONS if parser in text), text.split(":")[0])
     lines = data.decode("utf-8", "replace").splitlines()
     found = None
     if 0 < line <= len(lines):
         whole = lines[line - 1]
         begin = max(0, column - 80)  # a window around the place; map files have very long lines
         found = ("…" if begin else "") + whole[begin:column + 80].strip() + ("…" if len(whole) > column + 80 else "")
-    return Unreadable(reason, line, column, found, fix=f"Zeile {line} im Texteditor korrigieren oder neu exportieren.")
+    return Unreadable(reason, line, column, found, fix=f"Correct line {line} in a text editor or export again.")
 
 
 def short(tag: str) -> str:

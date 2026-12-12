@@ -46,8 +46,8 @@ def test_confirmed_changes_roundtrip_restart_and_preserve_original_cells(tmp_pat
     extra['A1'] = '=SUM(1,2)'
     extra['A2'] = 'Unverändert'
     extra['A2'].font = Font(bold=True, color='123456')
-    book['Massnahmen']['M1'] = 'Zusatzdaten'
-    book['Massnahmen']['M2'] = '=SUM(2,3)'
+    book['Measures']['M1'] = 'Zusatzdaten'
+    book['Measures']['M2'] = '=SUM(2,3)'
     source = io.BytesIO(); book.save(source)
     assert upload(client, '/api/plan', 'quelle.xlsx', source.getvalue()).status_code == 200
     before, meeting = start(client)
@@ -70,9 +70,9 @@ def test_confirmed_changes_roundtrip_restart_and_preserve_original_cells(tmp_pat
     output = load_workbook(io.BytesIO(exported), data_only=False)
     assert output['Eigene Auswertung']['A1'].value == '=SUM(1,2)'
     assert copy(output['Eigene Auswertung']['A2'].font) == copy(book['Eigene Auswertung']['A2'].font)
-    assert output['Massnahmen']['M2'].value == '=SUM(2,3)'
+    assert output['Measures']['M2'].value == '=SUM(2,3)'
     assert {'MYOP Discussion History', 'MYOP Meeting Summary', 'MYOP Meetings'}.issubset(output.sheetnames)
-    assert '03.03.2027' in next(c.value for c in output['Massnahmen'][2] if c.column > 13 and isinstance(c.value, str) and 'Anna Beispiel:' in c.value)
+    assert '03.03.2027' in next(c.value for c in output['Measures'][2] if c.column > 13 and isinstance(c.value, str) and 'Anna Beispiel:' in c.value)
     # Both original dates and the append-only event list survive every export/import.
     restored = upload(client, '/api/plan', 'myop.xlsx', exported)
     assert restored.status_code == 200, restored.text
@@ -191,14 +191,14 @@ def test_unchanged_excel_formula_results_survive_myop_saves(tmp_path):
                 value = ET.tostring(tree)
             result.writestr(item, value)
     source = buffer.getvalue()
-    before = load_workbook(io.BytesIO(source), data_only=True)['Massnahmen']['E2'].value
+    before = load_workbook(io.BytesIO(source), data_only=True)['Measures']['E2'].value
     assert upload(client, '/api/plan', 'formel.xlsx', source).status_code == 200
     plan, meeting = start(client)
     m = next(m for m in plan['measures'] if m['type'] == 'FS')
     assert post(client, meeting, [change(m)]).status_code == 200
     exported = client.get('/api/plan.xlsx').content
-    assert load_workbook(io.BytesIO(exported), data_only=False)['Massnahmen']['E2'].value == '=DATE(2027,3,8)+7/24'
-    assert load_workbook(io.BytesIO(exported), data_only=True)['Massnahmen']['E2'].value == before
+    assert load_workbook(io.BytesIO(exported), data_only=False)['Measures']['E2'].value == '=DATE(2027,3,8)+7/24'
+    assert load_workbook(io.BytesIO(exported), data_only=True)['Measures']['E2'].value == before
     expected = client.get('/api/plan').json()
     restored = upload(client, '/api/plan', 'formel-myop.xlsx', exported)
     assert restored.status_code == 200

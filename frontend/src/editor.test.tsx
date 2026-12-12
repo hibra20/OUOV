@@ -27,8 +27,8 @@ const press = (element: Element, key: string) => act(async () => { element.dispa
 
 const view: EditorView = {
   filename: 'p.xlsx', version: 7, meeting: null, issues: [],
-  sheets: [{ name: 'Massnahmen', kind: 'measures', measures: true,
-    columns: [{ key: 'c0', title: 'Massnahme_ID' }, { key: 'c4', title: 'Beginn' }, { key: 'myop_start', title: 'Besprochen Beginn' }, { key: 'c9', title: 'Grund' }],
+  sheets: [{ name: 'Measures', kind: 'measures', measures: true,
+    columns: [{ key: 'c0', title: 'Measure_ID' }, { key: 'c4', title: 'Start' }, { key: 'myop_start', title: 'Discussed Start' }, { key: 'c9', title: "Reason" }],
     rows: [[2, ['FS-1', '01.03.2027 07:00', '', 'alt'], { '1': 'Der gemeldete Termin bleibt stehen.' }], [3, ['FS-2', '02.03.2027 07:00', '', ''], {}]] }],
 };
 const cell = (row: number, column: number) => host.querySelector<HTMLElement>(`.sheet-row[data-row="${row}"] [data-column="${column}"]`)!;
@@ -51,17 +51,17 @@ describe('the plan as a table that can be edited', () => {
     const edit = vi.spyOn(api, 'editPlan').mockResolvedValue({ saved: true, plan: { filename: 'p.xlsx' } as Plan, added_rows: [] });
     const saved = vi.fn();
     await render(<Editor saved={saved} />);
-    await change(2, 3, 'neu');
+    await change(2, 3, 'new');
     await change(2, 2, '05.03.2027 07:00');
-    expect(cell(2, 3).textContent).toBe('neu');
+    expect(cell(2, 3).textContent).toBe('new');
     expect(cell(2, 3).classList.contains('changed')).toBe(true);
-    expect(host.querySelector('.edit-bar')!.textContent).toContain('2 Änderungen');
-    await type(host.querySelector<HTMLInputElement>('input[aria-label="Bearbeiter"]')!, 'Kim');
-    await click(button('Prüfen & übernehmen'));
+    expect(host.querySelector('.edit-bar')!.textContent).toContain("2 changes");
+    await type(host.querySelector<HTMLInputElement>("input[aria-label=\"Modified by\"]")!, 'Kim');
+    await click(button("Validate & apply"));
     expect(edit).toHaveBeenCalledWith({ version: 7, modified_by: 'Kim', comment: '', added: [], deleted: [],
-      cells: [{ sheet: 'Massnahmen', row: 2, key: 'c9', value: 'neu' }, { sheet: 'Massnahmen', row: 2, key: 'myop_start', value: '05.03.2027 07:00' }] });
+      cells: [{ sheet: 'Measures', row: 2, key: 'c9', value: 'new' }, { sheet: 'Measures', row: 2, key: 'myop_start', value: '05.03.2027 07:00' }] });
     expect(saved).toHaveBeenCalled();
-    expect(host.querySelector('.edit-bar')!.textContent).not.toContain('Änderungen');
+    expect(host.querySelector('.edit-bar')!.textContent).not.toContain("changes");
   });
 
   it('keeps row number and name in view while scrolling sideways', async () => {
@@ -95,12 +95,12 @@ describe('the plan as a table that can be edited', () => {
     it('keeps the input open while scrolling and takes the text over once its row is gone', async () => {
       await render(<Editor />);
       await click(cell(3, 3));
-      await type(editing(), 'neu');
+      await type(editing(), 'new');
       await scrollTo(28); // as the browser does to bring the next input into view
-      expect(editing().value).toBe('neu');
+      expect(editing().value).toBe('new');
       await scrollTo(30 * 28);
       expect(editing()).toBeNull();
-      expect(host.querySelector('.edit-bar')!.textContent).toContain('1 Änderung');
+      expect(host.querySelector('.edit-bar')!.textContent).toContain("1 change");
     });
   });
 
@@ -112,7 +112,7 @@ describe('the plan as a table that can be edited', () => {
       rows: Array.from({ length: 12 }, (_, i) => [i + 2, [`FS-${i}`, '', '', ''], {}] as EditorView['sheets'][number]['rows'][number]) }] });
     vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(468);
     await render(<Editor />);
-    await click(button('Zeile hinzufügen'));
+    await click(button("Add row"));
     expect(host.querySelector<HTMLElement>('.sheet-window')!.style.transform).toBe('translateY(0px)');
   });
 
@@ -120,9 +120,9 @@ describe('the plan as a table that can be edited', () => {
     await render(<Editor />);
     await click(cell(2, 0));
     await press(editing(), 'Tab'); // the reported start after it stays as it is
-    expect(editing().getAttribute('aria-label')).toBe('Besprochen Beginn, Zeile 2');
+    expect(editing().getAttribute('aria-label')).toBe("Discussed Start, row 2");
     await act(async () => { editing().dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true })); });
-    expect(editing().getAttribute('aria-label')).toBe('Massnahme_ID, Zeile 2');
+    expect(editing().getAttribute('aria-label')).toBe("Measure_ID, row 2");
   });
 
   it('says why a locked cell stays as it is, and typing back the old value is no change', async () => {
@@ -132,7 +132,7 @@ describe('the plan as a table that can be edited', () => {
     expect(host.querySelector('.sheet-hint')!.textContent).toContain('gemeldete Termin');
     await change(3, 3, 'x');
     await change(3, 3, '');
-    expect(button('Prüfen & übernehmen')).toBeUndefined();
+    expect(button("Validate & apply")).toBeUndefined();
   });
 
   it('keeps showing what was entered until the saved table has been read again', async () => {
@@ -145,10 +145,10 @@ describe('the plan as a table that can be edited', () => {
       return <><span data-pending={pending(draft)} /><PlanEditor version={version} draft={draft} onDraft={setDraft} onSaved={() => setVersion(2)} /></>;
     }
     await render(<Saving />);
-    await change(3, 3, 'neu');
-    await click(button('Prüfen & übernehmen'));
-    expect(cell(3, 3).textContent).toBe('neu');
-    expect(host.querySelector('.edit-bar')!.textContent).toContain('wird neu gelesen');
+    await change(3, 3, 'new');
+    await click(button("Validate & apply"));
+    expect(cell(3, 3).textContent).toBe('new');
+    expect(host.querySelector('.edit-bar')!.textContent).toContain('Reloading the table');
     expect(host.querySelector('[data-pending]')!.getAttribute('data-pending')).toBe('0');
     await click(cell(3, 3));
     expect(editing()).toBeNull();
@@ -158,49 +158,49 @@ describe('the plan as a table that can be edited', () => {
     await act(async () => arrive(next));
     expect(cell(3, 3).textContent).toBe('neu, gelesen');
     await change(2, 3, 'weiter');
-    expect(host.querySelector('.edit-bar')!.textContent).toContain('1 Änderung');
+    expect(host.querySelector('.edit-bar')!.textContent).toContain("1 change");
   });
 
   it('adds and deletes rows', async () => {
     const edit = vi.spyOn(api, 'editPlan').mockResolvedValue({ saved: true, plan: {} as Plan, added_rows: [4] });
     await render(<Editor />);
-    await click(button('Zeile hinzufügen'));
+    await click(button("Add row"));
     await change(-1, 0, 'FS-9');
-    await click(button('Zeile 3 löschen'));
+    await click(button("Delete row 3"));
     expect(host.querySelector('.sheet-row[data-row="3"]')!.classList.contains('gone')).toBe(true);
-    await click(button('Prüfen & übernehmen'));
-    expect(edit.mock.calls[0][0]).toMatchObject({ added: [{ sheet: 'Massnahmen', values: { c0: 'FS-9' } }], deleted: [{ sheet: 'Massnahmen', row: 3 }], cells: [] });
+    await click(button("Validate & apply"));
+    expect(edit.mock.calls[0][0]).toMatchObject({ added: [{ sheet: 'Measures', values: { c0: 'FS-9' } }], deleted: [{ sheet: 'Measures', row: 3 }], cells: [] });
   });
 
   it('keeps the changes when they are refused and shows what is wrong where', async () => {
-    vi.spyOn(api, 'editPlan').mockResolvedValue({ saved: false, message: 'Datum fehlt.', added_rows: [4],
-      issues: [{ severity: 'error', sheet: 'Massnahmen', row: 4, column: 'Beginn', message: 'Datum fehlt.' } as Issue] });
+    vi.spyOn(api, 'editPlan').mockResolvedValue({ saved: false, message: 'The date is missing.', added_rows: [4],
+      issues: [{ severity: 'error', sheet: 'Measures', row: 4, column: 'Start', message: 'The date is missing.' } as Issue] });
     await render(<Editor />);
-    await click(button('Zeile hinzufügen'));
+    await click(button("Add row"));
     await change(-1, 0, 'FS-9');
-    await click(button('Prüfen & übernehmen'));
-    expect(host.querySelector('.edit-refused')!.textContent).toContain('Datum fehlt.');
+    await click(button("Validate & apply"));
+    expect(host.querySelector('.edit-refused')!.textContent).toContain('The date is missing.');
     expect(cell(-1, 1).classList.contains('error')).toBe(true);
     expect(cell(-1, 0).textContent).toBe('FS-9');
   });
 
   it('says a single reason once, with its place, and without filters for a handful of messages', async () => {
-    vi.spyOn(api, 'editPlan').mockResolvedValue({ saved: false, message: 'Bearbeiter fehlt.', added_rows: [],
-      issues: [{ severity: 'error', sheet: 'Massnahmen', row: 2, message: 'Bearbeiter fehlt.' } as Issue] });
+    vi.spyOn(api, 'editPlan').mockResolvedValue({ saved: false, message: "Modified by is missing.", added_rows: [],
+      issues: [{ severity: 'error', sheet: 'Measures', row: 2, message: "Modified by is missing." } as Issue] });
     await render(<Editor />);
     await change(3, 3, 'x');
-    await click(button('Prüfen & übernehmen'));
+    await click(button("Validate & apply"));
     const refused = host.querySelector('.edit-refused')!;
-    expect(refused.textContent!.match(/Bearbeiter fehlt/g)).toHaveLength(1);
-    expect(refused.textContent).toContain('Massnahmen · Zeile 2');
-    expect(host.querySelector('.sheet-messages')!.textContent).toContain('Bearbeiter fehlt.');
+    expect(refused.textContent!.match(/Modified by is missing/g)).toHaveLength(1);
+    expect(refused.textContent).toContain("Measures · Row 2");
+    expect(host.querySelector('.sheet-messages')!.textContent).toContain("Modified by is missing.");
     expect(host.querySelector('.issue-tools')).toBeNull();
   });
 
   it('discards everything on request', async () => {
     await render(<Editor />);
     await change(3, 3, 'x');
-    await click(button('Verwerfen'));
+    await click(button("Discard"));
     expect(cell(3, 3).textContent).toBe('');
   });
 });
@@ -208,11 +208,11 @@ describe('the plan as a table that can be edited', () => {
 const node = (key: string, type: string | null, over: Partial<GraphNode> = {}): GraphNode => ({ key, id: key, type, code: key, name: '',
   voltage: null, line: null, x: null, y: null, state: 'ok', attributes: {}, problems: [], ...over });
 const data: GraphData = {
-  title: 'Netz',
+  title: "Network",
   nodes: [node('UA-A', 'UA', { x: 0, y: 0 }), node('SS-A', 'SS'), node('UA-B', 'UA', { x: 90, y: 0 }), node('SS-B', 'SS'), node('SK-1', 'SK'), node('Z1', 'SKZ'),
-    node('plan:m:FS-1', 'FS', { id: null, code: 'FS-1', sheet: 'Massnahmen', row: 2 }),
-    node('plan:m:FS-2', 'FS', { id: null, code: 'FS-2', sheet: 'Massnahmen', row: 3, state: 'problem', problems: ['Zeile 3: unbekannt'] }),
-    node('plan:p:P1', 'PROJECT', { id: null, code: 'P1', name: 'Ausbau', sheet: 'Projekte', row: 2 }),
+    node('plan:m:FS-1', 'FS', { id: null, code: 'FS-1', sheet: 'Measures', row: 2 }),
+    node('plan:m:FS-2', 'FS', { id: null, code: 'FS-2', sheet: 'Measures', row: 3, state: 'problem', problems: ["Row 3: unknown"] }),
+    node('plan:p:P1', 'PROJECT', { id: null, code: 'P1', name: 'Expansion', sheet: "Projects", row: 2 }),
     node('fehlt:NIX', null, { id: null, code: 'NIX', state: 'fehlt' })],
   edges: [{ source: 'SS-A', target: 'UA-A', kind: 'teil' }, { source: 'SS-B', target: 'UA-B', kind: 'teil' },
     { source: 'Z1', target: 'SS-A', kind: 'von' }, { source: 'Z1', target: 'SS-B', kind: 'nach' }, { source: 'Z1', target: 'SK-1', kind: 'stromkreis' },
@@ -225,30 +225,30 @@ const drawn = () => host.querySelector('canvas')!.getAttribute('aria-label');
 describe('map and plan as a database graph', () => {
   it('opens with every node and says how the types are joined and where that fails', async () => {
     await render(<GraphExplorer data={data} />);
-    expect(button('Datenbank').getAttribute('aria-pressed')).toBe('true');
-    expect(drawn()).toContain('10 Knoten');
+    expect(button("Database").getAttribute('aria-pressed')).toBe('true');
+    expect(drawn()).toContain("Graph with 10 nodes");
     const overview = host.querySelector('.graph-schema')!.textContent!;
-    expect(overview).toContain('Freischaltung betrifft Stromkreis');
-    expect(overview).toContain('Freischaltung gehört zu Projekt');
-    expect(overview).toContain('Abschnitt zugeordnet zu Stromkreis');
-    expect(overview).toContain('1 ohne Ziel');
-    await click(button('1 ohne Ziel'));
+    expect(overview).toContain("Outage affects Circuit");
+    expect(overview).toContain("Outage belongs to Project");
+    expect(overview).toContain("Section assigned to Circuit");
+    expect(overview).toContain("1 no target");
+    await click(button("1 no target"));
     expect(host.querySelector('.graph-details')!.textContent).toContain('FS-2');
   });
 
   it('shows and hides node types, and can show only what is wrong', async () => {
     await render(<GraphExplorer data={data} />);
-    await click(button('Freischaltung'));
-    expect(drawn()).toContain('8 Knoten');
-    await click(button('Freischaltung'));
+    await click(button("Outage"));
+    expect(drawn()).toContain("Graph with 8 nodes");
+    await click(button("Outage"));
     await click(host.querySelector('.graph-wrong input')!);
-    expect(drawn()).toContain('2 Knoten'); // the measure that leads nowhere, and where it leads
+    expect(drawn()).toContain("Graph with 2 nodes"); // the measure that leads nowhere, and where it leads
   });
 
   it('says so when nothing is wrong instead of leaving the picture empty', async () => {
     await render(<GraphExplorer data={{ ...data, nodes: data.nodes.map((n) => ({ ...n, state: 'ok' as const })) }} />);
     await click(host.querySelector('.graph-wrong input')!);
-    expect(host.querySelector('.graph-area .graph-empty')!.textContent).toContain('Nichts Auffälliges');
+    expect(host.querySelector('.graph-area .graph-empty')!.textContent).toContain("No issues");
   });
 
   it('leads from a measure to its row', async () => {
@@ -256,9 +256,9 @@ describe('map and plan as a database graph', () => {
     await render(<GraphExplorer data={data} onShowRow={row} />);
     await type(host.querySelector('input[type=search]')!, 'FS-2');
     await click(button('FS-2'));
-    expect(host.querySelector('.graph-details')!.textContent).toContain('Zeile 3: unbekannt');
-    await click(button('Zur Zeile in der Tabelle'));
-    expect(row).toHaveBeenCalledWith('Massnahmen', 3);
+    expect(host.querySelector('.graph-details')!.textContent).toContain("Row 3: unknown");
+    await click(button("Go to table row"));
+    expect(row).toHaveBeenCalledWith('Measures', 3);
   });
 
   it('keeps the plan out of the network view', () => {

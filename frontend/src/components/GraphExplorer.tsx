@@ -76,7 +76,7 @@ export function GraphExplorer({ data, onShowOnMap, onShowRow }: {
   const troubled = useMemo(() => data.nodes.filter((n) => n.state !== 'ok'), [data]);
   const stations = useMemo(() => data.nodes.filter((n) => n.type === 'UA').length, [data]);
   const missing = useMemo(() => data.nodes.filter((n) => n.state === 'fehlt').length, [data]);
-  const count = (n: number, one: string, many: string) => `${n.toLocaleString('de-DE')} ${n === 1 ? one : many}`;
+  const count = (n: number, one: string, many: string) => `${n.toLocaleString("en-GB")} ${n === 1 ? one : many}`;
 
   const choice = (n: GraphNode, extra?: string) => (
     <button type="button" className={`neighbour ${n.state}`} onClick={() => select(n.key)}>
@@ -89,66 +89,66 @@ export function GraphExplorer({ data, onShowOnMap, onShowRow }: {
   return (
     <div className="graph">
       <div className="graph-tools">
-        <div className="group" role="group" aria-label="Darstellung">
-          <button type="button" aria-pressed={mode === 'netz'} onClick={() => setMode('netz')}>Netz</button>
-          <button type="button" aria-pressed={mode === 'struktur'} onClick={() => setMode('struktur')}>Datenbank</button>
+        <div className="group" role="group" aria-label="Display">
+          <button type="button" aria-pressed={mode === 'netz'} onClick={() => setMode('netz')}>Network</button>
+          <button type="button" aria-pressed={mode === 'struktur'} onClick={() => setMode('struktur')}>Database</button>
         </div>
-        <div className="group" role="group" aria-label="Anordnung">
-          <button type="button" aria-pressed={!arrangedFreely} onClick={() => setFree(false)}>Wie in der Karte</button>
-          <button type="button" aria-pressed={arrangedFreely} onClick={() => setFree(true)}>Entzerrt</button>
+        <div className="group" role="group" aria-label="Layout">
+          <button type="button" aria-pressed={!arrangedFreely} onClick={() => setFree(false)}>As drawn on the map</button>
+          <button type="button" aria-pressed={arrangedFreely} onClick={() => setFree(true)}>Spread out</button>
         </div>
-        <label>Umgebung der Auswahl
+        <label>Selection neighbourhood
           <select value={depth} onChange={(e) => setDepth(Number(e.target.value))}>
-            <option value={0}>alles zeigen</option><option value={1}>1 Schritt</option><option value={2}>2 Schritte</option><option value={4}>4 Schritte</option>
+            <option value={0}>show all</option><option value={1}>1 step</option><option value={2}>2 steps</option><option value={4}>4 steps</option>
           </select>
         </label>
-        <input type="search" placeholder="Name, Code oder id suchen" aria-label="Im Graph suchen" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <input type="search" placeholder="Search name, code or ID" aria-label="Search graph" value={query} onChange={(e) => setQuery(e.target.value)} />
       </div>
       <p className="graph-stats">
-        {count(stations, 'Station', 'Stationen')} · {count(net.links.length, 'Verbindung', 'Verbindungen')} · {planned ? count(data.nodes.length, 'Knoten', 'Knoten') : count(data.nodes.length, 'Gruppe', 'Gruppen')}
-        {alone.length > 0 && <> · <button type="button" className="link" onClick={() => setList(list === 'allein' ? null : 'allein')}>{count(alone.length, 'Knoten', 'Knoten')} ohne Verbindung</button></>}
-        {missing > 0 && <> · {count(missing, 'fehlendes Ziel', 'fehlende Ziele')}</>}
-        {troubled.length > 0 && <> · <button type="button" className="link" onClick={() => setList(list === 'probleme' ? null : 'probleme')}>{planned ? count(troubled.length, 'auffälliger Knoten', 'auffällige Knoten') : count(troubled.length, 'auffällige Gruppe', 'auffällige Gruppen')}</button></>}
+        {count(stations, 'station', 'stations')} · {count(net.links.length, 'connection', 'connections')} · {planned ? count(data.nodes.length, 'node', 'nodes') : count(data.nodes.length, 'group', 'groups')}
+        {alone.length > 0 && <> · <button type="button" className="link" onClick={() => setList(list === 'allein' ? null : 'allein')}>{count(alone.length, 'node', 'nodes')} disconnected</button></>}
+        {missing > 0 && <> · {count(missing, "missing target", "missing targets")}</>}
+        {troubled.length > 0 && <> · <button type="button" className="link" onClick={() => setList(list === 'probleme' ? null : 'probleme')}>{planned ? count(troubled.length, "node with issues", "nodes with issues") : count(troubled.length, "group with issues", "groups with issues")}</button></>}
       </p>
-      {mode === 'struktur' && <div className="graph-types" role="group" aria-label="Knotentypen">
+      {mode === 'struktur' && <div className="graph-types" role="group" aria-label="Node types">
         {types.map(([type, n]) => <button type="button" key={type} aria-pressed={!hidden.has(type)} onClick={() => toggle(type)}>
           <i style={type === 'fehlt' ? undefined : { background: TYPE_COLOURS[type] }} className={type === 'fehlt' ? 'gone' : ''} />
-          {type === 'fehlt' ? 'Fehlt' : typeName(type || null)} <small>{n.toLocaleString('de-DE')}</small></button>)}
-        <label className="graph-wrong"><input type="checkbox" checked={onlyWrong} onChange={(e) => setOnlyWrong(e.target.checked)} />nur Auffälliges</label>
+          {type === 'fehlt' ? "Missing" : typeName(type || null)} <small>{n.toLocaleString("en-GB")}</small></button>)}
+        <label className="graph-wrong"><input type="checkbox" checked={onlyWrong} onChange={(e) => setOnlyWrong(e.target.checked)} />issues only</label>
       </div>}
       <div className="graph-body">
         <div className="graph-area">
           {data.nodes.length ? <GraphCanvas view={view} free={arrangedFreely} byType={mode === 'struktur'} selected={selected} onSelect={select} />
-            : <p className="note window-note">Aus dieser Datei lässt sich kein Graph bilden. Der Grund steht rechts.</p>}
+            : <p className="note window-note">A graph cannot be created from this file. See the reason on the right.</p>}
           {data.nodes.length > 0 && view.vertices.length === 0 && <p className="note graph-empty" role="status">{onlyWrong && !troubled.length
-            ? 'Nichts Auffälliges: Alle Verweise führen zu einem Ziel, und keine Meldung betrifft einen Knoten.'
-            : 'Alle Knoten sind ausgeblendet. Oben einen Knotentyp oder die Übersicht wieder einschalten.'}</p>}
-          <p className="graph-legend">{mode === 'netz' && <><i className="v380" />380 kV <i className="v220" />220 kV <i className="other" />ohne Spannung </>}<i className="odd" />auffällig <i className="gone" />Verweis führt ins Leere</p>
+            ? "No issues: all references have a target and no messages concern a node."
+            : "All nodes are hidden. Enable a node type or the overview above."}</p>}
+          <p className="graph-legend">{mode === 'netz' && <><i className="v380" />380 kV <i className="v220" />220 kV <i className="other" />no voltage </>}<i className="odd" />has issues <i className="gone" />Reference has no target</p>
         </div>
         <aside className="graph-details">
-          {query.trim() ? <><h2>{count(found.length, 'Treffer', 'Treffer')}</h2>{choices(found, found)}</>
-            : list ? <><button type="button" className="link" onClick={() => setList(null)}>← zurück</button><h2>{list === 'allein' ? 'Ohne Verbindung' : list === 'probleme' ? 'Auffällig' : list.title}</h2>
+          {query.trim() ? <><h2>{count(found.length, 'result', 'results')}</h2>{choices(found, found)}</>
+            : list ? <><button type="button" className="link" onClick={() => setList(null)}>← back</button><h2>{list === 'allein' ? "Disconnected" : list === 'probleme' ? "Has issues" : list.title}</h2>
               {choices(list === 'allein' ? alone.map((v) => v.node) : list === 'probleme' ? troubled : list.keys.map((k) => nodes.get(k)!), list)}</>
             : current ? <>
-              <button type="button" className="link" onClick={() => setSelected(null)}>← Übersicht</button>
+              <button type="button" className="link" onClick={() => setSelected(null)}>← Overview</button>
               <h3>{nameOf(current)}</h3>
-              <p className="note">{kindOf(current)}{current.voltage ? ` · ${current.voltage} kV` : ''}{current.line ? ` · SVG-Zeile ${current.line}` : ''}{current.sheet ? ` · ${current.sheet}, Zeile ${current.row}` : ''}</p>
-              {onShowOnMap && current.id && current.state !== 'fehlt' && current.state !== 'unvollstaendig' && <button type="button" onClick={() => onShowOnMap(current.id!)}>Auf der Karte zeigen</button>}
-              {onShowRow && current.sheet && current.row && <button type="button" onClick={() => onShowRow(current.sheet!, current.row!)}>Zur Zeile in der Tabelle</button>}
+              <p className="note">{kindOf(current)}{current.voltage ? ` · ${current.voltage} kV` : ''}{current.line ? ` · SVG line ${current.line}` : ''}{current.sheet ? ` · ${current.sheet}, row ${current.row}` : ''}</p>
+              {onShowOnMap && current.id && current.state !== 'fehlt' && current.state !== 'unvollstaendig' && <button type="button" onClick={() => onShowOnMap(current.id!)}>Show on map</button>}
+              {onShowRow && current.sheet && current.row && <button type="button" onClick={() => onShowRow(current.sheet!, current.row!)}>Go to table row</button>}
               {current.problems.map((p, n) => <p key={n} className="missing">{p}</p>)}
-              {joined.has(current.key) && <><h2>Im Netz verbunden mit</h2><ul className="graph-list"><Growing items={joined.get(current.key)!} resetKey={current.key} render={({ key, link }) => (
-                <li>{choice(nodes.get(key)!, link.via ? `über ${nodes.get(link.via)?.code ?? link.via}${link.circuit ? ` (${nameOf(nodes.get(link.circuit) ?? nodes.get(link.via)!)})` : ''}` : undefined)}</li>
+              {joined.has(current.key) && <><h2>Connected in the network to</h2><ul className="graph-list"><Growing items={joined.get(current.key)!} resetKey={current.key} render={({ key, link }) => (
+                <li>{choice(nodes.get(key)!, link.via ? `via ${nodes.get(link.via)?.code ?? link.via}${link.circuit ? ` (${nameOf(nodes.get(link.circuit) ?? nodes.get(link.via)!)})` : ''}` : undefined)}</li>
               )} /></ul></>}
-              {relations.has(current.key) && <><h2>Struktur</h2><ul className="graph-list"><Growing items={relations.get(current.key)!} resetKey={current.key} render={({ title, key }) => <li>{choice(nodes.get(key)!, title)}</li>} /></ul></>}
-              {Object.keys(current.attributes).length > 0 && <><h2>{current.sheet ? 'Werte in der Tabelle' : 'Attribute im SVG'}</h2><dl>{Object.entries(current.attributes).map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl></>}
+              {relations.has(current.key) && <><h2>Structure</h2><ul className="graph-list"><Growing items={relations.get(current.key)!} resetKey={current.key} render={({ title, key }) => <li>{choice(nodes.get(key)!, title)}</li>} /></ul></>}
+              {Object.keys(current.attributes).length > 0 && <><h2>{current.sheet ? "Table values" : "SVG attributes"}</h2><dl>{Object.entries(current.attributes).map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl></>}
             </>
             : <>
-              <p className="note">Knoten anklicken oder suchen, um Verbindungen und Attribute zu sehen.</p>
-              {mode === 'struktur' && relationTypes.length > 0 && <><h2>Struktur der Daten</h2><ul className="graph-schema">
-                {relationTypes.map((r) => <li key={r.title}><span>{r.title}</span><small>{r.count.toLocaleString('de-DE')}</small>
-                  {r.broken.length > 0 && <button type="button" className="link missing" onClick={() => setList({ title: `${r.title}: ohne Ziel`, keys: r.broken })}>{r.broken.length.toLocaleString('de-DE')} ohne Ziel</button>}</li>)}
+              <p className="note">Click or search for a node to see its connections and attributes.</p>
+              {mode === 'struktur' && relationTypes.length > 0 && <><h2>Data structure</h2><ul className="graph-schema">
+                {relationTypes.map((r) => <li key={r.title}><span>{r.title}</span><small>{r.count.toLocaleString("en-GB")}</small>
+                  {r.broken.length > 0 && <button type="button" className="link missing" onClick={() => setList({ title: `${r.title}: no target`, keys: r.broken })}>{r.broken.length.toLocaleString("en-GB")} no target</button>}</li>)}
               </ul></>}
-              {data.problems.length > 0 ? <><h2>Meldungen zur Datei</h2><IssueList issues={data.problems} /></> : <p className="note">Zur Struktur dieser Datei gibt es keine Meldungen.</p>}
+              {data.problems.length > 0 ? <><h2>File messages</h2><IssueList issues={data.problems} /></> : <p className="note">No messages about the structure of this file.</p>}
             </>}
         </aside>
       </div>

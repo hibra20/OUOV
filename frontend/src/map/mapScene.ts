@@ -168,7 +168,8 @@ function band(shape: Element, spread: number, colour: string, root: Element): SV
 }
 
 /** Parts of an object that only name it (see backend figma_tree.py); a shadow follows the equipment. */
-const ANNOTATION = '[data-part="label"],[data-part="mastknoten"]';
+// "mastknoten" is what earlier versions called the tower node
+const ANNOTATION = '[data-part="label"],[data-part="tower-node"],[data-part="mastknoten"]';
 
 function visibleShapes(svg: Element, id: string): Element[] {
   return drawingRoots(svg, id).flatMap((element) => Array.from(element.querySelectorAll(DRAWABLE)))
@@ -231,9 +232,9 @@ function drawAbn(svg: Element, id: string, colour: string, sources: string[], sc
   if (!anchor) return;
   const marker = make('g', { ...attributes, 'data-outage-visualisation-abn-marker': '',
     transform: `${transformsAbove(anchor.shape, svg)} translate(${anchor.x} ${anchor.y}) scale(${scale})`,
-    'pointer-events': 'all', role: 'img', 'aria-label': `ABN · Außerbetriebnahme · ${sources.join(', ')}` });
+    'pointer-events': 'all', role: 'img', 'aria-label': `ABN · Decommissioning · ${sources.join(', ')}` });
   const title = make('title', {});
-  title.textContent = `ABN · Außerbetriebnahme · ${sources.join(', ')}`;
+  title.textContent = `ABN · Decommissioning · ${sources.join(', ')}`;
   marker.append(title,
     make('circle', { r: '12', fill: '#FFFFFF', stroke: '#D62027', 'stroke-width': '1.8' }),
     make('path', { d: 'M-4.5 -4.5 L4.5 4.5 M-4.5 4.5 L4.5 -4.5', fill: 'none', stroke: '#D62027',

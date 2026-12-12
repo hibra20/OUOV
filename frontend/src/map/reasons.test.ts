@@ -15,16 +15,16 @@ describe('reasons a highlight cannot be seen', () => {
     expect(whyNotShown('leg', seen())).toBeNull();
   });
   it('names equipment that is not in the map', () => {
-    expect(whyNotShown('SK-NIX', seen())).toBe('SK-NIX ist in der Karte nicht vorhanden');
+    expect(whyNotShown('SK-NIX', seen())).toBe("SK-NIX is not present in the map");
   });
   it('notices that a containing group or all sections are switched off', () => {
-    expect(whyNotShown('leg', seen({ filtered: new Set(['line']) }))).toContain('ausgeblendet');
-    expect(whyNotShown('line', seen({ filtered: new Set(['section']) }))).toContain('ausgeblendet');
+    expect(whyNotShown('leg', seen({ filtered: new Set(['line']) }))).toContain('is hidden under');
+    expect(whyNotShown('line', seen({ filtered: new Set(['section']) }))).toContain('is hidden under');
   });
   it('names the network state and manual hiding, unless shown faded', () => {
     const removed = new Map([['line', { element_id: 'line', reason: 'decommissioned' as const, measure_id: 'ABN-1', since: '' }]]);
-    expect(whyNotShown('leg', seen({ removed }))).toBe('leg ist zum Stichtag außer Betrieb genommen (ABN-1)');
-    expect(whyNotShown('leg', seen({ manual: new Set(['leg']) }))).toBe('leg ist von Hand ausgeblendet');
+    expect(whyNotShown('leg', seen({ removed }))).toBe("leg is, on the selected date, decommissioned (ABN-1)");
+    expect(whyNotShown('leg', seen({ manual: new Set(['leg']) }))).toBe("leg is manually hidden");
     expect(whyNotShown('leg', seen({ removed, ghost: true }))).toBeNull();
   });
 });

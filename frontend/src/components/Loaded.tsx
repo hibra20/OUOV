@@ -10,7 +10,7 @@ export function Loaded<T>({ load, version, children }: { load: () => Promise<T>;
     load().then((next) => { if (current) setValue(next); }).catch((problem) => { if (current) setError(problem.message); });
     return () => { current = false; };
   }, [version]); // `load` is written inline by the caller; `version` says when its result changed
-  if (error) return <p className="missing window-note" role="alert">Anzeige nicht möglich: {error}</p>;
-  if (value === null) return <p className="note window-note"><span className="validation-spinner" /> Wird gelesen …</p>;
+  if (error) return <p className="missing window-note" role="alert">Cannot display: {error}</p>;
+  if (value === null) return <p className="note window-note"><span className="validation-spinner" /> Reading …</p>;
   return <>{children(value)}</>;
 }

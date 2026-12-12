@@ -27,9 +27,9 @@ export function ColumnFilter({ options, listed, chosen, onApply }: Props) {
   return (
     <>
       <button ref={opener} className={`column-filter${chosen ? ' on' : ''}`} aria-haspopup="dialog" aria-expanded={anchor !== null}
-        title="Maßnahmen für den Zeitplan auswählen"
+        title="Select measures for the timeline"
         onClick={() => setAnchor(anchor ? null : opener.current!.getBoundingClientRect())}>
-        <span>{chosen ? `${chosen.size} ausgewählt` : 'Alle Maßnahmen'}</span>
+        <span>{chosen ? `${chosen.size} selected` : "All measures"}</span>
         <svg viewBox="0 0 20 20" aria-hidden="true">{chosen ? <path d="M3 4h14l-5 6v6l-4-2v-4L3 4Z" /> : <path d="m5 8 5 5 5-5" />}</svg>
       </button>
       {anchor && createPortal(
@@ -84,34 +84,34 @@ function Menu({ options, listed, chosen, anchor, opener, onApply, onClose }: Pro
   };
 
   return (
-    <form ref={menu} className="column-menu" role="dialog" aria-label="Maßnahmen filtern" style={style}
+    <form ref={menu} className="column-menu" role="dialog" aria-label="Filter measures" style={style}
       onKeyDown={(e) => e.key === 'Escape' && onClose()}
       onSubmit={(e) => {
         e.preventDefault();
         if (ticked.length) onApply(ticked.length === options.length ? null : new Set(ticked.map((o) => o.id)));
       }}>
-      <input type="search" value={query} autoFocus placeholder="Suchen (mehrere mit Komma)" aria-label="In den Maßnahmen suchen"
+      <input type="search" value={query} autoFocus placeholder="Search (separate terms with commas)" aria-label="Search measures"
         onChange={(e) => { setQuery(e.target.value); setOffFound(new Set()); }} />
       <label className="all">
         <input type="checkbox" checked={found.length > 0 && ticked.length === found.length} disabled={!found.length}
           ref={(box) => { if (box) box.indeterminate = ticked.length > 0 && ticked.length < found.length; }} onChange={toggleAll} />
-        {searching ? '(Alle Suchergebnisse auswählen)' : '(Alle auswählen)'}
+        {searching ? "(Select all search results)" : "(Select all)"}
       </label>
       <ul>
         <Growing items={found} resetKey={query} render={(o) => (
           <li className={listed.has(o.id) ? undefined : 'outside'}>
-            <label title={`${o.id}\n${o.names}${listed.has(o.id) ? '' : '\nnicht im gewählten Zeitraum oder durch andere Filter ausgeblendet'}`}>
+            <label title={`${o.id}\n${o.names}${listed.has(o.id) ? '' : "\noutside the selected date range or hidden by other filters"}`}>
               <input type="checkbox" checked={!unticked.has(o.id)} onChange={() => toggle(o.id)} />
               <code>{o.id}</code><span>{o.names}</span>
             </label>
           </li>
         )} />
-        {!found.length && <li className="none">Keine Treffer</li>}
+        {!found.length && <li className="none">No results</li>}
       </ul>
-      <p>{ticked.length} von {found.length} angehakt · blass: nicht im Zeitraum</p>
+      <p>{ticked.length} of {found.length} checked · faded: outside the date range</p>
       <div className="column-actions">
-        <button type="button" disabled={!chosen} onClick={() => onApply(null)}>Filter löschen</button>
-        <button type="button" onClick={onClose}>Abbrechen</button>
+        <button type="button" disabled={!chosen} onClick={() => onApply(null)}>Clear filter</button>
+        <button type="button" onClick={onClose}>Cancel</button>
         <button type="submit" className="primary" disabled={!ticked.length}>OK</button>
       </div>
     </form>

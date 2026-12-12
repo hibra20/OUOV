@@ -13,68 +13,68 @@ export interface Step {
 
 export const STEPS: Step[] = [
   {
-    title: 'Willkommen bei GridHorizon',
-    text: 'GridHorizon zeigt Freischaltungen, Außerbetriebnahmen, Inbetriebnahmen und Projekte über mehrere Jahre auf deiner Netzkarte. Alles bleibt auf diesem Rechner. Die kurze Einführung zeigt, was wo ist.',
+    title: "Welcome to GridHorizon",
+    text: "GridHorizon displays outages, decommissioning, commissioning and projects across multiple years on your network map. Everything stays on this computer. This short introduction shows you around.",
   },
   {
-    target: 'load', title: 'Netzkarte laden',
-    text: 'Schritt 1: SVG laden, Prüfergebnis ansehen und die Karte übernehmen. Ihr Dateiname und „Geladen“ bestätigen den Upload. Danach wird Schritt 2 zum Laden des Excel-Plans freigeschaltet.',
+    target: 'load', title: "Load network map",
+    text: "Step 1: load an SVG, review validation results and import the map. Its filename and “Loaded” confirm the upload. Step 2 then becomes available for loading the Excel plan.",
   },
   {
-    target: 'template', title: 'Excel-Vorlage holen',
-    text: 'Die Vorlage enthält alle Betriebsmittel der geladenen Karte. Fülle das Blatt „Massnahmen“ aus: eine Zeile je Maßnahme und Betriebsmittel.',
+    target: 'template', title: "Get Excel template",
+    text: "The template contains all equipment in the loaded map. Complete the Measures sheet: one row per measure and equipment item.",
   },
   {
-    target: 'import', title: 'Plan importieren',
-    text: 'Nichts wird stillschweigend übergangen: Was nicht dargestellt werden kann, wird mit Blatt, Zeile und Grund gemeldet.',
+    target: 'import', title: "Import plan",
+    text: "Nothing is silently skipped: anything that cannot be displayed is reported with its sheet, row and reason.",
   },
   {
-    target: 'search', title: 'Betriebsmittel suchen',
-    text: 'Name oder Kennung eingeben und den Treffer anklicken: Die Karte springt dorthin.',
+    target: 'search', title: "Search equipment",
+    text: "Enter a name or code and click a result to zoom to it on the map.",
   },
   {
-    target: 'show', title: 'Auf der Karte zeigen',
-    text: '380 kV, 380/220 kV und 220 kV einzeln ein- und ausblenden, „nur“ zeigt genau eine Ebene. Darunter: Freileitungen, Kabel, Trafos, Namen und Betreiber.',
+    target: 'show', title: "Show on map",
+    text: "Show or hide 380 kV, 380/220 kV and 220 kV separately. “Only” shows one level. Below are overhead lines, cables, transformers, names and operators.",
   },
   {
-    target: 'view', title: 'Maßnahmen oder Netzstand',
-    text: '„Maßnahmen“ hebt hervor. „Netzstand“ zeigt das Netz am letzten Tag des Zeitraums: Außer Betrieb Genommenes und noch nicht in Betrieb Gesetztes verschwindet.',
+    target: 'view', title: "Measures or network state",
+    text: "“Measures” highlights equipment. “Network state” shows the network on the last day of the range: decommissioned equipment and equipment not yet commissioned are hidden.",
   },
   {
-    target: 'kinds', title: 'Hervorheben und filtern',
-    text: 'Freischaltungen, ABN, IBN und Projekte einzeln an- und abschalten. Darunter lässt sich nach Status, Projekt und ÜNB einschränken.',
+    target: 'kinds', title: "Highlight and filter",
+    text: "Switch outages, ABN, IBN and projects on or off separately. Below, filter by status, project and TSO.",
   },
   {
-    target: 'map', title: 'Die Netzkarte',
-    text: 'Ziehen verschiebt, das Mausrad zoomt, ein Klick wählt ein Betriebsmittel aus. „Ganze Karte“ zeigt wieder alles.',
+    target: 'map', title: "The network map",
+    text: "Drag to pan, scroll to zoom and click to select equipment. “Fit whole map” restores the full view.",
   },
   {
-    target: 'gantt', title: 'Zeitplan',
-    text: 'Den Zeitraum mit „von“ und „bis“ oder Tag bis Jahr wählen, mit ◀ ▶ blättern, im Streifen „Gesamtplan“ klicken oder ziehen. Der Knopf über den Namen filtert wie in Excel.',
+    target: 'gantt', title: "Timeline",
+    text: "Choose a range using “from” and “until” or the day-to-year buttons. Browse with ◀ ▶ or click and drag in “Full plan”. The button above the names filters like an Excel column.",
   },
   {
-    target: 'simulate', title: 'Zeitsimulation',
-    text: 'Dieser Knopf durchläuft den Zeitraum des Zeitplans Schritt für Schritt; Karte und Details zeigen den jeweiligen Schritt. „Pause“ hält an, „Stopp“ zeigt wieder den ganzen Zeitraum. Schritt (Tag, Woche, Monat) und Tempo sind wählbar.',
+    target: 'simulate', title: "Date simulation",
+    text: "This button steps through the timeline range; the map and details show each step. “Pause” holds the current step; “Stop” restores the full range. Choose a day, week or month step and the playback speed.",
   },
   {
-    target: 'side', title: 'Details und Hinweise',
-    text: 'Maßnahmen im Zeitraum, Hinweise wie Überschneidungen oder parallele Stromkreise und Meldungen zum Import. Nach Klick auf ein Betriebsmittel stehen oben seine Daten. Die Hinweise ersetzen keine Netzberechnung.',
+    target: 'side', title: "Details and notices",
+    text: "View measures in the date range, notices such as overlaps or parallel circuits, and import messages. Click equipment to see its data above. Notices do not replace a network calculation.",
   },
   {
-    target: 'views', title: 'Platz schaffen',
-    text: 'Die kleinen Pfeile an Filter, Zeitplan und Details blenden die Bereiche aus und ein. Die grauen Griffe zwischen den Bereichen lassen sich ziehen, ein Doppelklick stellt sie zurück.',
+    target: 'views', title: "Make space",
+    text: "Use the small arrows on the filters, timeline and details to hide or show panels. Drag the grey dividers to resize panels; double-click to reset them.",
   },
   {
-    target: 'export', title: 'Weitergeben',
-    text: 'Die Karte mit den Hervorhebungen als SVG oder PNG speichern.',
+    target: 'export', title: "Share",
+    text: "Save the map with its highlights as SVG or PNG.",
   },
   {
-    target: 'home', title: 'Zur Startseite zurück',
-    text: 'Klicke oben links auf das GridHorizon-Logo. Nach deiner Bestätigung werden Netzkarte und Plan geschlossen und der bisherige Stand einschließlich MYOP-Dokumentation lokal archiviert. Auf der Startseite wählst du beide Dateien neu aus: zuerst die SVG-Netzkarte, dann den Excel-Plan. Mit „Abbrechen“ bleibst du im geladenen Stand.',
+    target: 'home', title: "Return home",
+    text: "Click the GridHorizon logo at the top left. After confirmation, the map and plan close and current work, including MYOP records, is archived locally. On the home page, select both files again: SVG map first, then Excel plan. “Cancel” keeps your current work open.",
   },
   {
-    target: 'help', title: 'Das war’s',
-    text: 'Diese Einführung findest du jederzeit hier wieder. GridHorizon ist eine Planungsdarstellung: Eine geplante Freischaltung ist keine Schaltfreigabe.',
+    target: 'help', title: "You are ready",
+    text: "You can reopen this introduction here at any time. GridHorizon is a planning visualisation: a planned outage is not a switching authorisation.",
   },
 ];
 
@@ -156,8 +156,8 @@ export function Tour({ hasMap, busy, onDemo, onClose }: Props) {
   if (!hasMap) {
     return (
       <Card box={null} step={STEPS[0]} onKey={(name) => name === 'Escape' && close()}>
-        <button className="skip" onClick={close}>Überspringen</button>
-        <button className="primary" autoFocus onClick={() => { setIndex(1); onDemo(); }}>Mit Beispiel zeigen</button>
+        <button className="skip" onClick={close}>Skip</button>
+        <button className="primary" autoFocus onClick={() => { setIndex(1); onDemo(); }}>Show with example</button>
       </Card>
     );
   }
@@ -175,9 +175,9 @@ export function Tour({ hasMap, busy, onDemo, onClose }: Props) {
             if (name === 'ArrowRight') go(at + 1);
             if (name === 'ArrowLeft') go(at - 1);
           }}>
-          {!last && <button className="skip" onClick={close}>Überspringen</button>}
-          {at > 0 && <button onClick={() => go(at - 1)}>Zurück</button>}
-          <button className="primary" autoFocus onClick={() => (last ? close() : go(at + 1))}>{last ? 'Fertig' : 'Weiter'}</button>
+          {!last && <button className="skip" onClick={close}>Skip</button>}
+          {at > 0 && <button onClick={() => go(at - 1)}>Back</button>}
+          <button className="primary" autoFocus onClick={() => (last ? close() : go(at + 1))}>{last ? "Done" : "Continue"}</button>
         </Card>
       )}
     </Target>

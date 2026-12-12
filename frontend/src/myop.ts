@@ -4,12 +4,12 @@ import type { DateChange, Measure, Plan } from './types';
 export const fsKey = (m: Measure) => m.fs_id ?? m.id;
 export const currentStart = (m: Measure) => m.myop_start ?? m.start;
 export const currentEnd = (m: Measure) => m.myop_end ?? m.end;
-export const signed = (n: number) => `${n > 0 ? '+' : ''}${Number(n.toFixed(2)).toLocaleString('de-DE')} Tage`;
+export const signed = (n: number) => `${n > 0 ? '+' : ''}${Number(n.toFixed(2)).toLocaleString("en-GB")} days`;
 export const durationDays = (start: string, end: string) => (Date.parse(end) - Date.parse(start)) / 86_400_000;
 export function deviation(m: Measure, start: string, end: string): string {
   const delta = dayNumber(start) - dayNumber(m.start);
   const duration = durationDays(start, end) - durationDays(m.start, m.end!);
-  return Math.abs(delta) > .00001 ? signed(delta) : Math.abs(duration) > .00001 ? `Dauer ${signed(duration)}` : 'Unverändert';
+  return Math.abs(delta) > .00001 ? signed(delta) : Math.abs(duration) > .00001 ? `Duration ${signed(duration)}` : "Unchanged";
 }
 
 export function planningView(plan: Plan | null, discussed: boolean): Plan | null {

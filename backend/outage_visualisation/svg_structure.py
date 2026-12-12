@@ -17,9 +17,9 @@ from .svg_layers import is_hop
 from .svg_map import _SHAPES, _TAGS, SHEET, MapError, load_map
 from .svg_source import Node
 
-TYPES = {"UA": "Umspannanlage", "SS": "Sammelschiene", "TR": "Transformator", "SK": "Stromkreis",
-         "BEIN": "Bein", "SKZ": "Abschnitt", "VS": "Virtuelle Station", "KUE": "Kabelübergang",
-         "END": "Offenes Ende"}
+TYPES = {"UA": "Substation", "SS": "Busbar", "TR": "Transformer", "SK": "Circuit",
+         "BEIN": "Leg", "SKZ": "Section", "VS": "Junction", "KUE": "Cable transition",
+         "END": "Open end"}
 _ENDPOINTS = ("SS", "VS", "KUE", "END")  # where a section may end
 _VOLTAGES = ("380", "220")
 _SILENT = {"metadata", "style"}  # nothing is drawn with them; styles are reported by their use
@@ -111,7 +111,7 @@ def read(data: bytes) -> Optional[Structure]:
                 found.labels.append(node)
             if "data-type" in values or "data-code" in values:
                 anonymous += 1
-                item = Item(node, values.get("id") or f"zeile-{node.line}-{anonymous}", parent)
+                item = Item(node, values.get("id") or f"line-{node.line}-{anonymous}", parent)
                 if item.key in found.by_id:
                     item.key = f"{item.key}#{anonymous}"
                 found.items.append(item)
@@ -163,24 +163,24 @@ def _warnings(structure: Structure) -> Iterator[tuple[Optional[str], Issue]]:
         if item.missing:
             lacking = ", ".join(item.missing)
             yield item.key, warning(
-                f"{name!r} wird nicht als Betriebsmittel erkannt: es fehlt {lacking}.", item.node, name,
+                f"{name!r} is not recognised as equipment: {lacking} missing.", item.node, name,
                 found=" ".join(f'{k}="{v}"' for k, v in item.node.attributes.items() if k.startswith("data-") or k == "id")
                       or f"<{item.node.tag}>",
-                expected="eine Gruppe <g> mit id, data-type und data-code",
-                fix=f"{lacking} ergänzen – oder die data-Attribute entfernen, wenn es nur Zeichnung ist.")
+                expected="a <g> group with id, data-type and data-code",
+                fix=f"Add {lacking}, or remove the data attributes if this is drawing only.")
             continue
         kind = item.get("data-type")
         if kind not in TYPES:
-            yield item.key, warning(f"{name!r} hat den unbekannten data-type {kind!r}.", item.node, name,
-                                    found=kind, expected=", ".join(TYPES), fix="Einen der Typen eintragen.")
+            yield item.key, warning(f"{name!r} has the unknown data-type {kind!r}.", item.node, name,
+                                    found=kind, expected=", ".join(TYPES), fix="Enter one of the types.")
         if kind in ("SK", "SS") and item.get("data-voltage") not in _VOLTAGES:
-            yield item.key, warning(f"{name!r} hat keine Spannung 380 oder 220.", item.node, name,
-                                    found=item.get("data-voltage") or "kein data-voltage", expected="380 oder 220",
-                                    fix='data-voltage="380" oder data-voltage="220" ergänzen.')
+            yield item.key, warning(f"{name!r} has no voltage of 380 or 220.", item.node, name,
+                                    found=item.get("data-voltage") or "no data-voltage", expected="380 or 220",
+                                    fix='Add data-voltage="380" or data-voltage="220".')
         if not item.drawn:
-            yield item.key, warning(f"{name!r} hat kein Symbol und kann nicht hervorgehoben werden.", item.node, name,
-                                    expected="mindestens eine Form: path, line, circle, rect, polygon, polyline",
-                                    fix="Die Zeichnung in die Gruppe dieses Betriebsmittels legen.")
+            yield item.key, warning(f"{name!r} has no symbol and cannot be highlighted.", item.node, name,
+                                    expected="at least one shape: path, line, circle, rect, polygon, polyline",
+                                    fix="Move the drawing into the group of this equipment.")
         if kind in ("SKZ", "BEIN", "VS", "KUE", "END"):
             circuit = item.get("data-circuit")
             target = structure.by_id.get(circuit)
@@ -191,22 +191,22 @@ def _warnings(structure: Structure) -> Iterator[tuple[Optional[str], Issue]]:
                     around = around.parent
                 right = (by_code or around)
                 if circuit:
-                    problem = f"{name!r}: data-circuit verweist auf keinen Stromkreis."
+                    problem = f"{name!r}: data-circuit does not refer to a circuit."
                 else:
-                    problem = f"{name!r} hat kein data-circuit und gehört damit zu keinem Stromkreis."
+                    problem = f"{name!r} has no data-circuit and so belongs to no circuit."
                 yield item.key, warning(
-                    problem, item.node, name, found=f'data-circuit="{circuit}"' if circuit else "kein data-circuit",
-                    expected="data-circuit = id der Gruppe des Stromkreises (SK)",
-                    fix=f'data-circuit="{right.get("id")}" eintragen.' if right
-                    else "Die id des Stromkreises eintragen.")
+                    problem, item.node, name, found=f'data-circuit="{circuit}"' if circuit else "no data-circuit",
+                    expected="data-circuit = id of the circuit group (SK)",
+                    fix=f'Enter data-circuit="{right.get("id")}".' if right
+                    else "Enter the id of the circuit.")
         if kind in ("SK", "SKZ"):
             ends = [(side, item.get(side)) for side in ("data-from", "data-to")]
             absent = [side for side, value in ends if not value]
             if absent and kind == "SKZ":
                 yield item.key, warning(
-                    f"Abschnitt {name!r} ist ohne {' und '.join(absent)}: diese Verbindung fehlt im Netz.",
-                    item.node, name, expected="data-code der Sammelschiene (SS), VS, KUE oder END",
-                    fix=f"{' und '.join(absent)} ergänzen.")
+                    f"Section {name!r} has no {' and '.join(absent)}: this connection is missing in the network.",
+                    item.node, name, expected="data-code of the busbar (SS), VS, KUE or END",
+                    fix=f"Add {' and '.join(absent)}.")
             for side, value in ends:
                 if not value:
                     continue
@@ -217,50 +217,50 @@ def _warnings(structure: Structure) -> Iterator[tuple[Optional[str], Issue]]:
                 if target:
                     busbars = busbars_by_parent.get(target, [])
                     yield item.key, warning(
-                        f"Abschnitt {name!r}: {side} zeigt auf {TYPES.get(target.get('data-type'), 'ein anderes Betriebsmittel')}, "
-                        "nicht auf eine Sammelschiene oder einen Knoten.", item.node, name, found=shown,
-                        expected="data-code der Sammelschiene (SS), VS, KUE oder END",
-                        fix=("Eine Sammelschiene der Anlage eintragen: " + ", ".join(busbars) + ".") if busbars
-                        else "Den data-code einer Sammelschiene oder eines Knotens eintragen.")
+                        f"Section {name!r}: {side} points to the type “{TYPES.get(target.get('data-type'), 'other equipment')}”, "
+                        "not to a busbar or a node.", item.node, name, found=shown,
+                        expected="data-code of the busbar (SS), VS, KUE or END",
+                        fix=("Enter a busbar of the substation: " + ", ".join(busbars) + ".") if busbars
+                        else "Enter the data-code of a busbar or a node.")
                 else:
                     by_id = structure.by_id.get(value)
                     yield item.key, warning(
-                        f"Abschnitt {name!r}: {side} verweist auf den unbekannten Code {value!r}; "
-                        "diese Verbindung fehlt im Netz.", item.node, name, found=shown,
-                        expected="data-code eines vorhandenen Betriebsmittels (SS, VS, KUE, END)",
-                        fix=f'Das ist eine id; hier gehört der data-code {by_id.get("data-code")!r} hin.' if by_id
-                        else "Schreibweise prüfen oder das Betriebsmittel in der Karte ergänzen.")
+                        f"Section {name!r}: {side} refers to the unknown code {value!r}; "
+                        "this connection is missing in the network.", item.node, name, found=shown,
+                        expected="data-code of existing equipment (SS, VS, KUE, END)",
+                        fix=f'That is an id; the data-code {by_id.get("data-code")!r} belongs here.' if by_id
+                        else "Check the spelling or add the equipment to the map.")
     for node in structure.labels:
         wanted = node.attributes["data-for"]
         if not (wanted in structure.by_id or wanted in structure.by_code or wanted in structure.by_uuid):
-            yield None, warning(f"Beschriftung oder Rahmen verweist mit data-for auf {wanted!r}, das es nicht gibt.",
+            yield None, warning(f"A label or frame refers with data-for to {wanted!r}, which does not exist.",
                                 node, node.attributes.get("id"), found=f'data-for="{wanted}"',
-                                expected="id, data-code oder data-uuid eines Betriebsmittels",
-                                fix="Den Verweis korrigieren, sonst bleibt der Text beim Ausblenden stehen.")
+                                expected="id, data-code or data-uuid of a piece of equipment",
+                                fix="Correct the reference, otherwise the text stays visible when hiding.")
     for tag, nodes in structure.removed.items():
         inside = sum(1 for node in nodes for child in node.walk() if "data-type" in child.attributes)
-        also = f", darin {inside} Betriebsmittel" if inside else ""
-        yield None, warning(f"{len(nodes)} Element(e) <{svg_source.short(tag)}> werden samt Inhalt entfernt{also}.",
-                            nodes[0], found=f"<{svg_source.short(tag)}> ab Zeile {nodes[0].line}",
+        also = f", including {inside} equipment group(s)" if inside else ""
+        yield None, warning(f"{len(nodes)} <{svg_source.short(tag)}> element(s) are removed with their content{also}.",
+                            nodes[0], found=f"<{svg_source.short(tag)}> from line {nodes[0].line}",
                             expected="svg, g, path, line, circle, ellipse, rect, polygon, polyline, text, tspan",
-                            fix="Im Zeichenprogramm in einfache Formen umwandeln.")
+                            fix="Convert to simple shapes in the drawing program.")
     if structure.styled:
         first = structure.styled[0]
-        yield None, warning(f"{len(structure.styled)} Element(e) mit style=\"…\" oder <style>: das wird entfernt, "
-                            "Farben und Linien können fehlen.", first,
+        yield None, warning(f"{len(structure.styled)} element(s) with style=\"…\" or <style>: this is removed, "
+                            "colors and lines may be missing.", first,
                             found=first.attributes.get("style") or "<style>",
-                            expected='Attribute wie stroke="…", stroke-width="…", fill="…"',
-                            fix="Beim Export Stile in XML-Attribute umwandeln.")
+                            expected='attributes such as stroke="…", stroke-width="…", fill="…"',
+                            fix="Convert styles into XML attributes when exporting.")
     if structure.transformed:
         first = structure.transformed[0]
-        yield first.key, warning(f"{len(structure.transformed)} Betriebsmittel mit transform: „zur Auswahl zoomen“ "
-                                 "trifft dort daneben.", first.node, first.get("id") or None,
-                                 fix="Transformationen beim Export auflösen.")
+        yield first.key, warning(f"{len(structure.transformed)} equipment group(s) use transform: “Zoom to selection” "
+                                 "misses there.", first.node, first.get("id") or None,
+                                 fix="Flatten transforms when exporting.")
     if structure.commands:
         first = structure.commands[0]
-        yield None, warning(f"{len(structure.commands)} Pfad(e) nutzen andere Befehle als M, L, C, Z: „zur Auswahl "
-                            "zoomen“ trifft dort daneben.", first, expected="nur M, L, C, Z (absolut)",
-                            fix="Pfade beim Export in absolute Befehle umwandeln.")
+        yield None, warning(f"{len(structure.commands)} path(s) use commands other than M, L, C, Z: “Zoom to "
+                            "selection” misses there.", first, expected="only M, L, C, Z (absolute)",
+                            fix="Convert paths to absolute commands when exporting.")
 
 
 def warnings(data: bytes) -> list[Issue]:
@@ -274,13 +274,13 @@ def warnings(data: bytes) -> list[Issue]:
                    and not (node.attributes.get("id") == "highlights" and not node.children)]
         if shadows:
             found.append(Issue(severity="warning", sheet=SHEET, line=shadows[0].line,
-                               message=f"Schatten-Ebenen werden beim Laden entfernt: {len(shadows)}."))
+                               message=f"Shadow layers are removed on loading: {len(shadows)}."))
         hops = [node for node in structure.root.walk() if is_hop(node.attributes)]
         if hops:
             found.append(Issue(severity="warning", sheet=SHEET, line=hops[0].line,
-                               message=f"Kreuzungsbögen werden nicht mehr gezeichnet: {len(hops)}. Leitungen "
-                                       "kreuzen sich ohne Bogen, 380 kV liegt oben.",
-                               fix='Die Gruppen mit class="crossing" entfernen (--figma tut das).'))
+                               message=f"Crossing arcs are no longer drawn: {len(hops)}. Lines cross without "
+                                       "an arc, 380 kV lies on top.",
+                               fix='Remove the groups with class="crossing" (--figma does that).'))
     else:  # it loads anyway, but should say where it deviates
         found += [i.model_copy(update={"severity": "warning"}) for i in figma_tree.check_tree(structure.root)]
     return found
@@ -333,7 +333,7 @@ def graph(data: bytes) -> dict:
             ghosts[value] = f"fehlt:{value}"
             nodes.append({"key": ghosts[value], "id": None, "type": None, "code": value, "name": "", "voltage": None,
                           "line": None, "x": None, "y": None, "state": "fehlt", "attributes": {},
-                          "problems": [f"Auf {value!r} wird verwiesen, es steht aber nicht in der Karte."]})
+                          "problems": [f"{value!r} is referred to but is not in the map."]})
         return ghosts[value]
 
     def edge(source: Item, value: str, table: dict[str, Item], kind: str) -> None:

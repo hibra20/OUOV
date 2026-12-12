@@ -39,7 +39,7 @@ def _check(event: str, args: tuple) -> None:
     else:
         return
     if not _local(host):
-        raise PermissionError(f"Netzwerkzugriff ist gesperrt: {event} {host!r}")
+        raise PermissionError(f"Network access is blocked: {event} {host!r}")
 
 
 def forbid_network() -> None:

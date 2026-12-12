@@ -86,7 +86,7 @@ describe('filter of the name column', () => {
     open();
     expect(boxes().map((b) => b.checked)).toEqual([false, true, false]);
     click(boxes()[0]);
-    click(button('Abbrechen'));
+    click(button("Cancel"));
     expect(menu()).toBeNull();
     open();
     act(() => menu()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
@@ -97,7 +97,7 @@ describe('filter of the name column', () => {
   it('can be taken off again', () => {
     show(new Set(['FS-2']));
     open();
-    click(button('Filter löschen'));
+    click(button("Clear filter"));
     expect(applied).toHaveBeenCalledWith(null);
   });
 });

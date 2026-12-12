@@ -14,8 +14,8 @@ export interface Simulation {
   playing: boolean;
 }
 
-export const STEPS: [string, number][] = [['Tag', 1], ['Woche', 7], ['Monat', 30]];
-export const SPEEDS: [string, number][] = [['langsam', 1600], ['normal', 800], ['schnell', 300]]; // ms per step
+export const STEPS: [string, number][] = [["Day", 1], ["Week", 7], ["Month", 30]];
+export const SPEEDS: [string, number][] = [['slow', 1600], ['normal', 800], ['fast', 300]]; // ms per step
 
 /** What is walked through: the window of the time plan. A window of one step runs on to the end of the plan. */
 export function simulationRange([from, to]: Range, full: Range, step: number): Range {

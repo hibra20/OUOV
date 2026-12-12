@@ -50,7 +50,7 @@ def test_a_wide_measure_sheet_keeps_all_its_columns(tmp_path):
     client, _ = loaded(tmp_path)
 
     def wide(book):
-        sheet = book["Massnahmen"]
+        sheet = book["Measures"]
         for column in range(sheet.max_column + 1, 601):
             sheet.cell(1, column, f"Zusatz {column}")
         sheet.cell(2, 600, "bleibt")
@@ -58,7 +58,7 @@ def test_a_wide_measure_sheet_keeps_all_its_columns(tmp_path):
     response = upload(client, "/api/plan", "breit.xlsx", edited(demo_plan(), wide))
     assert response.status_code == 200, response.text
     stored = load_workbook(io.BytesIO(client.get("/api/plan.xlsx").content))
-    assert stored["Massnahmen"].cell(2, 600).value == "bleibt"
+    assert stored["Measures"].cell(2, 600).value == "bleibt"
 
 
 def test_large_merged_ranges_are_accepted(tmp_path):
@@ -75,7 +75,7 @@ def test_merged_cells_where_the_new_columns_go_do_not_stop_the_import(tmp_path):
     client, _ = loaded(tmp_path)
 
     def merged(book):
-        sheet = book["Massnahmen"]
+        sheet = book["Measures"]
         after = sheet.max_column + 1
         sheet.cell(3, after - 1, "Notiz")
         sheet.merge_cells(start_row=3, end_row=3, start_column=after - 1, end_column=after + 2)
@@ -83,7 +83,7 @@ def test_merged_cells_where_the_new_columns_go_do_not_stop_the_import(tmp_path):
 
     response = upload(client, "/api/plan", "verbunden.xlsx", edited(demo_plan(), merged))
     assert response.status_code == 200, response.text
-    sheet = load_workbook(io.BytesIO(client.get("/api/plan.xlsx").content))["Massnahmen"]
+    sheet = load_workbook(io.BytesIO(client.get("/api/plan.xlsx").content))["Measures"]
     assert [str(r) for r in sheet.merged_cells.ranges] == ["A200:C201"]
     assert "Notiz" in [c.value for c in sheet[3]]
 
@@ -106,7 +106,7 @@ def test_very_many_overlapping_measures_are_gathered_without_dropping_any(index)
     overlaps = [h for h in scene.hints if h.kind == "overlap"]
     assert len(overlaps) == 1 and overlaps[0].element_ids == ["SK-380-DEMO0001"]
     assert overlaps[0].measure_ids == [f"F{n:04}" for n in range(1500)]
-    assert "1500 Maßnahmen" in overlaps[0].message
+    assert "1500 measures" in overlaps[0].message
     assert seconds < 2
 
 

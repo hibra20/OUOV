@@ -29,13 +29,13 @@ export class Recovery extends Component<Props, { error: string | null }> {
     return (
       <div className="welcome">
         <div className="hero">
-          <h1>Die Ansicht konnte nicht gezeichnet werden.</h1>
+          <h1>The view could not be rendered.</h1>
           <p role="alert" className="missing">{this.state.error}</p>
-          <p className="note">Deine geladenen Dateien bleiben erhalten. Beim Schließen oder Neubeginnen bleibt eine Kopie im Ordner history.</p>
+          <p className="note">Your loaded files are retained. Closing or restarting keeps a copy in the history folder.</p>
           <div className="actions">
-            <button className="primary" onClick={this.after()}>Neu laden</button>
-            <button onClick={this.after(api.closePlan)}>Plan schließen</button>
-            <button onClick={this.after(api.resetWorkspace)}>Neu beginnen</button>
+            <button className="primary" onClick={this.after()}>Reload</button>
+            <button onClick={this.after(api.closePlan)}>Close plan</button>
+            <button onClick={this.after(api.resetWorkspace)}>Start again</button>
           </div>
         </div>
       </div>

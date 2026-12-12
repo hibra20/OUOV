@@ -1,6 +1,6 @@
 #!/bin/sh
-# GridHorizon aus dem Quellcode starten: richtet beim ersten Mal alles ein.
-# Fertige Pakete ohne Einrichtung gibt es als Release (siehe README.md).
+# Start GridHorizon from the sources: sets everything up the first time.
+# Ready-made packages without any setup are published as releases (see README.md).
 set -e
 cd "$(dirname "$0")"
 if [ ! -x .venv/bin/python ]; then
@@ -9,7 +9,7 @@ fi
 .venv/bin/python -c "import outage_visualisation" 2>/dev/null || .venv/bin/python -m pip install -q -c release/constraints.txt -e backend
 [ -d frontend/node_modules ] || (cd frontend && npm ci --no-fund)
 (cd frontend && npm run build >/dev/null)
-# Immer den Backend-Code dieses Checkouts verwenden, auch wenn in .venv noch
-# eine nicht-editierbare Installation aus einem früheren Start liegt.
+# Always use the backend code of this checkout, even if .venv still holds a
+# non-editable installation from an earlier start.
 export PYTHONPATH="$PWD/backend${PYTHONPATH:+:$PYTHONPATH}"
 exec .venv/bin/python -m outage_visualisation "$@"

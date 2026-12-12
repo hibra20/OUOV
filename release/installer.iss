@@ -24,7 +24,6 @@ WizardStyle=modern
 CloseApplications=yes
 
 [Languages]
-Name: "de"; MessagesFile: "compiler:Languages\German.isl"
 Name: "en"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
@@ -33,13 +32,15 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 [InstallDelete]
 ; libraries of an older version must not stay behind; loaded maps and plans lie elsewhere
 Type: filesandordirs; Name: "{app}\_internal"
+; the browser shortcut had a German name up to now
+Type: files; Name: "{autoprograms}\{#Name} (im Browser).lnk"
 
 [Files]
 Source: "{#Source}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{autoprograms}\{#Name}"; Filename: "{app}\{#Name}.exe"
-Name: "{autoprograms}\{#Name} (im Browser)"; Filename: "{app}\{#Name}.exe"; Parameters: "--browser"
+Name: "{autoprograms}\{#Name} (in browser)"; Filename: "{app}\{#Name}.exe"; Parameters: "--browser"
 Name: "{autodesktop}\{#Name}"; Filename: "{app}\{#Name}.exe"; Tasks: desktopicon
 
 [Run]

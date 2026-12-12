@@ -248,4 +248,4 @@ data/backups/
 *.p12
 *.pfx
 *.xlsx
-!beispiele/*.xlsx
+!examples/*.xlsx

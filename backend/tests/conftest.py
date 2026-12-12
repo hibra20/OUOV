@@ -8,8 +8,8 @@ from outage_visualisation.demo import drawing, demo_plan
 from outage_visualisation.excel import read_plan
 from outage_visualisation.svg_map import load_map
 
-MEASURE_HEADER = ["Massnahme_ID", "Typ", "Stromkreis_ID", "Equipment_ID", "Beginn", "Ende", "Status",
-                  "Projekt_ID", "UENB", "Grund", "Verantwortlich", "Kommentar"]
+MEASURE_HEADER = ["Measure_ID", "Type", "Circuit_ID", "Equipment_ID", "Start", "End", "Status",
+                  "Project_ID", "TSO", "Reason", "Responsible", "Comment"]
 
 
 @pytest.fixture(scope="session")
@@ -19,17 +19,17 @@ def index():
 
 @pytest.fixture(scope="session")
 def plan(index):
-    return read_plan(demo_plan(), "beispielplan.xlsx", index)
+    return read_plan(demo_plan(), "example-plan.xlsx", index)
 
 
 def workbook(measures=(), projects=(), links=(), header=MEASURE_HEADER) -> bytes:
     book = Workbook()
     sheet = book.active
-    sheet.title = "Massnahmen"
+    sheet.title = "Measures"
     for row in (header, *measures):
         sheet.append(list(row))
-    for title, head, rows in (("Projekte", ["Projekt_ID", "Projektname", "Farbe", "Status", "Beginn", "Ende"], projects),
-                              ("Projekt_Equipment", ["Projekt_ID", "Stromkreis_ID", "Equipment_ID"], links)):
+    for title, head, rows in (("Projects", ["Project_ID", "Project_Name", "Color", "Status", "Start", "End"], projects),
+                              ("Project_Equipment", ["Project_ID", "Circuit_ID", "Equipment_ID"], links)):
         extra = book.create_sheet(title)
         for row in (head, *rows):
             extra.append(list(row))

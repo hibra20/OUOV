@@ -131,11 +131,11 @@ export function MapView({ map, caption, elements, scene, drawing, selected, focu
 
   return (
     <div className="map" data-tour="map">
-      <div className="map-canvas" ref={host} title="Ziehen verschiebt, Mausrad zoomt, Klick wählt aus" />
-      <div className="map-tools" role="toolbar" aria-label="Kartenausschnitt">
-        <button onClick={() => zoom(0.7)} aria-label="Vergrößern">+</button>
-        <button onClick={() => zoom(1 / 0.7)} aria-label="Verkleinern">−</button>
-        <button onClick={() => show(full())}>Ganze Karte</button>
+      <div className="map-canvas" ref={host} title="Drag to pan, scroll to zoom, click to select" />
+      <div className="map-tools" role="toolbar" aria-label="Map viewport">
+        <button onClick={() => zoom(0.7)} aria-label="Zoom in">+</button>
+        <button onClick={() => zoom(1 / 0.7)} aria-label="Zoom out">−</button>
+        <button onClick={() => show(full())}>Fit whole map</button>
       </div>
       <div className="map-caption"><b>{map.title}</b><small>{caption}</small></div>
       {hover && <div className="map-tooltip" role="tooltip" style={{ left: hover.x, top: hover.y }}><b>{hover.name}</b><small>{hover.detail}</small></div>}

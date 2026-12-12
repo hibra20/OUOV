@@ -16,7 +16,7 @@ import sys
 from pathlib import Path
 
 NAME = "GridHorizon"
-ENDINGS = ("quellcode.zip", "python.zip", "windows-browser.zip", "windows-setup.exe",
+ENDINGS = ("source.zip", "python.zip", "windows-browser.zip", "windows-setup.exe",
            "macos-arm64.dmg", "macos-x64.dmg", "linux-amd64.deb")
 
 
@@ -31,7 +31,7 @@ def _digest(path: Path) -> str:
 def record(folder: Path, job: str) -> str:
     found = list(folder.iterdir())
     if len(found) != 1 or not found[0].is_file():
-        raise SystemExit(f"Erwartet wird genau eine Datei in {folder}: {sorted(p.name for p in found)}")
+        raise SystemExit(f"Expected exactly one file in {folder}: {sorted(p.name for p in found)}")
     return f"{job}={_digest(found[0])}  {found[0].name}"
 
 
@@ -43,13 +43,13 @@ def verify(folder: Path, digests: str, version: str) -> None:
         digest, _, name = line.partition("  ")
         reported[name] = digest
     if len(lines) != len(wanted) or set(reported) != wanted:
-        raise SystemExit(f"Die Paket-Jobs melden nicht genau die sieben Pakete: {sorted(reported)}")
+        raise SystemExit(f"The package jobs do not report exactly the seven packages: {sorted(reported)}")
     found = {p.name: p for p in folder.iterdir()}
     if set(found) != wanted or not all(p.is_file() and not p.is_symlink() for p in found.values()):
-        raise SystemExit(f"Der Ordner enthält nicht genau die sieben Pakete: {sorted(found)}")
+        raise SystemExit(f"The folder does not hold exactly the seven packages: {sorted(found)}")
     for name, path in sorted(found.items()):
         if _digest(path) != reported[name]:
-            raise SystemExit(f"{name} ist nicht die Datei, die gebaut wurde.")
+            raise SystemExit(f"{name} is not the file that was built.")
 
 
 def main(arguments: list[str]) -> None:
@@ -57,7 +57,7 @@ def main(arguments: list[str]) -> None:
         print(record(Path(arguments[1]), arguments[2]))
     elif len(arguments) == 2 and arguments[0] == "verify":
         verify(Path(arguments[1]), os.environ["DIGESTS"], os.environ["VERSION"])
-        print("Pakete geprüft.")
+        print("Packages verified.")
     else:
         raise SystemExit(__doc__)
 

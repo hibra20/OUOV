@@ -44,17 +44,17 @@ def decide(source: str, tags: Iterable[str], ref: str, wanted: str, run: str) ->
     def required(text: str) -> tuple[int, int, int]:
         version = parse(text)
         if version is None:
-            raise SystemExit(f"Keine Versionsnummer der Form 1.2.3: {text!r}")
+            raise SystemExit(f"Not a version number of the form 1.2.3: {text!r}")
         return version
 
     if ref.startswith("refs/tags/"):
         return release(required(ref.removeprefix("refs/tags/")))
     if wanted.strip():
         if ref != "refs/heads/main":
-            raise SystemExit("Eine Version wird nur auf main oder mit einem Tag veröffentlicht.")
+            raise SystemExit("A version is only released on main or with a tag.")
         version = required(wanted)
         if version in released:
-            raise SystemExit(f"Version {_name(version)} ist schon veröffentlicht.")
+            raise SystemExit(f"Version {_name(version)} has already been released.")
         return release(version)
     version = required(source)
     if ref == "refs/heads/main" and (not released or version > released[-1]):

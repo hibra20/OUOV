@@ -58,28 +58,28 @@ def _verified(data: bytes, plan: Plan, index: MapIndex) -> bytes:
         again = read_plan(data, plan.filename, index, imported_at=plan.imported_at)
         wanted, found = plan.model_dump(include=_RECORDS), again.model_dump(include=_RECORDS)
     except Exception as error:  # whatever the reason, a start would fail the same way
-        raise PlanError(f"Der Plan konnte nicht gespeichert und zurückgelesen werden: {error}") from error
+        raise PlanError(f"The plan could not be saved and read back: {error}") from error
     different = sorted(name for name in _RECORDS if wanted[name] != found[name])
     if different:
-        message = ("Der Plan würde nach dem Speichern anders zurückgelesen "
-                   f"({', '.join(different)}). Es wurde nichts geändert.")
-        raise PlanError(message, [Issue(severity="error", sheet="Speichern", message=message,
+        message = ("After saving, the plan would be read back differently "
+                   f"({', '.join(different)}). Nothing was changed.")
+        raise PlanError(message, [Issue(severity="error", sheet="Saving", message=message,
                                         found=_first_difference(wanted[different[0]], found[different[0]]),
-                                        fix="Den genannten Wert in der Datei vereinfachen (z. B. Sonderzeichen oder "
-                                            "sehr lange Texte) und erneut prüfen.")])
+                                        fix="Simplify the named value in the file (e.g. special characters or "
+                                            "very long texts) and check again.")])
     return data
 
 
 def _first_difference(wanted: list, found: list) -> str:
     if len(wanted) != len(found):
-        return f"{len(wanted)} Einträge vor, {len(found)} nach dem Speichern"
+        return f"{len(wanted)} entries before, {len(found)} after saving"
     for before, after in zip(wanted, found):
         if before != after:
             if not isinstance(before, dict):
-                return f"{before!r} wird zu {after!r}"
+                return f"{before!r} becomes {after!r}"
             key = next(k for k in before if before[k] != after.get(k))
-            return f"{before.get('id', '')} · {key}: {before[key]!r} wird zu {after.get(key)!r}"
-    return "andere Reihenfolge"
+            return f"{before.get('id', '')} · {key}: {before[key]!r} becomes {after.get(key)!r}"
+    return "different order"
 
 
 def _fault(plan: Plan, error: ValueError, where: str, fix: str) -> PlanError:
@@ -146,12 +146,12 @@ class Workspace:
                     self.map_filename = None
         except Exception as error:
             self.svg = self.index = None
-            self.problem = f"Die gespeicherte Netzkarte konnte nicht geladen werden: {error}"
+            self.problem = f"The saved network map could not be loaded: {error}"
         if self.index and self._plan_file.exists():
             try:
                 self.plan = self._read_stored_plan(self.index)
             except Exception as error:
-                self.problem = f"Der gespeicherte Plan konnte nicht geladen werden: {error}"
+                self.problem = f"The saved plan could not be loaded: {error}"
 
     def _read_stored_plan(self, index: MapIndex) -> Plan:
         filename, imported_at = "plan.xlsx", None
@@ -187,9 +187,8 @@ class Workspace:
                 plan = self._read_stored_plan(index)
             except Exception as error:
                 if self.plan is not None:
-                    raise PlanError(f"Der geladene Plan passt nicht zu dieser Karte: {error}") from error
-                problem = ("Der gespeicherte Plan war nicht lesbar und liegt jetzt im Ordner "
-                           f"history: {error}")
+                    raise PlanError(f"The loaded plan does not match this map: {error}") from error
+                problem = f"The saved plan was not readable and is now in the history folder: {error}"
         if plan is not None and accept is not None:
             accept(plan)
         if problem:
@@ -208,7 +207,7 @@ class Workspace:
     def prepare_plan(self, data: bytes, filename: str) -> tuple[Plan, bytes]:
         """Check import and workbook compatibility without replacing the current plan."""
         if self.index is None:
-            raise PlanError("Zuerst eine Netzkarte laden.")
+            raise PlanError("Load a network map first.")
         plan = read_plan(data, safe_name(filename), self.index)
         from .myop import check_records, merge_existing
         from .myop_excel import export
@@ -216,18 +215,18 @@ class Workspace:
             if self.plan is not None:
                 merge_existing(plan, self.plan)
         except ValueError as error:
-            raise _fault(plan, error, "Abgleich mit dem geladenen Plan",
-                         "Die Datei ist ein anderer Stand, als GridHorizon kennt: den zuletzt exportierten Plan "
-                         "bearbeiten – oder zuerst „Plan schließen“ und die Datei dann neu laden.") from error
+            raise _fault(plan, error, "Comparison with the loaded plan",
+                         "The file is a different state from the one GridHorizon knows: edit the last exported "
+                         "plan, or first choose “Close plan” and then load the file again.") from error
         try:
             check_records(plan)
         except ValueError as error:
-            raise _fault(plan, error, "MYOP-Daten",
-                         "Die MYOP-Blätter schreibt GridHorizon selbst: einen unveränderten Export verwenden.") from error
+            raise _fault(plan, error, "MYOP data",
+                         "GridHorizon writes the MYOP sheets itself: use an unchanged export.") from error
         try:
             stored = export(data, plan)
         except ValueError as error:
-            raise _fault(plan, error, "Excel-Tabelle", "Die genannte Stelle in der Mappe korrigieren.") from error
+            raise _fault(plan, error, "Excel table", "Correct the named place in the workbook.") from error
         return plan, _verified(stored, plan, self.index)
 
     @_locked
@@ -258,7 +257,7 @@ class Workspace:
     def reset(self) -> None:
         """Archive the final working files before closing the map and plan."""
         if self._map_file.exists():
-            self._archive(self.map_filename or "netzkarte.svg", self._map_file.read_bytes())
+            self._archive(self.map_filename or "network-map.svg", self._map_file.read_bytes())
         if self._plan_file.exists():
             self._archive("MYOP-" + (self.plan.filename if self.plan else "plan.xlsx"),
                           self._plan_file.read_bytes())
@@ -285,7 +284,7 @@ class Workspace:
     def replace_plan(self, data: bytes, plan: Plan) -> None:
         """Take over an edited state of the loaded plan. The state before it stays in history."""
         data = _verified(data, plan, self.index)
-        self._archive("Stand-" + self.plan.filename, self._plan_file.read_bytes())
+        self._archive("Previous-" + self.plan.filename, self._plan_file.read_bytes())
         _replace(self._plan_file, data)
         self.plan, self.problem = plan, None
         self.version += 1

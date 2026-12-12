@@ -54,14 +54,14 @@ describe('MYOP interaction', () => {
   it('shows before/after, shift and duration; discarding never calls save', () => {
     const save = vi.fn(), close = vi.fn();
     act(() => root.render(<ConfirmChange plan={plan} meeting={meeting} changes={[{ fs_id: 'one', revision: 0, start: '2027-03-09T07:00:00+01:00', end: '2027-03-13T18:00:00+01:00' }]} onSave={save} onClose={close} />));
-    expect(host.textContent).toContain('+8 Tage'); expect(host.textContent).toContain('Unverändert');
+    expect(host.textContent).toContain("+8 days"); expect(host.textContent).toContain("Unchanged");
     expect(host.textContent).toContain('01.03.2027'); expect(host.textContent).toContain('09.03.2027');
-    act(() => button('Verwerfen').click()); expect(close).toHaveBeenCalledOnce(); expect(save).not.toHaveBeenCalled();
+    act(() => button("Discard").click()); expect(close).toHaveBeenCalledOnce(); expect(save).not.toHaveBeenCalled();
   });
   it('retains the dialog and reports a failed save', async () => {
-    const close = vi.fn(), save = vi.fn().mockRejectedValue(new Error('Plan wurde geändert'));
+    const close = vi.fn(), save = vi.fn().mockRejectedValue(new Error('The plan was changed'));
     act(() => root.render(<ConfirmChange plan={plan} meeting={meeting} changes={[{ fs_id: 'one', revision: 0, start: '2027-03-09T07:00:00+01:00', end: '2027-03-13T18:00:00+01:00' }]} onSave={save} onClose={close} />));
-    await act(async () => button('Änderung bestätigen').click());
-    expect(host.querySelector('[role=alert]')!.textContent).toBe('Plan wurde geändert'); expect(close).not.toHaveBeenCalled();
+    await act(async () => button("Confirm change").click());
+    expect(host.querySelector('[role=alert]')!.textContent).toBe('The plan was changed'); expect(close).not.toHaveBeenCalled();
   });
 });

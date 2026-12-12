@@ -12,20 +12,20 @@ interface Props {
 }
 
 const LEVELS: [Level, string, string][] = [
-  ['380', '380 kV', 'Leitungen und reine 380-kV-Anlagen'],
-  ['380/220', '380/220 kV', 'Anlagen mit beiden Spannungen und Trafos'],
-  ['220', '220 kV', 'Leitungen und reine 220-kV-Anlagen'],
+  ['380', '380 kV', "Lines and substations with 380 kV only"],
+  ['380/220', '380/220 kV', "Substations with both voltage levels and transformers"],
+  ['220', '220 kV', "Lines and substations with 220 kV only"],
 ];
 
 type Switch = 'overhead' | 'cable' | 'transformers' | 'junctions' | 'transitions' | 'stationNames' | 'lineNames';
 const SWITCHES: [Switch, string][] = [
-  ['overhead', 'Freileitungen'],
-  ['cable', 'Kabel'],
-  ['transformers', 'Transformatoren'],
-  ['junctions', 'Virtuelle Stationen'],
-  ['transitions', 'Kabelübergänge'],
-  ['stationNames', 'Anlagennamen'],
-  ['lineNames', 'Leitungs- und Punktnamen'],
+  ['overhead', "Overhead lines"],
+  ['cable', "Cables"],
+  ['transformers', "Transformers"],
+  ['junctions', "Junctions"],
+  ['transitions', "Cable transitions"],
+  ['stationNames', "Substation names"],
+  ['lineNames', "Line and point names"],
 ];
 
 export function VisibilityPanel({ elements, visibility, manual, onChange, onReset }: Props) {
@@ -44,8 +44,8 @@ export function VisibilityPanel({ elements, visibility, manual, onChange, onRese
   const only = (level: Level) => onChange({ ...visibility, levels: { '380': false, '380/220': false, '220': false, [level]: true } });
 
   return (
-    <Section id="show" title="Auf der Karte zeigen" badge={changed ? 'eingeschränkt' : undefined}>
-      {changed && <button className="link reset" onClick={onReset}>Alles einblenden</button>}
+    <Section id="show" title="Show on map" badge={changed ? "restricted" : undefined}>
+      {changed && <button className="link reset" onClick={onReset}>Show all</button>}
       {LEVELS.map(([level, label, hint]) => (
         <div key={level} className="level" title={hint}>
           <label className="check">
@@ -57,11 +57,11 @@ export function VisibilityPanel({ elements, visibility, manual, onChange, onRese
               {counts.levels[level]} UA{level !== '380/220' && ` · ${counts.lines[level]} SK`}
             </span>
           </label>
-          <button className="link" onClick={() => only(level)} aria-label={`nur ${label} zeigen`}>nur</button>
+          <button className="link" onClick={() => only(level)} aria-label={`show only ${label}`}>only</button>
         </div>
       ))}
       <details>
-        <summary>Betriebsmittel und Namen</summary>
+        <summary>Equipment and names</summary>
         {SWITCHES.map(([key, label]) => (
           <label key={key} className="check">
             <input type="checkbox" checked={visibility[key]} onChange={(e) => onChange({ ...visibility, [key]: e.target.checked })} />
@@ -70,10 +70,10 @@ export function VisibilityPanel({ elements, visibility, manual, onChange, onRese
         ))}
       </details>
       <details>
-        <summary>Betreiber<span className="count">{visibility.hiddenOperators.length ? `${visibility.hiddenOperators.length} aus` : 'alle'}</span></summary>
+        <summary>Operator<span className="count">{visibility.hiddenOperators.length ? `${visibility.hiddenOperators.length} off` : "all"}</span></summary>
         <div className="chips">
-          <button onClick={() => onChange({ ...visibility, hiddenOperators: [] })}>alle</button>
-          <button onClick={() => onChange({ ...visibility, hiddenOperators: counts.operators })}>keine</button>
+          <button onClick={() => onChange({ ...visibility, hiddenOperators: [] })}>all</button>
+          <button onClick={() => onChange({ ...visibility, hiddenOperators: counts.operators })}>none</button>
         </div>
         {counts.operators.map((operator) => (
           <label key={operator} className="check">

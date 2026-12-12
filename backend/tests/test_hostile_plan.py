@@ -74,14 +74,14 @@ def refused(client, data: bytes, words: str):
     assert client.get("/api/plan").json() == before
 
 
-@pytest.mark.parametrize("title", ["Measures", "Maßnahmen"])
+@pytest.mark.parametrize("title", ["Massnahmen", "Maßnahmen"])
 def test_two_measure_sheets_are_refused_as_ambiguous(tmp_path, title):
     client, _ = loaded(tmp_path)
 
     def second(book):
         book.create_sheet(title, 0)["A1"] = "Köder"
 
-    refused(client, edited(demo_plan(), second), "mehrere Maßnahmenblätter")
+    refused(client, edited(demo_plan(), second), "several sheets with measures")
 
 
 def test_myop_dates_on_anything_but_an_outage_are_refused(tmp_path):
@@ -89,19 +89,19 @@ def test_myop_dates_on_anything_but_an_outage_are_refused(tmp_path):
     stored = client.get("/api/plan.xlsx").content
 
     def poison(book):
-        sheet = book["Massnahmen"]
-        row = next(r for r in range(2, sheet.max_row + 1) if sheet.cell(r, column(sheet, "Typ")).value == "ABN")
+        sheet = book["Measures"]
+        row = next(r for r in range(2, sheet.max_row + 1) if sheet.cell(r, column(sheet, "Type")).value == "ABN")
         for name in ("MYOP Start", "MYOP End"):
             sheet.cell(row, column(sheet, f"Discussed in MYOP | {name}"), "2027-08-01T07:00:00+02:00")
 
-    refused(client, edited(stored, poison), "nur für Freischaltungen")
+    refused(client, edited(stored, poison), "only possible for outages")
 
 
 def test_a_history_row_may_not_take_the_id_of_an_original_entry(tmp_path):
     client, _ = loaded(tmp_path)
     fs_id = "FS-EIGEN"
     book = load_workbook(io.BytesIO(demo_plan()))
-    sheet = book["Massnahmen"]
+    sheet = book["Measures"]
     sheet.cell(1, sheet.max_column + 1, "FS_ID")
     sheet.cell(2, sheet.max_column, fs_id)
     history = book.create_sheet(HISTORY)
@@ -109,14 +109,14 @@ def test_a_history_row_may_not_take_the_id_of_an_original_entry(tmp_path):
     history.append([str(uuid5(NAMESPACE_URL, f"original:{fs_id}")), fs_id, None, None, "2027-01-01",
                     "2027-01-01T10:00:00+01:00", "Fremd", "comment", None, None, None, None, "x", 0])
     client.delete("/api/plan", headers=CLIENT)
-    refused(client, saved(book), "Doppelte MYOP-Historieneinträge")
+    refused(client, saved(book), "Duplicate MYOP history entries")
 
 
 def test_nothing_is_stored_that_cannot_be_read_back(tmp_path, monkeypatch):
     client, workspace = loaded(tmp_path)
     stored = (tmp_path / "plan.xlsx").read_bytes()
     monkeypatch.setattr(myop_excel, "export", lambda data, plan: b"kaputt")
-    with pytest.raises(PlanError, match="zurückgelesen"):
+    with pytest.raises(PlanError, match="read back"):
         workspace.set_plan(demo_plan(), "neu.xlsx")
     assert (tmp_path / "plan.xlsx").read_bytes() == stored
     response = client.post("/api/myop/meetings", headers=CLIENT,
@@ -142,7 +142,7 @@ def test_an_unreadable_stored_plan_does_not_block_another_map(tmp_path):
     (tmp_path / "plan.xlsx").write_bytes(b"defekt")
     workspace = Workspace(tmp_path)
     workspace.set_map((tmp_path / "map.svg").read_bytes(), "netz.svg")
-    assert workspace.plan is None and "Plan" in workspace.problem
+    assert workspace.plan is None and "saved plan" in workspace.problem
     assert not (tmp_path / "plan.xlsx").exists()
     assert b"defekt" in [p.read_bytes() for p in (tmp_path / "history").iterdir()]
 
@@ -179,7 +179,7 @@ def test_case_variants_of_the_record_sheets_do_not_divert_the_records(tmp_path):
 
 def shared_string_formula(data: bytes) -> bytes:
     """A formula cell whose cached value points into the author's own string table."""
-    data = edited(data, lambda book: book["Massnahmen"].__setitem__("M1", "Zusatz"))
+    data = edited(data, lambda book: book["Measures"].__setitem__("M1", "Zusatz"))
 
     def sheet(value):
         root = fromstring(value)
@@ -206,13 +206,13 @@ def test_a_text_formula_with_a_shared_string_result_survives_the_rewrite(tmp_pat
     client, workspace = loaded(tmp_path)
     workspace.set_plan(shared_string_formula(demo_plan()), "formel.xlsx")
     assert Workspace(tmp_path).plan is not None
-    cached = load_workbook(io.BytesIO((tmp_path / "plan.xlsx").read_bytes()), data_only=True)["Massnahmen"]["M2"].value
+    cached = load_workbook(io.BytesIO((tmp_path / "plan.xlsx").read_bytes()), data_only=True)["Measures"]["M2"].value
     assert cached == "s499"
 
 
 def test_only_the_usual_zip_methods_are_unpacked(tmp_path):
     client, _ = loaded(tmp_path)
-    refused(client, rewritten(demo_plan(), {}, zipfile.ZIP_BZIP2), "Kompressionsverfahren")
+    refused(client, rewritten(demo_plan(), {}, zipfile.ZIP_BZIP2), "unusual compression method")
 
 
 def test_another_plan_that_only_shares_a_project_gets_nothing_of_this_one(tmp_path):
@@ -233,14 +233,14 @@ def test_a_bare_revision_number_does_not_replace_confirmed_dates(tmp_path):
     client, _, fs_id, _ = confirmed(tmp_path)
 
     def forge(book):
-        sheet = book["Massnahmen"]
+        sheet = book["Measures"]
         for row in range(2, sheet.max_row + 1):
             if sheet.cell(row, column(sheet, "FS_ID")).value == fs_id:
                 sheet.cell(row, column(sheet, "Discussed in MYOP | Revision"), 99)
                 sheet.cell(row, column(sheet, "Discussed in MYOP | MYOP Start"), "2029-01-01T07:00:00+01:00")
                 sheet.cell(row, column(sheet, "Discussed in MYOP | MYOP End"), "2029-01-02T07:00:00+01:00")
 
-    refused(client, edited(client.get("/api/plan.xlsx").content, forge), "Revision 99")
+    refused(client, edited(client.get("/api/plan.xlsx").content, forge), "revision 99")
 
 
 def history_row(book, meeting: str, **values):
@@ -256,7 +256,7 @@ def history_row(book, meeting: str, **values):
 def test_no_entry_is_added_to_a_meeting_that_has_ended(tmp_path):
     client, _, _, meeting = confirmed(tmp_path)
     data = edited(client.get("/api/plan.xlsx").content, lambda book: history_row(book, meeting))
-    refused(client, data, "beendete Besprechung")
+    refused(client, data, "meeting that has ended")
 
 
 @pytest.mark.parametrize("values", [{"Modified By": "Jemand Anderes"}, {"Meeting Date": "2027-04-01"}])
@@ -264,7 +264,7 @@ def test_an_entry_has_to_match_its_meeting(tmp_path, values):
     client, _, _, meeting = confirmed(tmp_path)
     data = edited(client.get("/api/plan.xlsx").content, lambda book: history_row(book, meeting, **values))
     client.delete("/api/plan", headers=CLIENT)
-    refused(client, data, "passt nicht zur Besprechung")
+    refused(client, data, "does not fit the meeting")
 
 
 def test_the_check_lists_what_the_file_changes_in_the_agreed_state(tmp_path):
@@ -278,10 +278,10 @@ def test_the_check_lists_what_the_file_changes_in_the_agreed_state(tmp_path):
     assert upload(client, "/api/plan", "alt.xlsx", older).status_code == 200
     report = upload(client, "/api/imports/validate/plan", "neu.xlsx", newer).json()
     assert report["valid"], report
-    notes = [i["message"] for i in report["issues"] if i["sheet"] == "MYOP-Abgleich"]
-    assert any(measure["id"] in n and "MYOP-Termin" in n for n in notes), notes
-    assert any("Besprechung" in n and "offen" in n for n in notes), notes
-    assert any("Historieneinträge" in n for n in notes), notes
+    notes = [i["message"] for i in report["issues"] if i["sheet"] == "MYOP comparison"]
+    assert any(measure["id"] in n and "MYOP date" in n for n in notes), notes
+    assert any("meeting" in n and "open" in n for n in notes), notes
+    assert any("history entries" in n for n in notes), notes
 
 
 def test_the_check_names_discussed_measures_that_disappear_or_move(tmp_path):
@@ -289,7 +289,7 @@ def test_the_check_names_discussed_measures_that_disappear_or_move(tmp_path):
     measure = next(m for m in workspace.plan.measures if m.fs_id == fs_id)
 
     def drop(book):
-        sheet = book["Massnahmen"]
+        sheet = book["Measures"]
         for row in range(sheet.max_row, 1, -1):
             if sheet.cell(row, column(sheet, "FS_ID")).value == fs_id:
                 sheet.delete_rows(row)
@@ -298,13 +298,13 @@ def test_the_check_names_discussed_measures_that_disappear_or_move(tmp_path):
 
     report = upload(client, "/api/imports/validate/plan", "ohne.xlsx",
                     edited(client.get("/api/plan.xlsx").content, drop)).json()
-    assert any(measure.id in i["message"] and "fehlt" in i["message"] for i in report["issues"]), report
+    assert any(measure.id in i["message"] and "missing" in i["message"] for i in report["issues"]), report
 
 
 @pytest.mark.parametrize("edit, words", [
-    (lambda rows: rows.append([c.value for c in rows[2]]), "Besprechungs-ID"),
+    (lambda rows: rows.append([c.value for c in rows[2]]), "meeting ID"),
     (lambda rows: (rows.append(["m-2", "2027-05-05", "A", "", "B", None]),
-                   rows.append(["m-3", "2027-05-06", "C", "", "B", None])), "mehrere offene"),
+                   rows.append(["m-3", "2027-05-06", "C", "", "B", None])), "several open"),
 ])
 def test_meetings_have_to_be_unambiguous(tmp_path, edit, words):
     client, _, _, _ = confirmed(tmp_path)
@@ -329,10 +329,10 @@ def test_times_without_a_zone_are_refused_and_foreign_zones_are_converted(tmp_pa
         sheet = book[HISTORY]
         sheet.cell(2, column(sheet, "Recorded At"), "2027-01-01T10:00:00")
 
-    refused(client, edited(stored, naive), "Zeitzone")
+    refused(client, edited(stored, naive), "time zone")
 
     def utc(book):
-        sheet = book["Massnahmen"]
+        sheet = book["Measures"]
         for row in range(2, sheet.max_row + 1):
             for name in ("MYOP Start", "MYOP End"):
                 cell = sheet.cell(row, column(sheet, f"Discussed in MYOP | {name}"))
@@ -398,7 +398,7 @@ def test_the_direct_routes_refuse_what_the_check_refuses(tmp_path):
                  b'<g id="A" data-type="UA" data-code="A"><circle r="1"/></g></svg>')
     assert upload(client, "/api/map", "fremd.svg", other_map).status_code == 422
     assert client.get("/api/plan").json() == before
-    assert client.get("/api/map").json()["title"].startswith("Beispielnetz")
+    assert client.get("/api/map").json()["title"].startswith("Example network")
 
 
 def test_the_interface_learns_why_stored_data_is_missing_without_the_home_folder_name(tmp_path, monkeypatch):
@@ -406,7 +406,7 @@ def test_the_interface_learns_why_stored_data_is_missing_without_the_home_folder
     (tmp_path / "plan.xlsx").write_bytes(b"defekt")
     monkeypatch.setattr(Path, "home", classmethod(lambda cls: tmp_path.parent))
     meta = local(tmp_path).get("/api/meta").json()
-    assert "Plan" in meta["problem"]
+    assert "saved plan" in meta["problem"]
     assert meta["workspace"] == "~" + os.sep + tmp_path.name
 
 

@@ -3,15 +3,15 @@ export function SessionLost({ reason }: { reason: string }) {
   return (
     <div className="welcome">
       <div className="hero session-lost" role="alert">
-        <h1>Keine Verbindung zur Sitzung.</h1>
+        <h1>No connection to the session.</h1>
         <p className="lead">{reason}</p>
         <ol>
-          <li>Im Terminal bzw. Fenster von GridHorizon <b>Strg+C</b> drücken oder das Programm schließen.</li>
-          <li>GridHorizon neu starten (Verknüpfung bzw. <code>./start.sh</code>).</li>
-          <li>Die Seite verwenden, die sich dabei öffnet. Alte Tabs und Lesezeichen gelten nicht mehr.</li>
+          <li>In the GridHorizon terminal or window, press <b>Ctrl+C</b> or close the application.</li>
+          <li>Restart GridHorizon (using the shortcut or <code>./start.sh</code>).</li>
+          <li>Use the page that opens. Old tabs and bookmarks are no longer valid.</li>
         </ol>
-        <p className="note">Deine geladenen Daten bleiben gespeichert. Es wurde keine Datei geprüft oder verändert.</p>
-        <div className="actions"><button className="primary" onClick={() => window.location.reload()}>Seite neu laden</button></div>
+        <p className="note">Your loaded data is retained. No file was validated or modified.</p>
+        <div className="actions"><button className="primary" onClick={() => window.location.reload()}>Reload page</button></div>
       </div>
     </div>
   );

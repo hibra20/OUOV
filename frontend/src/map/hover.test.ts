@@ -8,8 +8,8 @@ const item = (id: string, type: string, name: string, more: Partial<Equipment> =
 });
 const elements = new Map([
   item('_uuid-line', 'SK', 'Nordhafen – Weidenfeld', { code: 'SK-380-001' }),
-  item('part', 'SKZ', 'Abschnitt 1', { parent: '_uuid-line', circuit: '_uuid-line' }),
-  item('leg', 'BEIN', 'Bein 2 → Weidenfeld', { parent: '_uuid-line' }),
+  item('part', 'SKZ', "Section 1", { parent: '_uuid-line', circuit: '_uuid-line' }),
+  item('leg', 'BEIN', "Leg 2 → Weidenfeld", { parent: '_uuid-line' }),
   item('station', 'UA', 'Nordhafen'),
 ].map((e) => [e.id, e]));
 

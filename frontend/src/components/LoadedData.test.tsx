@@ -11,18 +11,18 @@ beforeEach(() => { host = document.body.appendChild(document.createElement('div'
 afterEach(() => { act(() => root.unmount()); host.remove(); });
 describe('persistent loaded data overview', () => {
   it('keeps file names and storage locations visible across view changes', () => {
-    act(() => root.render(<LoadedData map={map} plan={plan} location="Planungsansicht" workspace="/daten/GridHorizon" />));
+    act(() => root.render(<LoadedData map={map} plan={plan} location="Planning view" workspace="/data/GridHorizon" />));
     expect(host.textContent).toContain('Nordnetz.svg'); expect(host.textContent).toContain('MYOP.xlsx');
-    act(() => root.render(<LoadedData map={map} plan={plan} location="Hauptseite · Schritt 3 von 3" workspace="/daten/GridHorizon" />));
+    act(() => root.render(<LoadedData map={map} plan={plan} location="Home · Step 3 of 3" workspace="/data/GridHorizon" />));
     expect(host.textContent).toContain('Nordnetz.svg'); expect(host.textContent).toContain('MYOP.xlsx');
-    expect(host.textContent).toContain('Hauptseite · Schritt 3 von 3');
-    expect(host.textContent).toContain('/daten/GridHorizon/map.svg'); expect(host.textContent).toContain('/daten/GridHorizon/plan.xlsx');
-    expect(host.textContent).toContain('0 Betriebsmittel'); expect(host.textContent).toContain('0 Maßnahmen');
+    expect(host.textContent).toContain("Home · Step 3 of 3");
+    expect(host.textContent).toContain('/data/GridHorizon/map.svg'); expect(host.textContent).toContain('/data/GridHorizon/plan.xlsx');
+    expect(host.textContent).toContain("0 equipment"); expect(host.textContent).toContain("0 Measures");
   });
   it('distinguishes a missing plan from an uploaded plan needing correction', () => {
-    act(() => root.render(<LoadedData map={map} plan={null} location="Schritt 2" />));
-    expect(host.textContent).toContain('Noch nicht geladen');
-    act(() => root.render(<LoadedData map={map} plan={{ ...plan, issues: [{ severity: 'error' } as never] }} location="Schritt 2" />));
-    expect(host.textContent).toContain('MYOP.xlsx'); expect(host.textContent).toContain('1 Fehler – erneut prüfen');
+    act(() => root.render(<LoadedData map={map} plan={null} location="Step 2" />));
+    expect(host.textContent).toContain("Not loaded yet");
+    act(() => root.render(<LoadedData map={map} plan={{ ...plan, issues: [{ severity: 'error' } as never] }} location="Step 2" />));
+    expect(host.textContent).toContain('MYOP.xlsx'); expect(host.textContent).toContain("1 Errors – validate again");
   });
 });

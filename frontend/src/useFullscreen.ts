@@ -11,8 +11,8 @@ export function useFullscreen(target: RefObject<HTMLElement | null>, onError: (m
     try {
       if (document.fullscreenElement) await document.exitFullscreen();
       else if (target.current?.requestFullscreen) await target.current.requestFullscreen();
-      else onError('Diese Ansicht unterstützt kein Browser-Vollbild. Die Bereiche lassen sich über ihre Pfeile einklappen.');
-    } catch { onError('Vollbild konnte nicht geöffnet werden. Bitte erneut versuchen.'); }
+      else onError("This view does not support browser full screen. Use the arrows to collapse panels.");
+    } catch { onError("Full screen could not be opened. Please try again."); }
   };
   return { active, toggle };
 }

@@ -220,7 +220,7 @@ describe('ABN emphasis', () => {
     applyScene(svg, abn, options);
     const exported = exportSvg(svg).text;
     expect(exported).toContain('stroke-dasharray="0 14"');
-    expect(exported).toContain('ABN · Außerbetriebnahme · x');
+    expect(exported).toContain("ABN · Decommissioning · x");
     const reopened = createMap(exported);
     applyScene(reopened, null, options);
     expect(reopened.querySelector('[data-outage-visualisation-abn-marker]')).toBeNull();
@@ -233,7 +233,7 @@ describe('equipment that does not exist yet or any more', () => {
     <g stroke="#008A45" fill="none"><g id="line" data-code="SK-1" data-type="SK">
       <line x1="20" y1="30" x2="180" y2="30"/><circle cx="20" cy="30" r="8" fill="#FFFFFF" stroke="#D62027"/></g></g>
     <g id="other" data-code="SK-2" data-type="SK"><line x1="20" y1="90" x2="180" y2="90" stroke="#008A45"/></g>
-    <text data-for="SK-1" fill="#1A1F27">Leitung</text>
+    <text data-for="SK-1" fill="#1A1F27">Line</text>
   </svg>`;
   const gone = scene({ absent: [{ element_id: 'line', reason: 'not_yet_commissioned', measure_id: 'IBN-1', since: '2027-07-01T07:00:00+02:00' }] });
   const paint = (svg: Element, selector: string, name: string) => svg.querySelector(selector)!.getAttribute(name);
@@ -336,12 +336,13 @@ describe('Figma paint layers and logical parents', () => {
   });
 });
 
-describe('objects with their parts, as the Figma layer tree holds them', () => {
+// maps sorted by an earlier version call the mast box "mastknoten"
+describe.each(['tower-node', 'mastknoten'])('objects with their parts, as the Figma layer tree holds them (%s)', (node) => {
   const PARTS = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" data-line-width="3">
-  <g id="Netzkarte-Netz1-SVG"><g id="Leitungen_380"><g id="_aa" data-type="SK" data-code="A">
+  <g id="Network map-Network1-SVG"><g id="Leitungen_380"><g id="_aa" data-type="SK" data-code="A">
     <g id="_380kV" data-name="380kV" data-part="voltage"><path d="M0 10 L90 10" stroke="#D62027" stroke-width="3"/></g>
     <g id="label" data-part="label"><rect x="1" y="1" width="9" height="9" fill="#FFFFFF"/></g>
-    <g id="mastknoten" data-part="mastknoten"><g id="Rectangle" data-part="rectangle"><rect x="40" y="5" width="12" height="10" fill="#FFFFFF" stroke="#D62027"/></g></g>
+    <g id="${node}" data-part="${node}"><g id="Rectangle" data-part="rectangle"><rect x="40" y="5" width="12" height="10" fill="#FFFFFF" stroke="#D62027"/></g></g>
   </g></g></g></svg>`;
 
   it('shades and selects the line itself, not its label or mast box', () => {

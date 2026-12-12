@@ -34,8 +34,8 @@ export function SubWindow({ title, children, onClose, modal = false }: {
   const content = <>
     <div className="subwindow-head" onPointerDown={drag} onDoubleClick={(e) => { if (!(e.target as Element).closest('button')) setMaximized((m) => !m); }}>
       <h2>{title}</h2>
-      <button type="button" onClick={() => setMaximized((m) => !m)} aria-label={maximized ? 'Fenster verkleinern' : 'Fenster vergrößern'}>{maximized ? '❐' : '□'}</button>
-      <button type="button" onClick={onClose} aria-label="Fenster schließen">×</button>
+      <button type="button" onClick={() => setMaximized((m) => !m)} aria-label={maximized ? "Restore window" : "Maximise window"}>{maximized ? '❐' : '□'}</button>
+      <button type="button" onClick={onClose} aria-label="Close window">×</button>
     </div>
     <div className="subwindow-body">{children}</div>
   </>;

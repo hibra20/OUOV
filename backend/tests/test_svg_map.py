@@ -16,8 +16,8 @@ def test_equipment_is_indexed_with_containment_and_stations(index):
     trafo = index.elements["TR-DEMO0002"]
     assert trafo.parent == "UA-DEMO0003" and trafo.stations == ["UA-DEMO0003"]
     assert index.elements["UA-DEMO0003"].voltage == 380
-    assert legs[0].voltage == 380 and legs[0].operator == "Beispielnetz AG"
-    assert "Weidenfeld" in legs[0].name and "Bein 1" in legs[0].name
+    assert legs[0].voltage == 380 and legs[0].operator == "Example Grid AG"
+    assert "Weidenfeld" in legs[0].name and "Leg 1" in legs[0].name
 
 
 def test_the_example_map_keeps_the_drawing_rules():
@@ -44,9 +44,9 @@ def test_active_content_is_removed_from_uploaded_maps():
 
 
 @pytest.mark.parametrize("content,message", [
-    (b"no xml", "kein lesbares SVG"),
-    (b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"/>', "Gruppen-Schema"),
-    (b'<!DOCTYPE svg [<!ENTITY a "b">]><svg xmlns="http://www.w3.org/2000/svg">&a;</svg>', "kein lesbares SVG"),
+    (b"no xml", "not a readable SVG"),
+    (b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"/>', "group schema"),
+    (b'<!DOCTYPE svg [<!ENTITY a "b">]><svg xmlns="http://www.w3.org/2000/svg">&a;</svg>', "not a readable SVG"),
 ])
 def test_unusable_files_are_refused(content, message):
     with pytest.raises(MapError, match=message):
@@ -55,5 +55,5 @@ def test_unusable_files_are_refused(content, message):
 
 def test_duplicate_ids_are_refused():
     broken = drawing().decode().replace('id="SK-380-DEMO0002"', 'id="SK-380-DEMO0001"')
-    with pytest.raises(MapError, match="mehrfach"):
+    with pytest.raises(MapError, match="more than once"):
         load_map(broken.encode())

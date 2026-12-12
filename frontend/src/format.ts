@@ -25,45 +25,45 @@ export function showMoment(iso: string): string {
 }
 
 export function showPeriod(start: string | null, end: string | null): string {
-  if (!start && !end) return 'ohne Zeitraum';
-  if (!end) return `ab ${showMoment(start!)}`;
-  if (!start) return `bis ${showMoment(end)}`;
+  if (!start && !end) return "no date range";
+  if (!end) return `from ${showMoment(start!)}`;
+  if (!start) return `until ${showMoment(end)}`;
   return `${showMoment(start)} – ${showMoment(end)}`;
 }
 
-export const STATUS_DE: Record<string, string> = {
-  Draft: 'Entwurf',
-  Requested: 'Beantragt',
-  'Under Coordination': 'In Abstimmung',
-  Coordinated: 'Abgestimmt',
-  Confirmed: 'Bestätigt',
-  'In Progress': 'In Durchführung',
-  Completed: 'Abgeschlossen',
-  Postponed: 'Verschoben',
-  Rejected: 'Abgelehnt',
-  Cancelled: 'Storniert',
+export const STATUS_LABELS: Record<string, string> = {
+  Draft: "Draft",
+  Requested: "Requested",
+  'Under Coordination': "Under Coordination",
+  Coordinated: "Coordinated",
+  Confirmed: "Confirmed",
+  'In Progress': "In Progress",
+  Completed: "Completed",
+  Postponed: "Postponed",
+  Rejected: "Rejected",
+  Cancelled: "Cancelled",
 };
 
-export const KIND_DE: Record<string, string> = {
-  FS: 'Freischaltung',
-  ABN: 'Außerbetriebnahme',
-  IBN: 'Inbetriebnahme',
-  PROJECT: 'Projekt',
+export const KIND_LABELS: Record<string, string> = {
+  FS: "Outage",
+  ABN: "Decommissioning",
+  IBN: "Commissioning",
+  PROJECT: "Project",
 };
 
-export const TYPE_DE: Record<string, string> = {
-  UA: 'Umspannanlage',
-  SS: 'Sammelschiene',
-  TR: 'Transformator',
-  SK: 'Stromkreis',
-  BEIN: 'Bein',
-  SKZ: 'Abschnitt',
-  VS: 'Virtuelle Station',
-  KUE: 'Kabelübergang',
-  END: 'Offenes Ende',
+export const TYPE_LABELS: Record<string, string> = {
+  UA: "Substation",
+  SS: "Busbar",
+  TR: "Transformer",
+  SK: "Circuit",
+  BEIN: "Leg",
+  SKZ: "Section",
+  VS: "Junction",
+  KUE: "Cable transition",
+  END: "Open end",
 };
 
 /** The kind of equipment in words. A map may name any type, also one such as "constructor". */
 export function typeName(type: string): string {
-  return Object.hasOwn(TYPE_DE, type) ? TYPE_DE[type] : type;
+  return Object.hasOwn(TYPE_LABELS, type) ? TYPE_LABELS[type] : type;
 }

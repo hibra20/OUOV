@@ -27,7 +27,7 @@ beforeEach(() => {
 afterEach(() => { act(() => root.unmount()); host.remove(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 const station = (n: number, x: number, y: number): GraphNode => ({
-  key: `v${n}`, id: `v${n}`, type: 'UA', code: `UA-${n}`, name: `Werk ${n}`, voltage: 380, line: 1, x, y,
+  key: `v${n}`, id: `v${n}`, type: 'UA', code: `UA-${n}`, name: `Station ${n}`, voltage: 380, line: 1, x, y,
   state: 'ok', attributes: {}, problems: [],
 });
 /** 30 × 20 stations, each joined to the next one. */
@@ -50,11 +50,11 @@ describe('names in the graph', () => {
 
   it('does not write names over each other, and always writes the chosen one', async () => {
     await render(<Chooser view={close} />);
-    expect(words.filter((w) => w === 'Werk 0' || w === 'Werk 1')).toHaveLength(1);
-    expect(words).toContain('Werk 2');
+    expect(words.filter((w) => w === 'Station 0' || w === 'Station 1')).toHaveLength(1);
+    expect(words).toContain('Station 2');
     await act(async () => choose('v1'));
-    expect(words).toContain('Werk 1');
-    expect(words).not.toContain('Werk 0');
+    expect(words).toContain('Station 1');
+    expect(words).not.toContain('Station 0');
   });
 });
 
@@ -72,8 +72,8 @@ describe('drawing large graphs', () => {
     const last = dots.at(-1)!;
     expect(last.x).toBeCloseTo(centre.x, -2);
     expect(last.y).toBeCloseTo(centre.y, -2);
-    expect(words).toContain('Werk 31');
-    expect(words).toContain('Werk 30'); // what it is joined to is named too
+    expect(words).toContain('Station 31');
+    expect(words).toContain('Station 30'); // what it is joined to is named too
     expect(words.length).toBeLessThan(250);
   });
 

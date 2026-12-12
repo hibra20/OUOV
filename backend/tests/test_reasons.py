@@ -58,13 +58,13 @@ def one(issues, words):
 
 def test_broken_xml_names_line_column_and_the_text_there(tmp_path):
     broken = svg('<g id="a">\n', '<path d="M0 0"></g>\n')
-    issue = one(errors(check(local(tmp_path), "map", "k.svg", broken)), "kein lesbares SVG")
-    assert issue["line"] == 3 and "Spalte" in issue["message"]
+    issue = one(errors(check(local(tmp_path), "map", "k.svg", broken)), "not a readable SVG")
+    assert issue["line"] == 3 and "column" in issue["message"]
     assert '<path d="M0 0"></g>' in issue["found"] and issue["fix"]
 
 
 @pytest.mark.parametrize("data,words", [
-    (b"", "leer"),
+    (b"", "empty"),
     (b"\x89PNG\r\n\x1a\n....", "PNG"),
     (b"\x1f\x8b\x08\x00....", "SVGZ"),
     (b'<!DOCTYPE svg [<!ENTITY a "b">]><svg xmlns="http://www.w3.org/2000/svg">&a;</svg>', "ENTITY"),
@@ -83,9 +83,9 @@ def test_all_problems_of_a_map_are_listed_at_once_with_their_lines(tmp_path):
     found = errors(report)
     assert one(found, "data-schema")["expected"] == "gridplanner-svg/1"
     assert "viewBox" in one(found, "viewBox")["message"]
-    twice = one(found, "mehrfach")
-    assert twice["reference"] == "UA-1" and twice["line"] == 4 and "Zeile 2" in twice["found"]
-    unknown = one(found, "unbekannte ID")
+    twice = one(found, "more than once")
+    assert twice["reference"] == "UA-1" and twice["line"] == 4 and "line 2" in twice["found"]
+    unknown = one(found, "unknown id")
     assert unknown["line"] == 6 and unknown["reference"] == "UA-9" and "NIX" in unknown["message"]
     assert report["errors"] >= 4
 
@@ -94,8 +94,8 @@ def test_a_drawing_without_equipment_says_what_its_groups_lack(tmp_path):
     drawing = svg('<g id="werk" data-type="UA"><line x1="0" y1="0" x2="1" y2="1"/></g>\n',
                   '<g id="frei"><line x1="0" y1="0" x2="1" y2="1"/></g>\n')
     report = check(local(tmp_path), "map", "k.svg", drawing)
-    summary = one(errors(report), "keine Betriebsmittel")
-    assert "2 Gruppen" in summary["found"] and "data-code" in summary["expected"]
+    summary = one(errors(report), "no equipment")
+    assert "2 <g> groups" in summary["found"] and "data-code" in summary["expected"]
     incomplete = one(warnings(report), "data-code")
     assert incomplete["reference"] == "werk" and incomplete["line"] == 2 and incomplete["fix"]
 
@@ -116,11 +116,11 @@ def test_connections_that_lead_nowhere_are_reported(tmp_path):
                                      section("Z2", circuit="C1")))
     report = check(local(tmp_path), "map", "k.svg", drawing)
     assert report["valid"]  # the map can be used, but the network is incomplete
-    wrong = one(warnings(report), "Sammelschiene")
+    wrong = one(warnings(report), "busbar")
     assert wrong["reference"] == "Z1" and "UA-1" in wrong["found"] and "SS-UA-1" in wrong["fix"]
-    assert "X" in one(warnings(report), "unbekannt")["found"]
+    assert "X" in one(warnings(report), "unknown")["found"]
     assert "SK-1" in one(warnings(report), "data-circuit")["fix"]  # the code was given instead of the id
-    one(warnings(report), "ohne data-from")
+    one(warnings(report), "has no data-from")
 
 
 def test_what_is_removed_from_a_drawing_is_reported(tmp_path):
@@ -131,7 +131,7 @@ def test_what_is_removed_from_a_drawing_is_reported(tmp_path):
     assert "style" in one(found, "style")["message"]
 
 
-@pytest.mark.parametrize("path", ["docs/figma-netzkarte.svg", "docs/karten-vorlage.svg", "beispiele/beispielnetz.svg"])
+@pytest.mark.parametrize("path", ["docs/figma-network-map.svg", "docs/map-template.svg", "examples/example-network.svg"])
 def test_the_example_maps_have_nothing_to_report(tmp_path, path):
     report = check(local(tmp_path), "map", "k.svg", (ROOT / path).read_bytes())
     assert report["valid"] and report["issues"] == [], report["issues"]
@@ -150,8 +150,8 @@ def test_a_map_that_does_not_fit_the_loaded_plan_says_which_rows_miss_what(tmp_p
     report = check(client, "map", "k.svg", smaller)
     assert not report["valid"]
     missing = one(errors(report), "SK-380-DEMO0001")
-    assert missing["sheet"].startswith("Geladener Plan") and missing["row"]
-    assert "Plan schließen" in missing["fix"]
+    assert missing["sheet"].startswith("Loaded plan") and missing["row"]
+    assert "Close plan" in missing["fix"]
 
 
 # ------------------------------------------------------------------ workbooks
@@ -167,15 +167,15 @@ def check_plan(tmp_path, data):
 
 
 @pytest.mark.parametrize("data,words", [
-    (b"", "leer"),
-    (b"Massnahme_ID;Typ\nA;FS\n", "CSV"),
-    (b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1....", "Kennwort"),
+    (b"", "empty"),
+    (b"Measure_ID;Type\nA;FS\n", "CSV"),
+    (b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1....", "password"),
     (b"<html><table></table></html>", "HTML"),
-    (b"PK\x03\x04 kaputt", "beschädigt"),
+    (b"PK\x03\x04 kaputt", "damaged"),
 ])
 def test_a_file_that_is_no_workbook_says_why(tmp_path, data, words):
     issue = errors(check_plan(tmp_path, data))[0]
-    assert "keine lesbare Excel-Arbeitsmappe" in issue["message"] and words in issue["message"], issue
+    assert "not a readable Excel workbook" in issue["message"] and words in issue["message"], issue
     assert issue["fix"]
 
 
@@ -195,13 +195,13 @@ def other_book(rows, title="Tabelle1") -> bytes:
 
 def test_a_missing_sheet_names_the_sheets_that_are_there(tmp_path):
     issue = errors(check_plan(tmp_path, other_book([["a"]])))[0]
-    assert "Massnahmen" in issue["expected"] and "Tabelle1" in issue["found"] and issue["fix"]
+    assert "Measures" in issue["expected"] and "Tabelle1" in issue["found"] and issue["fix"]
 
 
 def test_headers_in_another_row_are_pointed_out(tmp_path):
-    data = other_book([["Export vom 1.1."], [], MEASURE_HEADER, fs("A", circuit="SK-380-DEMO0001")], "Massnahmen")
-    issue = one(errors(check_plan(tmp_path, data)), "Pflichtspalte")
-    assert "Zeile 3" in issue["fix"] and "Export vom 1.1." in issue["found"] and issue["row"] == 1
+    data = other_book([["Export vom 1.1."], [], MEASURE_HEADER, fs("A", circuit="SK-380-DEMO0001")], "Measures")
+    issue = one(errors(check_plan(tmp_path, data)), "Required column")
+    assert "row 3" in issue["fix"] and "Export vom 1.1." in issue["found"] and issue["row"] == 1
 
 
 def test_cell_errors_name_the_cell_its_content_and_what_belongs_there(tmp_path):
@@ -216,9 +216,9 @@ def test_cell_errors_name_the_cell_its_content_and_what_belongs_there(tmp_path):
     assert by_row[2]["cell"] == "E2" and by_row[2]["found"] == "bald" and "01.03.2027" in by_row[2]["expected"]
     assert by_row[3]["cell"] == "B3" and by_row[3]["found"] == "XX" and "ABN" in by_row[3]["expected"]
     assert by_row[4]["cell"] == "G4" and "Confirmed" in by_row[4]["expected"]
-    assert by_row[5]["found"] == "45500" and "Datum formatieren" in by_row[5]["fix"]
+    assert by_row[5]["found"] == "45500" and "as a date" in by_row[5]["fix"]
     assert by_row[6]["cell"] == "C6" and "SK-380-DEMO0001" in by_row[6]["fix"]
-    assert "SK-380-DEMO0001" in by_row[7]["fix"] and "Name" in by_row[7]["fix"]
+    assert "SK-380-DEMO0001" in by_row[7]["fix"] and "name" in by_row[7]["fix"]
     assert by_row[8]["cell"] == "F8" and "01.03.2027" in by_row[8]["found"] and "01.01.2027" in by_row[8]["found"]
 
 
@@ -249,7 +249,7 @@ def test_a_broken_agreed_date_names_its_cell(tmp_path):
     data = client.get("/api/plan.xlsx").content
 
     def spoil(book):
-        sheet = book["Massnahmen"]
+        sheet = book["Measures"]
         sheet.cell(2, column(sheet, "Discussed in MYOP | MYOP Start")).value = "morgen"
 
     issue = errors(check(client, "plan", "neu.xlsx", edited(data, spoil)))[0]
@@ -260,11 +260,11 @@ def test_an_unexpected_fault_is_reported_instead_of_failing_silently(tmp_path, m
     client = plan_client(tmp_path)
 
     def fail(*args, **kwargs):
-        raise KeyError("Spalte 17")
+        raise KeyError("column 17")
 
     monkeypatch.setattr(import_validation, "load_map", fail)
     issue = errors(check(client, "map", "k.svg", demo_map()))[0]
-    assert "KeyError" in issue["message"] and "Spalte 17" in issue["message"] and issue["fix"]
+    assert "KeyError" in issue["message"] and "column 17" in issue["message"] and issue["fix"]
 
 
 def test_other_faults_answer_with_their_reason(tmp_path, monkeypatch):
@@ -288,7 +288,7 @@ def test_a_typing_error_is_answered_with_the_nearest_identifiers(tmp_path):
     data = workbook([fs("A", circuit="SK-380-DEMO001"), fs("B", circuit="SK-308-DEMO0001")])
     by_row = {i["row"]: i for i in errors(check_plan(tmp_path, data))}
     for row in (2, 3):
-        assert "Ähnliche Kennungen" in by_row[row]["fix"] and "'SK-380-DEMO0001'" in by_row[row]["fix"], by_row[row]
+        assert "Similar codes" in by_row[row]["fix"] and "'SK-380-DEMO0001'" in by_row[row]["fix"], by_row[row]
 
 
 def test_thousands_of_faults_in_a_large_map_are_explained_without_stalling(tmp_path):
@@ -321,5 +321,5 @@ def test_thousands_of_unknown_identifiers_are_explained_without_stalling(tmp_pat
 def test_duplicates_on_one_line_name_that_line_once(tmp_path):
     twice = station() + station(code="UA-2")
     report = check(local(tmp_path), "map", "k.svg", svg(twice).replace(b"\n", b" "))
-    found = next(i["found"] for i in errors(report) if "mehrfach" in i["message"])
-    assert found == "2-mal in Zeile 1"
+    found = next(i["found"] for i in errors(report) if "more than once" in i["message"])
+    assert found == "2 times in line 1"

@@ -56,7 +56,7 @@ def _refuse(plan: Plan) -> None:
 def _named(upload: UploadFile, suffix: str) -> str:
     name = safe_name(upload.filename or "datei")
     if not name.lower().endswith(suffix):
-        raise HTTPException(422, f"Erwartet wird eine {suffix}-Datei.")
+        raise HTTPException(422, f"A {suffix} file is expected.")
     return name
 
 
@@ -82,14 +82,14 @@ def create_app(workspace: Workspace, frontend: Optional[Path] = None, key: Optio
     @app.exception_handler(Exception)
     async def unexpected(request: Request, error: Exception) -> JSONResponse:
         """A fault of the program still says what happened; the details go to the log."""
-        return JSONResponse({"detail": f"Unerwarteter Fehler im Programm ({type(error).__name__}: {error})."}, 500)
+        return JSONResponse({"detail": f"Unexpected error in the program ({type(error).__name__}: {error})."}, 500)
 
     api = APIRouter(prefix="/api")
     imports = ImportValidation(workspace)
 
     def need_map():
         if workspace.index is None:
-            raise HTTPException(404, workspace.problem or "Keine Netzkarte geladen.")
+            raise HTTPException(404, workspace.problem or "No network map loaded.")
         return workspace.index
 
     def map_payload() -> dict:
@@ -112,7 +112,7 @@ def create_app(workspace: Workspace, frontend: Optional[Path] = None, key: Optio
         @api.post("/save", dependencies=[Depends(_client)])
         async def store(name: str, request: Request) -> dict:
             if not safe_name(name).lower().endswith(_EXPORTS):
-                raise HTTPException(422, "Gespeichert werden nur SVG, PNG und Excel-Dateien.")
+                raise HTTPException(422, "Only SVG, PNG and Excel files can be saved.")
             data = await request.body()
             return {"saved": await run_in_threadpool(save, safe_name(name), data)}
 
@@ -214,7 +214,7 @@ def create_app(workspace: Workspace, frontend: Optional[Path] = None, key: Optio
     def loaded_graph() -> JSONResponse:
         data = workspace.stored_map()
         if data is None:
-            raise HTTPException(404, workspace.problem or "Keine Netzkarte geladen.")
+            raise HTTPException(404, workspace.problem or "No network map loaded.")
         return JSONResponse(map_graph(data))
 
     @api.post("/graph", dependencies=[Depends(_client)])
@@ -237,7 +237,7 @@ def create_app(workspace: Workspace, frontend: Optional[Path] = None, key: Optio
         with workspace.lock:
             drawn, index = workspace.stored_map(), workspace.index
         if drawn is None:
-            raise HTTPException(404, "Zuerst eine Netzkarte laden.")
+            raise HTTPException(404, "Load a network map first.")
 
         def build() -> dict:
             return plan_graph.combined(map_graph(drawn), data, index, plan_graph.issues_of(data, name, index))
@@ -250,8 +250,8 @@ def create_app(workspace: Workspace, frontend: Optional[Path] = None, key: Optio
     def load_demo() -> dict:
         with workspace.lock:
             workspace.reset()  # what was loaded is copied to history first
-            workspace.set_map(demo_map(), "beispielnetz.svg")
-            workspace.set_plan(demo_plan(), "beispielplan.xlsx")
+            workspace.set_map(demo_map(), "example-network.svg")
+            workspace.set_plan(demo_plan(), "example-plan.xlsx")
             imports.pending.clear()
             return map_payload()
 
@@ -261,13 +261,13 @@ def create_app(workspace: Workspace, frontend: Optional[Path] = None, key: Optio
         if workspace.plan is None:
             raise HTTPException(404, "Kein Plan importiert.")
         if view.start and view.end and view.end < view.start:
-            raise HTTPException(422, "Das Ende des Zeitfensters liegt vor dem Beginn.")
+            raise HTTPException(422, "The end of the time window is before its start.")
         return compute(index, workspace.plan, view)
 
     @api.get("/template.xlsx")
     def template() -> Response:
         return Response(write_workbook(need_map()), media_type=_XLSX,
-                        headers={"Content-Disposition": 'attachment; filename="gridhorizon-planvorlage.xlsx"'})
+                        headers={"Content-Disposition": 'attachment; filename="gridhorizon-plan-template.xlsx"'})
 
     def modify(change) -> Plan:
         try:
@@ -293,7 +293,7 @@ def create_app(workspace: Workspace, frontend: Optional[Path] = None, key: Optio
     def order(request: RowOrder) -> Plan:
         def reorder(plan):
             if len(set(request.fs_ids)) != len(request.fs_ids) or set(request.fs_ids) != {m.fs_id for m in plan.measures}:
-                raise ValueError("Die Zeilenreihenfolge muss jede FS-ID genau einmal enthalten.")
+                raise ValueError("The row order must contain each FS ID exactly once.")
             plan.row_order = request.fs_ids
         return modify(reorder)
 

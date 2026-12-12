@@ -21,7 +21,7 @@ export function onSessionLost(watch: (reason: string) => void): () => void {
  * would also go to other ports of this computer) and taken out of the address at once.
  */
 export function takeSession() {
-  const found = /^#sitzung=([\w-]+)$/.exec(window.location.hash);
+  const found = /^#session=([\w-]+)$/.exec(window.location.hash);
   if (!found) return;
   try {
     localStorage.setItem(SESSION, found[1]);
@@ -35,7 +35,7 @@ function session(): string | null {
   try {
     return localStorage.getItem(SESSION);
   } catch {
-    return /^#sitzung=([\w-]+)$/.exec(window.location.hash)?.[1] ?? null;
+    return /^#session=([\w-]+)$/.exec(window.location.hash)?.[1] ?? null;
   }
 }
 
@@ -49,11 +49,11 @@ async function send(path: string, init: RequestInit = {}): Promise<Response> {
     response = await fetch(`/api${path}`, { ...init, headers });
   } catch (error) {
     if (init.signal?.aborted) throw error;
-    throw new ApiError(0, 'Das Programm antwortet nicht. Läuft GridHorizon noch? Falls nicht, über das Startprogramm neu öffnen.');
+    throw new ApiError(0, "The application is not responding. Is GridHorizon still running? If necessary, reopen it using the launcher.");
   }
   if (!response.ok) {
     const body = await response.json().catch(() => null);
-    const detail = typeof body?.detail === 'string' ? body.detail : `Anfrage fehlgeschlagen (${response.status}).`;
+    const detail = typeof body?.detail === 'string' ? body.detail : `Request failed (${response.status}).`;
     if (response.status === 401) watchers.forEach((watch) => watch(detail));
     throw new ApiError(response.status, detail);
   }
@@ -120,7 +120,7 @@ export const api = {
       await request<void>('/workspace', { method: 'DELETE' });
     } catch (error) {
       if (error instanceof ApiError && (error.status === 404 || error.status === 405)) {
-        throw new ApiError(error.status, 'Der laufende Server unterstützt den Neustart der Dateiauswahl noch nicht. Bitte GridHorizon vollständig beenden und über das Startprogramm neu öffnen. Ein Neuladen der Browserseite reicht nicht aus. Deine geladenen Daten bleiben erhalten.');
+        throw new ApiError(error.status, "The running server does not support restarting file selection. Close GridHorizon completely and reopen it using the launcher. Reloading the browser page is not enough. Your loaded data will be retained.");
       }
       throw error;
     }

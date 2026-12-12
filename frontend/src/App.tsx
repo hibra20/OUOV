@@ -212,10 +212,10 @@ export function App() {
     const reasons = checked.map(([, reason]) => reason).filter((r): r is string => r !== null);
     const visible = checked.filter(([, reason]) => reason === null).map(([id]) => id);
     if (measure !== undefined && shownScene && plan && !shownScene.active.includes(measure)) {
-      const why = sim ? `läuft im simulierten Schritt ${label(sim)} nicht` : 'liegt außerhalb von Zeitfenster oder Filtern';
-      reasons.unshift(`Maßnahme ${plan.measures[measure].id} ${why}`);
+      const why = sim ? `is inactive in simulation step ${label(sim)} ` : "is outside the date range or filters";
+      reasons.unshift(`Measure ${plan.measures[measure].id} ${why}`);
     }
-    setMessage(reasons.length ? `Nicht hervorgehoben: ${reasons.slice(0, 3).join('; ')}${reasons.length > 3 ? ` und ${reasons.length - 3} weitere` : ''}.` : null);
+    setMessage(reasons.length ? `Not highlighted: ${reasons.slice(0, 3).join('; ')}${reasons.length > 3 ? ` and ${reasons.length - 3} more` : ''}.` : null);
     const shown = visible.length ? visible : ids;
     setSelected(shown.length ? selectable(elements, shown[0]) : null);
     if (visible.length) focusOn(visible);
@@ -288,56 +288,56 @@ export function App() {
       <header>
         <Brand onHome={() => { if (map || plan) { setResetError(null); setConfirmHome(true); } }} />
         <div className="actions">
-          {!home && chooseImport('Karte laden', 'map', false, 'load')}
-          {problems.length > 0 && !home && <button className="problem-button" onClick={() => setShowProblems(true)}><Icon name="alert" />{problems.length} nicht darstellbar</button>}
-          {map && !home && <button data-tour="template" onClick={() => run(async () => download(await api.template(), 'gridhorizon-planvorlage.xlsx'))}>Excel-Vorlage<Icon name="download" /></button>}
-          {map && !home && chooseImport('Plan importieren', 'plan', true, 'import')}
-          {plan && !home && <button title="Eine Kopie bleibt im Ordner history" onClick={() => run(async () => { await api.closePlan(); showPlan(null); })}>Plan schließen</button>}
-          {plan && !home && <button onClick={exportPlan} title="Excel-Tabelle für die SharePoint-Dokumentation exportieren">Plan exportieren<Icon name="download" /></button>}
+          {!home && chooseImport("Load map", 'map', false, 'load')}
+          {problems.length > 0 && !home && <button className="problem-button" onClick={() => setShowProblems(true)}><Icon name="alert" />{problems.length} cannot be displayed</button>}
+          {map && !home && <button data-tour="template" onClick={() => run(async () => download(await api.template(), 'gridhorizon-plan-template.xlsx'))}>Excel template<Icon name="download" /></button>}
+          {map && !home && chooseImport("Import plan", 'plan', true, 'import')}
+          {plan && !home && <button title="A copy is retained in the history folder" onClick={() => run(async () => { await api.closePlan(); showPlan(null); })}>Close plan</button>}
+          {plan && !home && <button onClick={exportPlan} title="Export the Excel table for SharePoint records">Export plan<Icon name="download" /></button>}
           {map && !home && (
-            <div className="group" role="group" aria-label="Karte exportieren" data-tour="export">
-              <button onClick={() => run(() => download(new Blob([exportSvg(svgRef.current!).text], { type: 'image/svg+xml' }), filename('svg')))} aria-label="SVG exportieren" title="Ansicht als SVG exportieren, ohne ausgeblendete Betriebsmittel"><Icon name="download" />SVG</button>
-              <button onClick={() => run(async () => download(await exportPng(svgRef.current!), filename('png')))} aria-label="PNG exportieren" title="Ansicht als PNG exportieren">PNG</button>
+            <div className="group" role="group" aria-label="Export map" data-tour="export">
+              <button onClick={() => run(() => download(new Blob([exportSvg(svgRef.current!).text], { type: 'image/svg+xml' }), filename('svg')))} aria-label="Export SVG" title="Export the view as SVG, excluding hidden equipment"><Icon name="download" />SVG</button>
+              <button onClick={() => run(async () => download(await exportPng(svgRef.current!), filename('png')))} aria-label="Export PNG" title="Export the view as PNG">PNG</button>
             </div>
           )}
-          {map && <button onClick={() => show('graph', !windows.graph)} aria-pressed={windows.graph} title="Aufbau der SVG-Karte als Graph erkunden">Netzgraph</button>}
-          {plan && <button onClick={() => show('table', !windows.table)} aria-pressed={windows.table} title="Den geladenen Plan als Tabelle in einem Fenster öffnen">Plan als Tabelle</button>}
-          {(map && !home || fullscreen.active) && <button className="fullscreen-button" onClick={fullscreen.toggle} aria-label={fullscreen.active ? 'Vollbild verlassen' : 'Vollbild aktivieren'} title={fullscreen.active ? 'Vollbild verlassen · Esc' : 'Vollbild aktivieren'}><Icon name={fullscreen.active ? 'shrink' : 'expand'} /></button>}
-          <button className="help" data-tour="help" onClick={() => { if (map) setHome(false); setTouring(true); }} aria-label="Einführung zeigen" title="Einführung zeigen">?</button>
+          {map && <button onClick={() => show('graph', !windows.graph)} aria-pressed={windows.graph} title="Explore the SVG map structure as a graph">Network graph</button>}
+          {plan && <button onClick={() => show('table', !windows.table)} aria-pressed={windows.table} title="Open the loaded plan in a table window">Plan table</button>}
+          {(map && !home || fullscreen.active) && <button className="fullscreen-button" onClick={fullscreen.toggle} aria-label={fullscreen.active ? "Exit full screen" : "Enter full screen"} title={fullscreen.active ? "Exit full screen · Esc" : "Enter full screen"}><Icon name={fullscreen.active ? 'shrink' : 'expand'} /></button>}
+          <button className="help" data-tour="help" onClick={() => { if (map) setHome(false); setTouring(true); }} aria-label="Show introduction" title="Show introduction">?</button>
         </div>
       </header>
 
       <LoadedData map={map} plan={plan} workspace={meta?.workspace} location={home
-        ? `Hauptseite · Schritt ${preparationStep ?? (map ? plan && !problems.length ? 3 : 2 : 1)} von 3`
-        : `Planungsansicht · ${filter.planning_state === 'original' ? 'Gemeldeter Stand' : 'Discussed in MYOP'}`} />
+        ? `Home · Step ${preparationStep ?? (map ? plan && !problems.length ? 3 : 2 : 1)} of 3`
+        : `Planning view · ${filter.planning_state === 'original' ? "Reported schedule" : 'Discussed in MYOP'}`} />
 
       {plan && !home && <div className={`myop-toolbar${meeting ? ' active' : ''}`}>
         <div><b>MYOP Meeting Mode</b><small>{meeting ? `${meeting.title} · ${meeting.modified_by}` : ''}</small></div>
-        <div className="group" role="group" aria-label="Planungsstand">
-          <button aria-pressed={filter.planning_state === 'original'} onClick={() => setFilter((f) => ({ ...f, planning_state: 'original' }))}>Gemeldet</button>
+        <div className="group" role="group" aria-label="Planning schedule">
+          <button aria-pressed={filter.planning_state === 'original'} onClick={() => setFilter((f) => ({ ...f, planning_state: 'original' }))}>Reported</button>
           <button aria-pressed={filter.planning_state !== 'original'} onClick={() => setFilter((f) => ({ ...f, planning_state: 'myop' }))}>Discussed in MYOP</button>
         </div>
         <button onClick={() => { setTab('myop'); open('side', true); }}>Discussion History</button>
-        {meeting ? <><span className="myop-live">{new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(`${meeting.date}T12:00:00`))} · Besprechung aktiv</span>
-          <button className="primary" disabled={busy} onClick={() => run(async () => { const next = await api.endMeeting(meeting.id); setPlan(next); setSummary(meeting.id); })}>Beenden & Summary</button></>
-          : <button className="primary" disabled={busy} onClick={() => setStartingMeeting(true)}>Besprechung starten</button>}
+        {meeting ? <><span className="myop-live">{new Intl.DateTimeFormat("en-GB", { day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(`${meeting.date}T12:00:00`))} · Meeting in progress</span>
+          <button className="primary" disabled={busy} onClick={() => run(async () => { const next = await api.endMeeting(meeting.id); setPlan(next); setSummary(meeting.id); })}>End meeting & summary</button></>
+          : <button className="primary" disabled={busy} onClick={() => setStartingMeeting(true)}>Start meeting</button>}
         <small className="myop-notice"></small>
       </div>}
 
-      {restoreProblem && <div className="alert" role="alert">{restoreProblem}<button onClick={() => setRestoreProblem(null)} aria-label="Hinweis schließen"><Icon name="close" /></button></div>}
-      {message && <div className="alert" role="alert">{message}<button onClick={() => setMessage(null)} aria-label="Meldung schließen"><Icon name="close" /></button></div>}
+      {restoreProblem && <div className="alert" role="alert">{restoreProblem}<button onClick={() => setRestoreProblem(null)} aria-label="Dismiss notice"><Icon name="close" /></button></div>}
+      {message && <div className="alert" role="alert">{message}<button onClick={() => setMessage(null)} aria-label="Dismiss message"><Icon name="close" /></button></div>}
 
       {!meta || !map || home ? (
         <div className="welcome">
-          {busy ? <p>Wird geladen …</p> : (
+          {busy ? <p>Loading …</p> : (
             <div className="hero welcome-process-layout">
               <div>
                 <p className="eyebrow">{APP_NAME} {APP_SUBTITLE}</p>
-                <h1>Planung vorbereiten.</h1>
-                <p className="lead">Netzkarte laden, Plan ergänzen und mit geprüften Daten starten.</p>
+                <h1>Prepare your plan.</h1>
+                <p className="lead">Load your network map, add a plan and start with validated data.</p>
                 <ImportSteps map={map} plan={plan} focusPlan={focusPlanUpload} onImport={(kind, file) => setImporting({ kind, file })} onOpen={() => openBoard('map')} onView={openBoard} onStepChange={setPreparationStep} />
                 <div className="actions welcome-actions">
-                  <span>Erst einmal ausprobieren?</span><button className="link" onClick={showDemo} disabled={busy}>Beispiel laden</button>
+                  <span>Want to try it first?</span><button className="link" onClick={showDemo} disabled={busy}>Load example</button>
                 </div>
               </div>
             </div>
@@ -357,23 +357,23 @@ export function App() {
               onReset={() => { setVisibility(EVERYTHING); setManuallyHidden([]); }} />
           </FilterRail>
           {!closed.rail && (
-            <Splitter axis="x" label="Breite der Filter" value={sizes.rail} min={LIMITS.rail[0]} max={sizes.max.rail}
+            <Splitter axis="x" label="Filter panel width" value={sizes.rail} min={LIMITS.rail[0]} max={sizes.max.rail}
               onChange={resize('rail')} onReset={() => resize('rail')(null)} />
           )}
           <div className="stage">
-            <div className="group board-switch" role="group" aria-label="Ansicht im Board">
-              <button type="button" aria-pressed={board === 'map'} onClick={() => setBoard('map')}>Karte</button>
-              <button type="button" aria-pressed={board === 'table'} disabled={!plan} onClick={() => setBoard('table')}>Tabelle{unsaved && <span className="badge alert">{pending(draft)}</span>}</button>
-              <button type="button" aria-pressed={board === 'graph'} onClick={() => setBoard('graph')}>Netzgraph</button>
+            <div className="group board-switch" role="group" aria-label="Board view">
+              <button type="button" aria-pressed={board === 'map'} onClick={() => setBoard('map')}>Map</button>
+              <button type="button" aria-pressed={board === 'table'} disabled={!plan} onClick={() => setBoard('table')}>Table{unsaved && <span className="badge alert">{pending(draft)}</span>}</button>
+              <button type="button" aria-pressed={board === 'graph'} onClick={() => setBoard('graph')}>Network graph</button>
             </div>
             <div className="board-body">
             {board !== 'map' && <div className="board-view">{board === 'table' && plan ? planTable : dataGraph}</div>}
             <div className="board-under" inert={board !== 'map'}>
-            <MapView map={map} caption={plan ? `${sim ? `Simulation ${label(sim)} · ` : ''}${plan.filename}` : `${map.filename ?? 'SVG geladen'} · noch kein Plan`}
+            <MapView map={map} caption={plan ? `${sim ? `Simulation ${label(sim)} · ` : ''}${plan.filename}` : `${map.filename ?? "SVG loaded"} · no plan yet`}
               elements={elements} scene={plan ? shownScene : null} drawing={drawing}
               selected={selected} focus={focus} onSelect={setSelected} svgRef={svgRef} />
             {!closed.gantt && (
-              <Splitter axis="y" invert label="Höhe des Zeitplans" value={sizes.gantt} min={LIMITS.gantt[0]} max={sizes.max.gantt}
+              <Splitter axis="y" invert label="Timeline height" value={sizes.gantt} min={LIMITS.gantt[0]} max={sizes.max.gantt}
                 onChange={resize('gantt')} onReset={() => resize('gantt')(null)} />
             )}
             {plan ? (
@@ -385,13 +385,13 @@ export function App() {
                 names={sizes.names} namesMax={sizes.max.names} onNames={resize('names')}
                 onWindow={(start, end) => setFilter((f) => ({ ...f, start, end }))} onPick={pick} />
             ) : (
-              !closed.gantt && <div className="timeline empty" data-tour="gantt">Noch kein Plan. Lade die Excel-Vorlage herunter, fülle das Blatt „Massnahmen“ aus und importiere die Datei.</div>
+              !closed.gantt && <div className="timeline empty" data-tour="gantt">No plan yet. Download the Excel template, fill in the Measures sheet and import the file.</div>
             )}
             </div>
             </div>
           </div>
           {!closed.side && (
-            <Splitter axis="x" invert label="Breite der Details" value={sizes.side} min={LIMITS.side[0]} max={sizes.max.side}
+            <Splitter axis="x" invert label="Details panel width" value={sizes.side} min={LIMITS.side[0]} max={sizes.max.side}
               onChange={resize('side')} onReset={() => resize('side')(null)} />
           )}
           {closed.side && <PaneToggle title="Details" collapsed direction="left" className="pane-reopen" onClick={() => open('side', true)} />}
@@ -402,10 +402,10 @@ export function App() {
             onToggleHidden={(id) => setManuallyHidden((list) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]))} />
         </main>
       )}
-      {windows.table && plan && <SubWindow title={`Plan als Tabelle · ${plan.filename}`} onClose={() => show('table', false)}>
+      {windows.table && plan && <SubWindow title={`Plan table · ${plan.filename}`} onClose={() => show('table', false)}>
         {planTable}
       </SubWindow>}
-      {windows.graph && map && <SubWindow title={`Netzgraph · ${map.filename ?? map.title}`} onClose={() => show('graph', false)}>
+      {windows.graph && map && <SubWindow title={`Network graph · ${map.filename ?? map.title}`} onClose={() => show('graph', false)}>
         {dataGraph}
       </SubWindow>}
       {showProblems && plan && !home && !importing && (
@@ -425,17 +425,17 @@ export function App() {
         setFocusPlanUpload(result.kind === 'map' && !result.plan);
         if (result.kind === 'map' && !result.plan) setHome(true);
       }} />}
-      {confirmDemo && <MyopDialog title="Beispiel laden?" onClose={() => setConfirmDemo(false)}>
-        <p>Das Beispiel ersetzt die geladene Netzkarte und den Plan.</p>
-        <p className="note">Der bisherige Stand einschließlich MYOP-Dokumentation wird vorher im Ordner history archiviert.</p>
-        <div className="actions"><button autoFocus onClick={() => setConfirmDemo(false)}>Abbrechen</button>
-          <button className="primary" onClick={() => { setConfirmDemo(false); loadDemo(); }}>Beispiel laden und Stand archivieren</button></div>
+      {confirmDemo && <MyopDialog title="Load the example?" onClose={() => setConfirmDemo(false)}>
+        <p>The example replaces the loaded network map and plan.</p>
+        <p className="note">Your current work, including MYOP records, will first be archived in the history folder.</p>
+        <div className="actions"><button autoFocus onClick={() => setConfirmDemo(false)}>Cancel</button>
+          <button className="primary" onClick={() => { setConfirmDemo(false); loadDemo(); }}>Load example and archive current work</button></div>
       </MyopDialog>}
-      {confirmHome && <MyopDialog title="Zur Startseite zurückkehren?" onClose={() => setConfirmHome(false)} busy={resetting}>
-        <p>Netzkarte und Plan werden geschlossen. Auf der Startseite wählst du beide Dateien neu aus, beginnend mit der SVG-Netzkarte.</p>
-        <p className="note">Der bisherige Stand einschließlich MYOP-Dokumentation wird vorher lokal archiviert.</p>
+      {confirmHome && <MyopDialog title="Return to home?" onClose={() => setConfirmHome(false)} busy={resetting}>
+        <p>The network map and plan will close. Select both files again on the home page, starting with the SVG map.</p>
+        <p className="note">Your current work, including MYOP records, will first be archived locally.</p>
         {resetError && <p role="alert" className="missing">{resetError}</p>}
-        <div className="actions"><button autoFocus disabled={resetting} onClick={() => setConfirmHome(false)}>Abbrechen</button>
+        <div className="actions"><button autoFocus disabled={resetting} onClick={() => setConfirmHome(false)}>Cancel</button>
           <button className="primary" disabled={resetting} onClick={async () => {
             setResetting(true); setResetError(null);
             try {
@@ -448,10 +448,10 @@ export function App() {
               if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
             } catch (error) { setResetError(error instanceof Error ? error.message : String(error)); }
             finally { setResetting(false); }
-          }}>{resetting ? 'Wird geschlossen …' : 'Zur Startseite · Neu beginnen'}</button></div>
+          }}>{resetting ? "Closing …" : "Home · Start again"}</button></div>
       </MyopDialog>}
       <footer>
-        <span>{home ? 'SVG laden → Plan laden → Planung öffnen' : 'Neu beginnen: GridHorizon-Logo oben links anklicken · nach Bestätigung Dateien neu wählen'}</span>
+        <span>{home ? "Load SVG → Load plan → Open planning view" : "To start again, click the GridHorizon logo at the top left and confirm, then select your files again"}</span>
         <span>{APP_NAME} {APP_SUBTITLE}</span>
       </footer>
     </div>

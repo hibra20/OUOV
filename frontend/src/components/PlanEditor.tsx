@@ -80,8 +80,8 @@ function Editor({ view, draft: kept, onDraft, onSaved, onRow, show }: Props & { 
 
   const column = (sheet: string, n: number) => byName.get(sheet)!.columns[n].key;
   const edit: Editing = {
-    locked: (sheet, row, n) => reading ? 'Die Tabelle wird gerade neu gelesen.' : row < 0
-      ? column(sheet, n).startsWith('myop') ? 'Neue Zeilen zuerst übernehmen, dann besprochene Termine eintragen.' : undefined
+    locked: (sheet, row, n) => reading ? "The table is being reloaded." : row < 0
+      ? column(sheet, n).startsWith('myop') ? "Apply new rows before entering discussed dates." : undefined
       : original.get(sheet)!.get(row)?.[2][String(n)],
     changed: (sheet, row, n) => row < 0
       ? !!draft.added.find((a) => a.id === row)?.values[column(sheet, n)]
@@ -151,19 +151,19 @@ function Editor({ view, draft: kept, onDraft, onSaved, onRow, show }: Props & { 
     <div className="plan-editor">
       <div className="edit-bar">
         {count > 0 ? <>
-          <b>{count === 1 ? '1 Änderung' : `${count.toLocaleString('de-DE')} Änderungen`}</b>
+          <b>{count === 1 ? "1 change" : `${count.toLocaleString("en-GB")} changes`}</b>
           {view.meeting
-            ? <small>Besprechung „{view.meeting.title}“ läuft: wird {view.meeting.modified_by} zugeschrieben.</small>
-            : <input aria-label="Bearbeiter" placeholder="Bearbeiter" maxLength={200} value={draft.by} onChange={(e) => onDraft({ ...draft, by: e.target.value })} />}
-          <input aria-label="Kommentar zur Änderung" placeholder="Kommentar (optional)" maxLength={12000} value={draft.comment} onChange={(e) => onDraft({ ...draft, comment: e.target.value })} />
-          <button type="button" className="primary" disabled={saving} onClick={save}>{saving ? 'Wird geprüft …' : 'Prüfen & übernehmen'}</button>
-          <button type="button" disabled={saving} onClick={() => { onDraft({ ...EMPTY_DRAFT, by: draft.by }); setWanted(null); }}>Verwerfen</button>
-        </> : reading ? <small role="status"><span className="validation-spinner" /> Übernommen. Die Tabelle wird neu gelesen …</small>
-          : <small>Zelle anklicken zum Bearbeiten. Gemeldete Termine bleiben stehen, neue kommen unter „Besprochen Beginn / Ende“.</small>}
+            ? <small>Meeting “{view.meeting.title}” is in progress: attributed to {view.meeting.modified_by} .</small>
+            : <input aria-label="Modified by" placeholder="Modified by" maxLength={200} value={draft.by} onChange={(e) => onDraft({ ...draft, by: e.target.value })} />}
+          <input aria-label="Change comment" placeholder="Comment (optional)" maxLength={12000} value={draft.comment} onChange={(e) => onDraft({ ...draft, comment: e.target.value })} />
+          <button type="button" className="primary" disabled={saving} onClick={save}>{saving ? "Validating …" : "Validate & apply"}</button>
+          <button type="button" disabled={saving} onClick={() => { onDraft({ ...EMPTY_DRAFT, by: draft.by }); setWanted(null); }}>Discard</button>
+        </> : reading ? <small role="status"><span className="validation-spinner" /> Applied. Reloading the table …</small>
+          : <small>Click a cell to edit it. Reported dates remain unchanged; revised dates go in “Discussed Start / End”.</small>}
       </div>
       {draft.refused && <div className="edit-refused" role="alert">
-        <b>Nicht übernommen: {draft.refused.message}</b>
-        {only ? !!only.row && <button type="button" className="link" title="In der Tabelle zeigen" onClick={() => goTo(only)}>{where({ ...only, row: temporary(only.row) })}</button>
+        <b>Not imported: {draft.refused.message}</b>
+        {only ? !!only.row && <button type="button" className="link" title="Show in table" onClick={() => goTo(only)}>{where({ ...only, row: temporary(only.row) })}</button>
           : draft.refused.issues.length > 0 && <IssueList issues={draft.refused.issues} onShow={goTo} compact />}
       </div>}
       <SheetTable sheets={sheets} issues={marks} edit={edit} onRow={onRow} show={wanted ?? show} />

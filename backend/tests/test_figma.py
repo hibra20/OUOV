@@ -21,9 +21,9 @@ from .test_api import local, upload
 
 NS = "{http://www.w3.org/2000/svg}"
 UUID = re.compile(r"_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
-CATEGORIES = ["Leitungen 52", "Leitungen 110", "Leitungen 220", "Leitungen 380", "Werke_52", "Werke_110",
-              "Werke_220", "Werke_380", "Werke frame", "Grossgeraete"]
-FREE = ["Grenzen", "trafo", "Legende", "loose elements"]
+CATEGORIES = ["Lines_52", "Lines_110", "Lines_220", "Lines_380", "Stations_52", "Stations_110",
+              "Stations_220", "Stations_380", "Station frames", "Large equipment"]
+FREE = ["Boundaries", "Transformers", "Legend", "loose elements"]
 SHAPES = ("path", "line", "circle", "ellipse", "rect", "polygon", "polyline", "text")
 
 
@@ -43,7 +43,7 @@ def named(node, name):
 def layer(root, *names):
     found = root
     for name in names:
-        found = named(found, name)[0] if name != "Netzkarte-Netz1-SVG" else found.find(f"{NS}g[@id='{name}']")
+        found = named(found, name)[0] if name != "Network-Map-1-SVG" else found.find(f"{NS}g[@id='{name}']")
     return found
 
 
@@ -85,7 +85,7 @@ def test_the_demo_network_is_sorted_into_the_complete_layer_tree():
     result = restructure(drawing())
     root = ET.fromstring(result.svg)
     networks = [n for n in root if n.tag == f"{NS}g"]
-    assert [n.get("id") for n in networks] == ["Netzkarte-Netz1-SVG"]
+    assert [n.get("id") for n in networks] == ["Network-Map-1-SVG"]
     names = [n.get("data-name") for n in networks[0]]
     assert [n for n in names if n not in FREE] == CATEGORIES
     assert set(FREE) <= set(names)
@@ -127,38 +127,38 @@ def test_a_uuid_the_object_already_has_is_kept():
 
 def test_the_parts_of_a_line_a_station_large_equipment_and_a_frame():
     source = svg(
-        '<g data-name="Leitungen 380"><g data-name="LK1"><g id="L" data-type="SK" data-code="L" data-voltage="380">',
+        '<g data-name="Lines_380"><g data-name="LK1"><g id="L" data-type="SK" data-code="L" data-voltage="380">',
         '<path data-name=".shadow" d="M0 0 L9 0" stroke="#fff" stroke-width="9"/>',
         '<path data-name=".380kV" d="M0 0 L9 0" stroke="#f00"/><text data-name="label" x="1" y="2">L1</text>',
         '<g data-name="mastknoten"><rect x="1" y="1" width="3" height="3"/><text x="2" y="2">17</text></g>',
         '</g></g></g>',
-        '<g data-name="Werke_380"><g id="U" data-type="UA" data-code="U">',
+        '<g data-name="Stations_380"><g id="U" data-type="UA" data-code="U">',
         '<g data-name=".substation-small"><rect x="5" y="5" width="8" height="8"/></g>',
         '<line data-name="divider" x1="5" y1="9" x2="13" y2="9" stroke="#000"/>',
         '<g id="S" data-type="SS" data-code="S" data-voltage="380"><line x1="5" y1="7" x2="13" y2="7"/></g>',
         '<g id="T" data-type="TR" data-code="T"><circle cx="9" cy="20" r="3"/><text x="9" y="30">T1</text></g>',
         '</g></g>',
-        '<g data-name="Werke frame"><g data-for="U"><rect x="0" y="0" width="20" height="40" fill="none"/>',
+        '<g data-name="Station frames"><g data-for="U"><rect x="0" y="0" width="20" height="40" fill="none"/>',
         '<text x="1" y="1">Station</text></g></g>')
     result = restructure(source)
     root = ET.fromstring(result.svg)
-    network = layer(root, "Netzkarte-Netz1-SVG")
-    line = layer(network, "Leitungen 380", "LK1")[0]
-    assert [c.get("data-name") for c in line] == [".380kV", "label", "mastknoten"]
+    network = layer(root, "Network-Map-1-SVG")
+    line = layer(network, "Lines_380", "LK1")[0]
+    assert [c.get("data-name") for c in line] == [".380kV", "label", "tower node"]
     assert line[0].tag == f"{NS}path" and not len(line[0])
-    assert [c.get("data-name") for c in layer(line, "mastknoten")] == ["Rectangle", "Text"]
-    station = layer(network, "Werke_380")[0]
+    assert [c.get("data-name") for c in layer(line, "tower node")] == ["Rectangle", "Text"]
+    station = layer(network, "Stations_380")[0]
     assert [c.get("data-name") for c in station] == ["substation-small", "divider", "substation-small"]
     assert station[2].get("id") == "substation-small_2" and station[2][0].get("data-code") == "S"
-    large = layer(network, "Grossgeraete")[0]
+    large = layer(network, "Large equipment")[0]
     assert [c.get("data-name") for c in large] == ["main vectors", "Text"]
     assert large.get("data-parent") == station.get("id")
-    frame = layer(network, "Werke frame")[0]
+    frame = layer(network, "Station frames")[0]
     assert frame.get("data-for") == station.get("id")
     assert [c.get("data-name") for c in frame] == ["box", "text"]
     assert [c.get("data-name") for c in layer(frame, "box")] == ["border"]
     assert b"shadow" not in result.svg
-    assert any("Schatten" in note.message for note in result.notes)
+    assert any("Shadow" in note.message for note in result.notes)
     assert check(result.svg) == []
 
 
@@ -169,10 +169,10 @@ def test_labels_drawn_apart_move_into_the_object_they_name():
         '<g id="S" data-type="SS" data-code="S" data-voltage="220"><line x1="0" y1="0" x2="9" y2="0"/></g></g></g>',
         '<g id="labels"><text x="1" y="1" data-for="L">Leitung</text><text x="2" y="2" data-for="U">Werk</text>',
         '<text x="3" y="3">Hinweis</text></g>'))
-    network = layer(root, "Netzkarte-Netz1-SVG")
-    line = layer(network, "Leitungen 220")[0]
+    network = layer(root, "Network-Map-1-SVG")
+    line = layer(network, "Lines_220")[0]
     assert [t.text for t in layer(line, "label")] == ["Leitung"]
-    frame = layer(network, "Werke frame")[0]
+    frame = layer(network, "Station frames")[0]
     assert layer(frame, "text")[0].text == "Werk" and frame.get("data-for") == equipment(root, "U").get("id")
     assert [t.text for t in named(network, "loose elements")[-1]] == ["Hinweis"]
 
@@ -186,7 +186,7 @@ def test_voltage_vectors_are_direct_named_shapes_without_an_extra_group(voltage)
                  '<path d="M0 2 L9 2"/></g>')
     result = restructure(source)
     root = ET.fromstring(result.svg)
-    line = layer(root, "Netzkarte-Netz1-SVG", f"Leitungen {voltage}")[0]
+    line = layer(root, "Network-Map-1-SVG", f"Lines_{voltage}")[0]
     assert [c.tag for c in line] == [f"{NS}path", f"{NS}path"]
     assert [c.get("data-name") for c in line] == [f".{voltage}kV"] * 2
     assert [c.get("id") for c in line] == ["vector-a", "vector-b"]
@@ -215,18 +215,18 @@ def test_110_and_52_kv_are_drawn_only_and_52_kv_lines_lose_label_and_mast():
     result = restructure(svg(
         '<g id="A" data-type="SK" data-code="A" data-voltage="110"><path d="M0 0 L9 0"/>'
         '<text data-name="label" x="1" y="1">110er</text></g>',
-        '<g data-name="Leitungen 52"><g data-name="_alt"><path data-name=".52kV" d="M0 5 L9 5"/>'
+        '<g data-name="Lines_52"><g data-name="_alt"><path data-name=".52kV" d="M0 5 L9 5"/>'
         '<text data-name="label" x="1" y="1">weg</text><g data-name="mastknoten"><rect width="2" height="2"/></g></g></g>',
-        '<g data-name="Werke_52"><rect x="1" y="1" width="4" height="4"/></g>',
+        '<g data-name="Stations_52"><rect x="1" y="1" width="4" height="4"/></g>',
         '<g id="K" data-type="SK" data-code="K" data-voltage="380"><path d="M0 7 L9 7"/></g>'))
     root = ET.fromstring(result.svg)
-    network = layer(root, "Netzkarte-Netz1-SVG")
-    drawn = layer(network, "Leitungen 110")[0]
+    network = layer(root, "Network-Map-1-SVG")
+    drawn = layer(network, "Lines_110")[0]
     assert UUID.fullmatch(drawn.get("id")) and drawn.get("data-type") is None
     assert [c.get("data-name") for c in drawn] == [".110kV", "label"]
-    low = layer(network, "Leitungen 52")[0]
+    low = layer(network, "Lines_52")[0]
     assert [c.get("data-name") for c in low] == [".52kV"]
-    assert UUID.fullmatch(layer(network, "Werke_52")[0].get("id"))
+    assert UUID.fullmatch(layer(network, "Stations_52")[0].get("id"))
     assert list(load_map(result.svg)[1].elements) == [equipment(root, "K").get("id")]
     assert b"weg" not in result.svg
     assert any("52" in note.message for note in result.notes)
@@ -239,14 +239,14 @@ def test_any_number_of_networks_and_containers_nested_to_any_depth():
                  f'<path d="M0 {number} L9 {number}"/></g>')
         for depth in range(250, 0, -1):
             inner = f'<g data-name="Zone {depth % 3}">{inner}</g>'
-        return f'<g id="Netzkarte-Netz{number}-SVG"><g data-name="Leitungen 380">{inner}</g></g>'
+        return f'<g id="Network-Map-{number}-SVG"><g data-name="Lines_380">{inner}</g></g>'
 
     result = restructure(svg(*(network(n) for n in (1, 2, 7))))
     root = ET.fromstring(result.svg)
-    assert [n.get("id") for n in root] == ["Netzkarte-Netz1-SVG", "Netzkarte-Netz2-SVG", "Netzkarte-Netz7-SVG"]
-    assert [n.get("id") for n in named(root[1], "Leitungen 380")] == ["Leitungen_380_2"]
+    assert [n.get("id") for n in root] == ["Network-Map-1-SVG", "Network-Map-2-SVG", "Network-Map-7-SVG"]
+    assert [n.get("id") for n in named(root[1], "Lines_380")] == ["Lines_380_2"]
     assert not [i for i, n in Counter(ids(root)).items() if n > 1]
-    node, depth = named(root[2], "Leitungen 380")[0], 0
+    node, depth = named(root[2], "Lines_380")[0], 0
     while not node[0].get("data-type"):
         node, depth = node[0], depth + 1
     assert depth == 250 and node[0].get("data-code") == "L7"
@@ -290,10 +290,10 @@ def test_there_are_no_crossing_symbols_and_lines_simply_cross():
         '<g class="crossing" transform="translate(5 0)"><rect width="2" height="2" fill="#FFFFFF"/></g>'))
     assert b"crossing" not in result.svg and b"data-over" not in result.svg
     assert [i.message for i in result.notes] == [
-        "Kreuzungsbögen entfernt: 2. Leitungen kreuzen sich ohne Bogen, 380 kV liegt oben."]
+        "Crossing arcs removed: 2. Lines cross without an arc, 380 kV lies on top."]
     root = ET.fromstring(result.svg)
-    names = [n.get("data-name") for n in layer(root, "Netzkarte-Netz1-SVG")]
-    assert names.index("Leitungen 380") > names.index("Leitungen 220") > names.index("Leitungen 110")
+    names = [n.get("data-name") for n in layer(root, "Network-Map-1-SVG")]
+    assert names.index("Lines_380") > names.index("Lines_220") > names.index("Lines_110")
     assert check(result.svg) == []
 
 
@@ -303,30 +303,30 @@ GOOD = restructure(drawing()).svg
 def broken(change):
     ET.register_namespace("", NS[1:-1])
     root = ET.fromstring(GOOD)
-    change(root, layer(root, "Netzkarte-Netz1-SVG"))
+    change(root, layer(root, "Network-Map-1-SVG"))
     return ET.tostring(root)
 
 
 def first_line(network):
-    return layer(network, "Leitungen 380")[0]
+    return layer(network, "Lines_380")[0]
 
 
 @pytest.mark.parametrize("change, words", [
-    (lambda root, net: first_line(net).set("id", layer(net, "Werke_380")[0].get("id")), "mehrfach"),
-    (lambda root, net: ET.SubElement(layer(net, "Leitungen 380"), f"{NS}path", d="M0 0"), "außerhalb"),
-    (lambda root, net: ET.SubElement(first_line(net), f"{NS}path", d="M0 0"), "Unterebene"),
+    (lambda root, net: first_line(net).set("id", layer(net, "Stations_380")[0].get("id")), "more than once"),
+    (lambda root, net: ET.SubElement(layer(net, "Lines_380"), f"{NS}path", d="M0 0"), "outside"),
+    (lambda root, net: ET.SubElement(first_line(net), f"{NS}path", d="M0 0"), "sublayer"),
     (lambda root, net: first_line(net).set("id", "ohne-uuid"), "_UUID"),
-    (lambda root, net: (layer(net, "Leitungen 220").append(first_line(net)),
-                        layer(net, "Leitungen 380").remove(first_line(net))), "gehört"),
-    (lambda root, net: ET.SubElement(first_line(net), f"{NS}g", {"id": "s", "data-name": ".shadow"}), "Schatten"),
-    (lambda root, net: net.remove(layer(net, "Werke_52")), "fehlt"),
-    (lambda root, net: ET.SubElement(root, f"{NS}rect", width="1", height="1"), "Netzkarte"),
-    (lambda root, net: ET.SubElement(layer(net, "Leitungen 52"), f"{NS}g",
+    (lambda root, net: (layer(net, "Lines_220").append(first_line(net)),
+                        layer(net, "Lines_380").remove(first_line(net))), "belong"),
+    (lambda root, net: ET.SubElement(first_line(net), f"{NS}g", {"id": "s", "data-name": ".shadow"}), "shadow"),
+    (lambda root, net: net.remove(layer(net, "Stations_52")), "missing"),
+    (lambda root, net: ET.SubElement(root, f"{NS}rect", width="1", height="1"), "Network-Map"),
+    (lambda root, net: ET.SubElement(layer(net, "Lines_52"), f"{NS}g",
                                      {"id": "_550e8400-e29b-41d4-a716-446655440999", "data-type": "SK",
                                       "data-code": "x"}), "52"),
     (lambda root, net: ET.SubElement(layer(net, "loose elements"), f"{NS}g", {"class": "crossing"}),
-     "Kreuzungsbogen"),
-    (lambda root, net: (lambda top: (net.remove(top), net.insert(0, top)))(layer(net, "Leitungen 380")), "oben"),
+     "crossing arc"),
+    (lambda root, net: (lambda top: (net.remove(top), net.insert(0, top)))(layer(net, "Lines_380")), "on top"),
 ])
 def test_the_check_names_what_does_not_fit_the_tree(change, words):
     found = check(broken(change))
@@ -335,7 +335,7 @@ def test_the_check_names_what_does_not_fit_the_tree(change, words):
 
 def test_the_check_says_why_a_file_is_no_xml():
     found = check(b"<svg><g></svg>")
-    assert found and "lesbar" in found[0].message and found[0].line == 1
+    assert found and "readable" in found[0].message and found[0].line == 1
 
 
 def test_a_map_in_the_tree_that_breaks_its_rules_still_loads_but_says_so():
@@ -343,25 +343,25 @@ def test_a_map_in_the_tree_that_breaks_its_rules_still_loads_but_says_so():
 
     damaged = broken(lambda root, net: ET.SubElement(first_line(net), f"{NS}path", d="M0 0"))
     load_map(damaged)
-    assert any("Unterebene" in i.message for i in svg_structure.warnings(damaged))
+    assert any("sublayer" in i.message for i in svg_structure.warnings(damaged))
 
 
 def test_maps_without_crossings_need_no_crossing_layer_or_message(tmp_path, capsys):
     from outage_visualisation.svg_structure import warnings
 
     assert check(GOOD) == []
-    assert not any("Kreuzungs" in i.message for i in warnings(GOOD))
+    assert not any("Crossing" in i.message for i in warnings(GOOD))
     source = tmp_path / "without-crossings.svg"
     source.write_bytes(GOOD)
     main(["--figma-check", str(source)])
     output = capsys.readouterr().out
-    assert "in Ordnung" in output and "Kreuzungs" not in output
+    assert "in order" in output and "Crossing" not in output
 
 
 @pytest.mark.parametrize("position", ["root", "free", "object", "voltage"])
 def test_legacy_crossings_are_nonblocking_advice(tmp_path, capsys, position):
     root = ET.fromstring(GOOD)
-    net = layer(root, "Netzkarte-Netz1-SVG")
+    net = layer(root, "Network-Map-1-SVG")
     line = first_line(net)
     parent = {"root": root, "free": layer(net, "loose elements"), "object": line,
               "voltage": next(c for c in line.iter() if c.get("data-part") == "voltage")}[position]
@@ -370,23 +370,23 @@ def test_legacy_crossings_are_nonblocking_advice(tmp_path, capsys, position):
     data = ET.tostring(root)
     found = check(data)
     assert len(found) == 1 and found[0].severity == "warning"
-    assert "Kreuzungsbogen" in found[0].message
+    assert "crossing arc" in found[0].message
     drawn, index = load_map(data)
     assert index == load_map(GOOD)[1]
     assert 'class="crossing"' not in drawn
     source = tmp_path / "legacy-crossing.svg"
     source.write_bytes(data)
     main(["--figma-check", str(source)])
-    assert "in Ordnung" in capsys.readouterr().out
+    assert "in order" in capsys.readouterr().out
 
 
 def test_decorative_shadows_are_only_advice_even_with_duplicate_equipment_ids(tmp_path, capsys):
     root = ET.fromstring(GOOD)
-    net = layer(root, "Netzkarte-Netz1-SVG")
+    net = layer(root, "Network-Map-1-SVG")
     line = first_line(net)
     shadow = ET.SubElement(line, f"{NS}g", {"id": "shadow"})
     ET.SubElement(shadow, f"{NS}path", {"id": line.get("id"), "d": "M0 0 L9 0"})
-    ET.SubElement(layer(net, "Leitungen 380"), f"{NS}path",
+    ET.SubElement(layer(net, "Lines_380"), f"{NS}path",
                   {"id": "shadow_2", "d": "M0 0 L9 0"})
     highlights = ET.Element(f"{NS}g", {"id": "highlights"})
     ET.SubElement(highlights, f"{NS}path", {"id": line.get("id"), "d": "M0 0 L9 0"})
@@ -397,7 +397,7 @@ def test_decorative_shadows_are_only_advice_even_with_duplicate_equipment_ids(tm
     data = ET.tostring(root)
     found = check(data)
     assert found and all(i.severity == "warning" for i in found)
-    assert any("Schatten" in i.message for i in found)
+    assert any("shadow" in i.message for i in found)
     drawn, index = load_map(data)
     assert index == load_map(GOOD)[1]
     loaded = ET.fromstring(drawn)
@@ -407,12 +407,12 @@ def test_decorative_shadows_are_only_advice_even_with_duplicate_equipment_ids(tm
     source = tmp_path / "shadow.svg"
     source.write_bytes(data)
     main(["--figma-check", str(source)])
-    assert "in Ordnung" in capsys.readouterr().out
+    assert "in order" in capsys.readouterr().out
 
 
 def test_shadow_advice_does_not_hide_invalid_equipment(tmp_path, capsys):
     root = ET.fromstring(GOOD)
-    line = first_line(layer(root, "Netzkarte-Netz1-SVG"))
+    line = first_line(layer(root, "Network-Map-1-SVG"))
     ET.SubElement(line, f"{NS}g", {"id": "shadow"})
     other = next(e for e in root.iter() if e.get("data-code") and e is not line)
     line.set("data-code", other.get("data-code"))
@@ -421,10 +421,10 @@ def test_shadow_advice_does_not_hide_invalid_equipment(tmp_path, capsys):
     with pytest.raises(SystemExit) as stopped:
         main(["--figma-check", str(source)])
     assert stopped.value.code == 1
-    assert "mehrfach" in capsys.readouterr().out
+    assert "more than once" in capsys.readouterr().out
 
 
-@pytest.mark.parametrize("name", ["shadow", "Schatten", "Shadow_station"])
+@pytest.mark.parametrize("name", ["shadow", "shadow", "Shadow_station"])
 def test_shadow_names_do_not_discard_real_equipment_or_its_container(name):
     data = svg(f'<g id="{name}" data-name="{name}">'
                '<g id="real" data-type="SK" data-code="real" data-voltage="380">'
@@ -454,11 +454,11 @@ def test_the_command_line_sorts_a_file_and_checks_it(tmp_path, capsys):
     main(["--figma", str(source), str(target)])
     assert target.read_bytes() == GOOD and source.read_bytes() == drawing()
     main(["--figma-check", str(target)])
-    assert "in Ordnung" in capsys.readouterr().out
+    assert "in order" in capsys.readouterr().out
     with pytest.raises(SystemExit) as stopped:
         main(["--figma-check", str(source)])
     assert stopped.value.code == 1
-    with pytest.raises(SystemExit, match="überschreiben"):
+    with pytest.raises(SystemExit, match="overwrite"):
         main(["--figma", str(source), str(source)])
     assert source.read_bytes() == drawing()
 
@@ -469,10 +469,10 @@ def test_a_container_of_frames_stays_a_container():
         '<g id="S" data-type="SS" data-code="S" data-voltage="380"><line x1="0" y1="0" x2="9" y2="0"/></g></g>'
         '<g id="V" data-type="UA" data-code="V">'
         '<g id="R" data-type="SS" data-code="R" data-voltage="380"><line x1="0" y1="9" x2="9" y2="9"/></g></g></g>',
-        '<g data-name="Werke frame"><g data-name="LK1">'
+        '<g data-name="Station frames"><g data-name="LK1">'
         '<g id="Rahmen" data-for="U"><rect width="9" height="9"/><text x="1" y="1">U</text></g>'
         '<text x="2" y="2" data-for="V">V</text></g></g>'))
-    zone = layer(root, "Netzkarte-Netz1-SVG", "Werke frame", "LK1")
+    zone = layer(root, "Network-Map-1-SVG", "Station frames", "LK1")
     assert [UUID.fullmatch(c.get("id")) is not None for c in zone] == [True, True]
     assert [c.get("data-for") for c in zone] == [equipment(root, code).get("id") for code in ("U", "V")]
     assert [c.get("data-name") for c in zone[0]] == ["box", "text"]
@@ -484,9 +484,9 @@ def test_containers_beside_each_other_stay_apart():
     zones = [f'<g data-name="LK{n}" transform="translate(0 {n * 10})">'
              f'<g id="L{n}" data-type="SK" data-code="L{n}" data-voltage="380"><path d="M0 0 L9 0"/></g></g>'
              for n in range(1, 41)]
-    for source in (svg('<g data-name="Leitungen 380">', *zones, "</g>"), svg(*zones)):
+    for source in (svg('<g data-name="Lines_380">', *zones, "</g>"), svg(*zones)):
         result = restructure(source)
-        lines = layer(ET.fromstring(result.svg), "Netzkarte-Netz1-SVG", "Leitungen 380")
+        lines = layer(ET.fromstring(result.svg), "Network-Map-1-SVG", "Lines_380")
         assert [z.get("data-name") for z in lines] == [f"LK{n}" for n in range(1, 41)]
         assert [[line.get("data-code") for line in zone] for zone in lines] == [[f"L{n}"] for n in range(1, 41)]
         assert [zone.find(f".//{NS}path").get("d") for zone in lines] == [f"M0 {n * 10} L9 {n * 10}" for n in range(1, 41)]
@@ -499,7 +499,7 @@ def test_demo_legs_are_three_independent_equipment_groups_in_one_lk():
 
     data = demo_map()
     root = ET.fromstring(data)
-    lk = layer(root, "Netzkarte-Netz1-SVG", "Leitungen 380", "LK1")
+    lk = layer(root, "Network-Map-1-SVG", "Lines_380", "LK1")
     assert len(lk) == 3
     legacy = ET.fromstring(GOOD)
     for number, leg in enumerate(lk, 1):
@@ -520,8 +520,8 @@ def test_demo_legs_are_three_independent_equipment_groups_in_one_lk():
     assert len([e for e in network["edges"] if e["target"] == junctions[0]["key"]]) == 3
 
 
-HANDED_OUT = ["beispiele/beispielnetz.svg", "docs/figma-netzkarte.svg", "docs/karten-vorlage.svg",
-              "betriebsmittel-bibliothek.svg"]
+HANDED_OUT = ["examples/example-network.svg", "docs/figma-network-map.svg", "docs/map-template.svg",
+              "equipment-library.svg"]
 
 
 @pytest.mark.parametrize("path", HANDED_OUT)
@@ -539,7 +539,7 @@ def test_every_map_that_comes_with_the_program_follows_the_tree(path, newline):
 
 @pytest.mark.parametrize("newline", [b"\n", b"\r\n"], ids=["LF", "CRLF"])
 def test_the_example_network_is_the_one_the_program_makes(newline):
-    data = (ROOT / "beispiele/beispielnetz.svg").read_bytes().replace(b"\r\n", b"\n").replace(b"\n", newline)
+    data = (ROOT / "examples/example-network.svg").read_bytes().replace(b"\r\n", b"\n").replace(b"\n", newline)
     from outage_visualisation.demo import demo_map
 
     assert data.replace(b"\r\n", b"\n") == demo_map()
@@ -557,7 +557,7 @@ def test_the_template_of_a_sorted_map_holds_readable_codes_not_uuids():
         project.element_ids = [ids[flat.elements[i].code] for i in project.element_ids]
     data = write_workbook(index, measures, projects)
     book = load_workbook(io.BytesIO(data))
-    cells = [str(c) for name in ("Massnahmen", "Projekt_Equipment", "Betriebsmittel")
+    cells = [str(c) for name in ("Measures", "Project_Equipment", "Equipment")
              for row in book[name].iter_rows(min_row=2, values_only=True) for c in row[:5]]
     assert "SK-380-DEMO0001" in cells and not [c for c in cells if UUID.fullmatch(c)]
     read = read_plan(data, "p.xlsx", index)
@@ -581,5 +581,5 @@ def test_very_deep_containers_work_through_upload_check_and_graph(tmp_path):
 
 def test_nesting_beyond_what_a_browser_draws_is_refused_with_the_reason():
     for read in (restructure, load_map):
-        with pytest.raises(MapError, match="Ebenen verschachtelt"):
+        with pytest.raises(MapError, match="nested deeper"):
             read(nested(20_000))

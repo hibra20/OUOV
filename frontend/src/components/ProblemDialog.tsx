@@ -9,12 +9,12 @@ interface Props {
   onDetails: () => void;
 }
 
-const REASON = { missing: 'nicht in der Karte', mismatch: 'passt nicht zum Stromkreis', undrawn: 'ohne Symbol in der Karte' };
+const REASON = { missing: "not in the map", mismatch: "does not belong to the circuit", undrawn: "no symbol in the map" };
 
 function Table({ rows }: { rows: Issue[] }) {
   return (
     <table className="issues">
-      <thead><tr><th>Maßnahme / Projekt</th><th>Betriebsmittel</th><th>Grund</th><th>Blatt, Zeile</th></tr></thead>
+      <thead><tr><th>Measure / Project</th><th>Equipment</th><th>Reason</th><th>Sheet, row</th></tr></thead>
       <tbody>
         <Growing as="tr" items={rows} resetKey={rows.length} render={(i) => (
           <tr className="error">
@@ -36,22 +36,22 @@ export function ProblemDialog({ filename, problems, onClose, onDetails }: Props)
       <div className="dialog" role="alertdialog" aria-modal="true" aria-labelledby="problem-title">
         <h2 id="problem-title">
           {equipment.length
-            ? `⚠ ${equipment.length} Betriebsmittel ${equipment.length === 1 ? 'kann' : 'können'} nicht hervorgehoben werden`
-            : `⚠ ${others.length} ${others.length === 1 ? 'Zeile wurde' : 'Zeilen wurden'} nicht übernommen`}
+            ? `⚠ ${equipment.length} ${equipment.length === 1 ? 'piece' : 'pieces'} of equipment cannot be highlighted`
+            : `⚠ ${others.length} ${others.length === 1 ? "row was" : "rows were"} not imported`}
         </h2>
-        <p>Diese Einträge aus <b>{filename}</b> fehlen auf der Karte. Bitte vor der Abstimmung prüfen.</p>
+        <p>These entries from <b>{filename}</b> are missing from the map. Please review before coordination.</p>
         <div className="scroll">
           {equipment.length > 0 && <Table rows={equipment} />}
           {others.length > 0 && (
             <>
-              {equipment.length > 0 && <p>Außerdem {others.length} Zeilen mit anderen Fehlern:</p>}
-              <ul><Growing items={others} resetKey={others.length} render={(i) => <li>{i.sheet}, Zeile {i.row}: {i.column && `${i.column}: `}{i.message}{i.fix && <small className="issue-hint">{i.fix}</small>}</li>} /></ul>
+              {equipment.length > 0 && <p>Also {others.length} {others.length === 1 ? 'row' : 'rows'} with other errors:</p>}
+              <ul><Growing items={others} resetKey={others.length} render={(i) => <li>{i.sheet}, row {i.row}: {i.column && `${i.column}: `}{i.message}{i.fix && <small className="issue-hint">{i.fix}</small>}</li>} /></ul>
             </>
           )}
         </div>
         <div className="actions">
-          <button onClick={onDetails}>Alle Meldungen anzeigen</button>
-          <button ref={confirm} className="primary" onClick={onClose}>Verstanden</button>
+          <button onClick={onDetails}>Show all messages</button>
+          <button ref={confirm} className="primary" onClick={onClose}>Understood</button>
         </div>
       </div>
     </div>

@@ -64,8 +64,8 @@ def test_rings_are_ordered_from_the_inside_out_and_projects_keep_their_colour(in
 
 def test_filters_restrict_kind_project_and_operator(index, plan):
     assert rings(compute(index, plan, view(kinds=["IBN"]))) == {"SK-380-DEMO0004": ["IBN"]}
-    only = compute(index, plan, view(projects=["P-RUECKBAU"]))
-    assert ids(plan, only) == ["ABN-2027-001"] and only.active_projects == ["P-RUECKBAU"]
+    only = compute(index, plan, view(projects=["P-DISMANTLING"]))
+    assert ids(plan, only) == ["ABN-2027-001"] and only.active_projects == ["P-DISMANTLING"]
     assert compute(index, plan, view(operators=["Andere"])).highlights == []
 
 

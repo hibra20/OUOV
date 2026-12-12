@@ -242,9 +242,8 @@ def _overlap_hints(index: MapIndex, in_view) -> list[Hint]:
                 names = list(dict.fromkeys(in_view[p][1].id for p in sorted({e[2] for e in chain})))
                 gathered.append(Hint(
                     kind="overlap", measure_ids=names, element_ids=sorted({e[3] for e in chain}),
-                    message=f"{len(names)} Maßnahmen auf {index.elements[holder].name} mit zeitlichen "
-                            f"Überschneidungen zwischen {chain[0][0]:%d.%m.%Y} und "
-                            f"{max(e[1] for e in chain):%d.%m.%Y}"))
+                    message=f"{len(names)} measures on {index.elements[holder].name} overlap in time between "
+                            f"{chain[0][0]:%d.%m.%Y} and {max(e[1] for e in chain):%d.%m.%Y}"))
                 continue
             for part_start, part_end, first, part, _ in chain:
                 for start, end, second, _, held in chain:
@@ -256,7 +255,7 @@ def _overlap_hints(index: MapIndex, in_view) -> list[Hint]:
         a, b = in_view[first][1], in_view[second][1]
         names = ", ".join(index.elements[e].name for e in sorted(shared)[:3])
         hints.append(Hint(kind="overlap", measure_ids=[a.id, b.id], element_ids=sorted(shared),
-                          message=f"{a.type} {a.id} und {b.type} {b.id} überschneiden sich: {names}"))
+                          message=f"{a.type} {a.id} and {b.type} {b.id} overlap: {names}"))
     return hints + gathered
 
 
@@ -307,8 +306,8 @@ def _network_hints(index: MapIndex, in_view) -> list[Hint]:
                 ends = " – ".join(index.elements[s].name for s in key[1:])
                 hints.append(Hint(kind="parallel_circuits", element_ids=[a, b],
                                   measure_ids=sorted({m.id for m in both}),
-                                  message=f"Parallele Stromkreise {ends} ({key[0]} kV) gleichzeitig freigeschaltet: "
-                                          f"{index.elements[a].code} und {index.elements[b].code}"))
+                                  message=f"Parallel circuits {ends} ({key[0]} kV) out of service at the same time: "
+                                          f"{index.elements[a].code} and {index.elements[b].code}"))
 
     at_station: dict[str, list[str]] = {}
     for circuit in circuits:
@@ -322,8 +321,8 @@ def _network_hints(index: MapIndex, in_view) -> list[Hint]:
         if all(options) and (found := _simultaneous(options)):
             hints.append(Hint(kind="station_isolated", element_ids=[station, *members],
                               measure_ids=sorted({m.id for m in found}),
-                              message=f"{index.elements[station].name}: alle {len(members)} in der Karte "
-                                      "angeschlossenen Stromkreise gleichzeitig freigeschaltet"))
+                              message=f"{index.elements[station].name}: all {len(members)} circuits connected in "
+                                      "the map are out of service at the same time"))
     return hints
 
 
@@ -339,6 +338,6 @@ def _dangling(index: MapIndex, gone: set[str]) -> list[Hint]:
         left = sorted(ending.get(station, ()))
         if left:
             hints.append(Hint(kind="dangling", measure_ids=[], element_ids=[station, *left],
-                              message=f"{index.elements[station].name} ist ausgeblendet, "
-                                      f"{len(left)} Stromkreise enden dort weiterhin"))
+                              message=f"{index.elements[station].name} is hidden; circuits still ending "
+                                      f"there: {len(left)}"))
     return hints

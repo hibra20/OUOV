@@ -10,8 +10,8 @@ it.each([404, 405])('explains how to update a running server without the reset e
   const error = await api.resetWorkspace().catch((error: unknown) => error);
   expect(error).toBeInstanceOf(ApiError);
   expect(error).toMatchObject({ status });
-  expect((error as Error).message).toContain('vollständig beenden');
-  expect((error as Error).message).toContain('Ein Neuladen der Browserseite reicht nicht aus');
+  expect((error as Error).message).toContain('Close GridHorizon completely');
+  expect((error as Error).message).toContain("Reloading the browser page is not enough");
 });
 
 it('closes the workspace through the protected reset endpoint', async () => {

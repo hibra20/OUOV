@@ -45,7 +45,7 @@ def test_a_voltage_that_is_no_number_is_just_missing(voltage):
 @pytest.mark.parametrize("attribute", ["id", "data-for", "data-code", "data-parent"])
 def test_identifiers_with_control_characters_are_refused(attribute):
     other = "" if attribute == "id" else 'id="t" '
-    with pytest.raises(MapError, match="Steuerzeichen"):
+    with pytest.raises(MapError, match="control characters"):
         load_map(drawing(f'<text {other}{attribute}="a&#10;b">x</text>'))
 
 

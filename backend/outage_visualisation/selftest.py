@@ -32,7 +32,7 @@ def _scratch():
     """A folder for one run. Windows' web view lets go of its files only a moment after its
     window closed; what is still held then stays behind and is no fault of the copy tested.
     (``TemporaryDirectory(ignore_cleanup_errors=True)`` raises in that case on Python 3.13.)"""
-    folder = Path(tempfile.mkdtemp(prefix="gridhorizon-selbsttest-"))
+    folder = Path(tempfile.mkdtemp(prefix="gridhorizon-selftest-"))
     try:
         yield folder
     finally:
@@ -60,7 +60,7 @@ def _http(server: Server) -> None:
     entry = ask("GET", f"/?key={server.key}", expect=303)[1]
     cookie = entry["set-cookie"].split(";")[0]
     ask("GET", "/api/health", expect=401)  # the cookie alone is not enough
-    token = entry["location"].split("#sitzung=")[1]
+    token = entry["location"].split("#session=")[1]
     page = ask("GET", "/")[0].decode()
     check('id="root"' in page, "the interface is missing")
     script = page.split('src="', 1)[1].split('"', 1)[0]
@@ -83,7 +83,7 @@ def run(window: bool = False) -> int:
             server.start()
             _http(server)
             server.stop()
-            print("Selbsttest Server: in Ordnung")
+            print("Self-test server: OK")
             if window:
                 # A native GUI loop can hang without raising a Python exception. Keep its
                 # thread stacks in the build log and fail before the outer build timeout.
@@ -91,9 +91,9 @@ def run(window: bool = False) -> int:
                 try:
                     from . import desktop
 
-                    print("Selbsttest Fenster: starte …", flush=True)
+                    print("Self-test window: starting …", flush=True)
                     check(desktop.run(Workspace(folder), port=0, selftest=True), "the window stayed empty")
-                    print("Selbsttest Fenster: in Ordnung", flush=True)
+                    print("Self-test window: OK", flush=True)
                 finally:
                     faulthandler.cancel_dump_traceback_later()
     except Exception:

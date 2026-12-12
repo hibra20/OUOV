@@ -107,18 +107,18 @@ def _report(issues) -> None:
 def _check_tree(path: Path, data: bytes) -> None:
     """XML structure, layer tree, unique ids and whether the program can load the file."""
     found = check(data)
-    if not found:
+    if not any(i.severity == "error" for i in found):
         try:
             load_map(data)
         except MapError as error:
-            found = error.issues
+            found.extend(error.issues)
         else:
-            found = [i for i in warnings(data) if i.severity == "warning"]
+            found.extend(i for i in warnings(data) if i.severity == "warning" and i not in found)
             _report(found)
             print(f"{path}: XML, Ebenenstruktur und ids sind in Ordnung.")
             return
     _report(found)
-    print(f"{path}: {len(found)} Fehler.")
+    print(f"{path}: {sum(i.severity == 'error' for i in found)} Fehler.")
     raise SystemExit(1)
 
 

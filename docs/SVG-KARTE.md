@@ -66,7 +66,7 @@ Zeichnung unter den Betriebsmitteln liegen (etwa eine Legendenfläche im Hinterg
 | 110 und 52 kV | Reine Zeichnung: Objekt mit `_UUID`, aber ohne `data-type` und `data-code`. Sie sind nicht planbar. 52-kV-Leitungen haben weder `label` noch `mastknoten`. |
 | Grenzen, Legende, trafo, loose elements | Ohne Objekt-ids. |
 | Kreuzungen | Leitungen kreuzen sich oder laufen untereinander durch, ohne Bogen und ohne Unterbrechung. Die höhere Spannung liegt oben, `Leitungen 380` immer über allen anderen Leitungsebenen. Das gilt innerhalb eines Netzes; mehrere Netze liegen in Dateireihenfolge übereinander. |
-| Schatten | Es gibt keine Schatten, keine Schatten-Ebenen und keine Weichzeichner-Filter. Hervorhebungen zeichnet das Programm erst zur Laufzeit. |
+| Schatten | Für neue Karten keine Schatten, Schatten-Ebenen oder Weichzeichner-Filter zeichnen. Vorhandene dekorative Schatten werden beim Laden entfernt und verhindern den Import nicht. Betriebsmittel mit „shadow“ oder „Schatten“ im Namen bleiben erhalten. Hervorhebungen zeichnet das Programm erst zur Laufzeit. |
 | `label` und `mastknoten` | Werden mit dem Objekt ausgeblendet, aber nicht mit hervorgehoben. |
 | Tiefe | Container bis 1000 Ebenen; darüber hinaus wird die Datei mit Begründung abgewiesen. |
 
@@ -436,8 +436,9 @@ Die Kategorien legen fest, was oben liegt: `Leitungen 380` über 220, 110 und 52
 Ebenen beim Laden so, auch wenn die Datei sie anders nennt. Eine Berührung zweier Linien ist keine Verbindung;
 Verbindungen entstehen nur aus den Attributen (Abschnitt 3).
 
-Ältere Kreuzungsbögen (`class="crossing"`) werden nicht mehr gezeichnet; die Prüfung weist darauf hin, und
-`--figma` entfernt sie aus der Datei.
+Ältere Kreuzungsbögen (`class="crossing"`) werden beim Laden entfernt. Die Prüfung meldet vorhandene
+Bögen nur als Hinweis; sie verhindern den Import nicht. Ohne solche Elemente gibt es dazu keine Meldung
+und es wird keine Crossing-Ebene verlangt. `--figma` entfernt alte Bögen auch aus der Ausgabedatei.
 
 ### 5.11 Beschriftung (kein Betriebsmittel)
 
@@ -521,7 +522,8 @@ der Spannung; reine Zeichnung wird den gleichnamigen Ebenen zugeordnet, alles an
 `loose elements`. Meldungen nennen, was entfernt wurde oder nicht mehr planbar ist. Die Eingabedatei wird nie
 überschrieben.
 
-`--figma-check` meldet jede Abweichung mit Zeile und endet dann mit Fehlercode 1. Beim Laden in der Anwendung
+`--figma-check` meldet jede Abweichung mit Zeile und endet bei Fehlern mit Fehlercode 1.
+Dekorative Schatten und veraltete Kreuzungsbögen sind nur Hinweise und verursachen keinen Fehlercode. Beim Laden in der Anwendung
 erscheinen dieselben Abweichungen als Hinweise, wenn die Datei eine `Netzkarte-…-SVG`-Gruppe hat.
 
 Betriebsmittel auflisten:

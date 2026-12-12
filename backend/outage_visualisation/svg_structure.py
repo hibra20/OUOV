@@ -96,6 +96,8 @@ def read(data: bytes) -> Optional[Structure]:
     pending: list[tuple[Node, Optional[Item], bool]] = [(root, None, False)]
     while pending:
         node, parent, dropped = pending.pop()
+        if node is not root and not dropped and (figma_tree._shadow_layer(node) or is_hop(node.attributes)):
+            dropped = True
         if node is not root and not dropped and (node.foreign or node.tag not in _TAGS):
             dropped = True
             if not node.foreign and node.tag not in _SILENT:
@@ -268,6 +270,11 @@ def warnings(data: bytes) -> list[Issue]:
         return []
     found = [issue for _, issue in _warnings(structure)]
     if not figma_tree.has_tree(structure.root):  # in the tree the check below names each of them
+        shadows = [node for node in structure.root.walk() if figma_tree._shadow_layer(node)
+                   and not (node.attributes.get("id") == "highlights" and not node.children)]
+        if shadows:
+            found.append(Issue(severity="warning", sheet=SHEET, line=shadows[0].line,
+                               message=f"Schatten-Ebenen werden beim Laden entfernt: {len(shadows)}."))
         hops = [node for node in structure.root.walk() if is_hop(node.attributes)]
         if hops:
             found.append(Issue(severity="warning", sheet=SHEET, line=hops[0].line,

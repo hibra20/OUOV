@@ -831,7 +831,7 @@ class _Sorter:
                 node.attrib.update({"id": attributes.pop("id"), **attributes})
 
 
-def _remove_shadows(root: ET.Element) -> int:
+def _remove_shadows(root: ET.Element, *, keep_highlights: bool = False) -> int:
     """Take out shadow layers and blurred filters; how many drawings went."""
     removed = 0
     blurs = {node.get("id") for node in root.iter() if _local(node.tag) == "filter"
@@ -840,9 +840,14 @@ def _remove_shadows(root: ET.Element) -> int:
     while pending:
         node = pending.pop()
         for child in list(node):
-            if _is_shadow(child.attrib):
+            if _is_shadow(child.attrib) and not any(
+                    e.get("data-type") or e.get("data-code") for e in child.iter()):
                 removed += bool(len(child)) or _local(child.tag) in _SHAPES
-                node.remove(child)
+                if keep_highlights and child.get("id") == "highlights":
+                    child[:] = []
+                    child.text = None
+                else:
+                    node.remove(child)
             elif _local(child.tag) == "filter" and child.get("id") in blurs:
                 node.remove(child)
             else:
@@ -934,6 +939,12 @@ def has_tree(root: Node) -> bool:
     return any(_is_network(child.attributes) for child in root.children)
 
 
+def _shadow_layer(node: Node) -> bool:
+    """Only disposable decoration; a named container may hold real equipment."""
+    return _is_shadow(node.attributes) and not any(
+        e.attributes.get("data-type") or e.attributes.get("data-code") for e in node.walk())
+
+
 def check_tree(root: Node) -> Iterator[Issue]:
     """Where a readable file does not follow the layer tree."""
 
@@ -945,24 +956,38 @@ def check_tree(root: Node) -> Iterator[Issue]:
         return repr(node.attributes.get("data-name") or node.attributes.get("id") or f"<{node.tag}>")
 
     lines: dict[str, list[Node]] = {}
-    for node in root.walk():
+    pending = [root]
+    while pending:
+        node = pending.pop()
         identifier = node.attributes.get("id")
+        if is_hop(node.attributes):
+            yield Issue(severity="warning", sheet=SHEET, line=node.line, reference=identifier,
+                        message=f"{shown(node)} ist ein veralteter Kreuzungsbogen und wird beim Laden entfernt.")
+            continue
+        if node.tag == "filter" and any(e.tag in _BLURS for e in node.walk()):
+            yield Issue(severity="warning", sheet=SHEET, line=node.line, reference=identifier,
+                        message=f"{shown(node)} ist ein Schatten-Filter und wird beim Laden entfernt.")
+            continue
+        empty = identifier == "highlights" and not node.children
+        if node is not root and _shadow_layer(node):
+            if not empty:
+                yield Issue(severity="warning", sheet=SHEET, line=node.line, reference=identifier,
+                            message=f"{shown(node)} ist eine Schatten-Ebene und wird beim Laden entfernt.")
+            continue  # discarded geometry and ids cannot invalidate equipment
+        pending.extend(reversed(node.children))
         if identifier:
             lines.setdefault(identifier, []).append(node)
-        empty = identifier == "highlights" and not node.children
-        if node is not root and not empty and (_is_shadow(node.attributes) or node.tag in _BLURS):
-            yield problem(f"{shown(node)} ist eine Schatten-Ebene; Schatten gibt es nicht.", node,
-                          fix="Die Schatten entfernen (--figma tut das).")
-        if is_hop(node.attributes):
-            yield problem(f"{shown(node)} ist ein Kreuzungsbogen; Leitungen kreuzen sich ohne Bogen.", node,
-                          fix="Die Gruppe entfernen (--figma tut das).")
+        if node.tag in _BLURS:
+            yield Issue(severity="warning", sheet=SHEET, line=node.line, reference=identifier,
+                        message=f"{shown(node)} ist ein Schatten-Filter und wird beim Laden entfernt.")
     for identifier, nodes in lines.items():
         if len(nodes) > 1:
             yield problem(f"Die id {identifier!r} ist mehrfach vergeben.", nodes[1],
                           found="Zeilen " + ", ".join(str(n.line) for n in nodes), expected="jede id nur einmal")
     networks = []
     for child in root.children:
-        if child.tag in _NOT_DRAWN or child.attributes.get("id") in ("background", "highlights"):
+        if child.tag in _NOT_DRAWN or child.attributes.get("id") in ("background", "highlights") \
+                or _shadow_layer(child) or is_hop(child.attributes):
             continue
         if child.tag == "g" and _is_network(child.attributes):
             networks.append(child)
@@ -976,7 +1001,7 @@ def check_tree(root: Node) -> Iterator[Issue]:
         present = set()
         top: Optional[Category] = None  # the highest voltage of lines drawn so far
         for child in network.children:
-            if is_hop(child.attributes):
+            if is_hop(child.attributes) or _shadow_layer(child):
                 continue  # already named
             category = _category(child.attributes) if child.tag == "g" else None
             if category is None:
@@ -1005,7 +1030,7 @@ def _check_category(layer: Node, category: Category, problem, shown) -> Iterator
     while pending:
         node = pending.pop()
         identifier = node.attributes.get("id", "")
-        if node.tag in _NOT_DRAWN or is_hop(node.attributes):
+        if node.tag in _NOT_DRAWN or is_hop(node.attributes) or _shadow_layer(node):
             continue
         if node.tag == "g" and _OBJECT.fullmatch(identifier):
             yield from _check_object(node, category, problem, shown)
@@ -1026,6 +1051,8 @@ def _check_object(top: Node, category: Category, problem, shown) -> Iterator[Iss
     pending = [(top, False)]
     while pending:
         node, nested = pending.pop()
+        if is_hop(node.attributes) or _shadow_layer(node):
+            continue
         kind = node.attributes.get("data-type")
         if kind:
             voltage = node.attributes.get("data-voltage")
@@ -1043,7 +1070,7 @@ def _check_object(top: Node, category: Category, problem, shown) -> Iterator[Iss
         inside = [(child, False) for child in node.children]
         while inside:
             child, _ = inside.pop(0)
-            if child.tag in _NOT_DRAWN:
+            if child.tag in _NOT_DRAWN or _shadow_layer(child) or is_hop(child.attributes):
                 continue
             if child.tag == "g" and _OBJECT.fullmatch(child.attributes.get("id", "")):
                 pending.append((child, True))

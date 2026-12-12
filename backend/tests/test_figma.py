@@ -311,6 +311,108 @@ def test_a_map_in_the_tree_that_breaks_its_rules_still_loads_but_says_so():
     assert any("Unterebene" in i.message for i in svg_structure.warnings(damaged))
 
 
+def test_maps_without_crossings_need_no_crossing_layer_or_message(tmp_path, capsys):
+    from outage_visualisation.svg_structure import warnings
+
+    assert check(GOOD) == []
+    assert not any("Kreuzungs" in i.message for i in warnings(GOOD))
+    source = tmp_path / "without-crossings.svg"
+    source.write_bytes(GOOD)
+    main(["--figma-check", str(source)])
+    output = capsys.readouterr().out
+    assert "in Ordnung" in output and "Kreuzungs" not in output
+
+
+@pytest.mark.parametrize("position", ["root", "free", "object", "voltage"])
+def test_legacy_crossings_are_nonblocking_advice(tmp_path, capsys, position):
+    root = ET.fromstring(GOOD)
+    net = layer(root, "Netzkarte-Netz1-SVG")
+    line = first_line(net)
+    parent = {"root": root, "free": layer(net, "loose elements"), "object": line,
+              "voltage": next(c for c in line.iter() if c.get("data-part") == "voltage")}[position]
+    hop = ET.SubElement(parent, f"{NS}g", {"id": line.get("id"), "class": "crossing"})
+    ET.SubElement(hop, f"{NS}path", {"id": line.get("id"), "d": "M0 0 L9 0"})
+    data = ET.tostring(root)
+    found = check(data)
+    assert len(found) == 1 and found[0].severity == "warning"
+    assert "Kreuzungsbogen" in found[0].message
+    drawn, index = load_map(data)
+    assert index == load_map(GOOD)[1]
+    assert 'class="crossing"' not in drawn
+    source = tmp_path / "legacy-crossing.svg"
+    source.write_bytes(data)
+    main(["--figma-check", str(source)])
+    assert "in Ordnung" in capsys.readouterr().out
+
+
+def test_decorative_shadows_are_only_advice_even_with_duplicate_equipment_ids(tmp_path, capsys):
+    root = ET.fromstring(GOOD)
+    net = layer(root, "Netzkarte-Netz1-SVG")
+    line = first_line(net)
+    shadow = ET.SubElement(line, f"{NS}g", {"id": "shadow"})
+    ET.SubElement(shadow, f"{NS}path", {"id": line.get("id"), "d": "M0 0 L9 0"})
+    ET.SubElement(layer(net, "Leitungen 380"), f"{NS}path",
+                  {"id": "shadow_2", "d": "M0 0 L9 0"})
+    highlights = ET.Element(f"{NS}g", {"id": "highlights"})
+    ET.SubElement(highlights, f"{NS}path", {"id": line.get("id"), "d": "M0 0 L9 0"})
+    root.insert(0, highlights)
+    definitions = ET.SubElement(root, f"{NS}defs")
+    blur = ET.SubElement(definitions, f"{NS}filter", {"id": line.get("id")})
+    ET.SubElement(blur, f"{NS}feGaussianBlur", {"stdDeviation": "3"})
+    data = ET.tostring(root)
+    found = check(data)
+    assert found and all(i.severity == "warning" for i in found)
+    assert any("Schatten" in i.message for i in found)
+    drawn, index = load_map(data)
+    assert index == load_map(GOOD)[1]
+    loaded = ET.fromstring(drawn)
+    assert loaded.find(f"{NS}g[@id='highlights']") is not None
+    assert not len(loaded.find(f"{NS}g[@id='highlights']"))
+    assert not any(e.get("id", "").startswith("shadow") for e in loaded.iter())
+    source = tmp_path / "shadow.svg"
+    source.write_bytes(data)
+    main(["--figma-check", str(source)])
+    assert "in Ordnung" in capsys.readouterr().out
+
+
+def test_shadow_advice_does_not_hide_invalid_equipment(tmp_path, capsys):
+    root = ET.fromstring(GOOD)
+    line = first_line(layer(root, "Netzkarte-Netz1-SVG"))
+    ET.SubElement(line, f"{NS}g", {"id": "shadow"})
+    other = next(e for e in root.iter() if e.get("data-code") and e is not line)
+    line.set("data-code", other.get("data-code"))
+    source = tmp_path / "invalid.svg"
+    source.write_bytes(ET.tostring(root))
+    with pytest.raises(SystemExit) as stopped:
+        main(["--figma-check", str(source)])
+    assert stopped.value.code == 1
+    assert "mehrfach" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("name", ["shadow", "Schatten", "Shadow_station"])
+def test_shadow_names_do_not_discard_real_equipment_or_its_container(name):
+    data = svg(f'<g id="{name}" data-name="{name}">'
+               '<g id="real" data-type="SK" data-code="real" data-voltage="380">'
+               '<path d="M0 0 L9 0" stroke="#D62027" stroke-width="3"/></g></g>')
+    drawn, index = load_map(data)
+    assert index.elements['real'].drawn
+    assert ET.fromstring(drawn).find(f"{NS}g[@id='{name}']") is not None
+    equipment_data = svg(f'<g id="{name}" data-type="SK" data-code="{name}" data-voltage="380">'
+                         '<path d="M0 0 L9 0" stroke="#D62027" stroke-width="3"/></g>')
+    assert load_map(equipment_data)[1].elements[name].drawn
+
+
+def test_shadow_filters_are_removed_without_losing_equipment():
+    data = svg('<defs><filter id="blur"><feGaussianBlur stdDeviation="3"/></filter>'
+               '<filter id="drop"><feDropShadow dx="2" dy="2"/></filter></defs>'
+               '<g id="real" data-type="SK" data-code="real" filter="url(#blur)">'
+               '<path d="M0 0 L9 0" stroke="#D62027" stroke-width="3" filter="url(#drop)"/></g>')
+    drawn, index = load_map(data)
+    assert index.elements['real'].drawn
+    assert 'filter' not in drawn and 'feGaussianBlur' not in drawn
+    assert 'stroke="#D62027"' in drawn and 'd="M0 0 L9 0"' in drawn
+
+
 def test_the_command_line_sorts_a_file_and_checks_it(tmp_path, capsys):
     source, target = tmp_path / "karte.svg", tmp_path / "figma.svg"
     source.write_bytes(drawing())

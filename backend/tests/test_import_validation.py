@@ -32,6 +32,38 @@ def test_preview_is_read_only_and_only_validated_files_can_be_applied(client):
     assert 'SharePoint-Plan.xlsx' in client.get('/api/plan.xlsx').headers['Content-Disposition']
 
 
+def test_shadow_decoration_does_not_block_preview_or_import(client):
+    from .test_figma import GOOD, NS, layer, first_line
+    from xml.etree import ElementTree as ET
+
+    root = ET.fromstring(GOOD)
+    line = first_line(layer(root, 'Netzkarte-Netz1-SVG'))
+    shadow = ET.SubElement(line, f'{NS}g', {'id': 'shadow'})
+    ET.SubElement(shadow, f'{NS}path', {'id': line.get('id'), 'd': 'M0 0 L9 0'})
+    report = upload(client, '/api/imports/validate/map', 'shadow.svg', ET.tostring(root)).json()
+    assert report['valid'] and report['errors'] == 0
+    assert any(i['severity'] == 'warning' and 'Schatten' in i['message'] for i in report['issues'])
+    applied = client.post(f"/api/imports/{report['id']}/apply", headers=CLIENT)
+    assert applied.status_code == 200, applied.text
+    assert 'id="shadow"' not in applied.json()['map']['svg']
+
+
+def test_legacy_crossings_do_not_block_preview_or_import(client):
+    from .test_figma import GOOD, NS, layer, first_line
+    from xml.etree import ElementTree as ET
+
+    root = ET.fromstring(GOOD)
+    line = first_line(layer(root, 'Netzkarte-Netz1-SVG'))
+    hop = ET.SubElement(line, f'{NS}g', {'class': 'crossing', 'id': line.get('id')})
+    ET.SubElement(hop, f'{NS}path', {'id': line.get('id'), 'd': 'M0 0 L9 0'})
+    report = upload(client, '/api/imports/validate/map', 'legacy-crossing.svg', ET.tostring(root)).json()
+    assert report['valid'] and report['errors'] == 0
+    assert any(i['severity'] == 'warning' and 'Kreuzungsbogen' in i['message'] for i in report['issues'])
+    applied = client.post(f"/api/imports/{report['id']}/apply", headers=CLIENT)
+    assert applied.status_code == 200, applied.text
+    assert 'class="crossing"' not in applied.json()['map']['svg']
+
+
 def test_invalid_rows_block_the_new_import_and_keep_the_current_plan(client):
     client.post('/api/demo', headers=CLIENT)
     before = client.get('/api/plan').json()

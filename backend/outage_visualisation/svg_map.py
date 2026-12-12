@@ -253,6 +253,11 @@ def load_map(data: bytes) -> tuple[str, MapIndex]:
                                        found=why.found, expected="eine SVG-Datei (XML)", fix=why.fix)]) from error
     refuse_depth(parsed)
     problems = _Problems(data)
+    # Discard decorative copies before indexing their ids or geometry. Import locally:
+    # the Figma converter also uses this module's map model and depth checks.
+    from .figma_tree import _remove_shadows
+
+    _remove_shadows(parsed, keep_highlights=True)
     root = _clean(parsed, problems)
     if root is None or _local(root.tag) != "svg":
         namespace, _, name = parsed.tag.rpartition("}")

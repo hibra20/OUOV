@@ -5,7 +5,7 @@
 
 ``record`` prints ``<job>=<sha256>  <file name>`` for the one file a job built; the line
 travels as an output of that job. ``verify`` reads these lines from the variable DIGESTS and
-accepts the folder only if it holds exactly the seven packages of VERSION, unchanged.
+accepts the folder only if it holds exactly the five packages of VERSION, unchanged.
 """
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ from pathlib import Path
 
 NAME = "GridHorizon"
 ENDINGS = ("source.zip", "python.zip", "windows-browser.zip", "windows-setup.exe",
-           "macos-arm64.dmg", "macos-x64.dmg", "linux-amd64.deb")
+           "linux-amd64.deb")
 
 
 def _digest(path: Path) -> str:
@@ -43,10 +43,10 @@ def verify(folder: Path, digests: str, version: str) -> None:
         digest, _, name = line.partition("  ")
         reported[name] = digest
     if len(lines) != len(wanted) or set(reported) != wanted:
-        raise SystemExit(f"The package jobs do not report exactly the seven packages: {sorted(reported)}")
+        raise SystemExit(f"The package jobs do not report exactly the five packages: {sorted(reported)}")
     found = {p.name: p for p in folder.iterdir()}
     if set(found) != wanted or not all(p.is_file() and not p.is_symlink() for p in found.values()):
-        raise SystemExit(f"The folder does not hold exactly the seven packages: {sorted(found)}")
+        raise SystemExit(f"The folder does not hold exactly the five packages: {sorted(found)}")
     for name, path in sorted(found.items()):
         if _digest(path) != reported[name]:
             raise SystemExit(f"{name} is not the file that was built.")

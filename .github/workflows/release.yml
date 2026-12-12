@@ -58,7 +58,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v8
         with:
-          pattern: "{source,python,windows-browser,windows-setup,macos-arm64,macos-x64,linux-amd64}"
+          pattern: "{source,python,windows-browser,windows-setup,linux-amd64}"
           path: dist
           merge-multiple: true
       - name: Only the packages that were built, unchanged
@@ -88,8 +88,6 @@ jobs:
           | Computer | File | Install |
           |---|---|---|
           | Windows | `…-windows-setup.exe` | run it; no administrator rights needed |
-          | Mac with Apple silicon | `…-macos-arm64.dmg` | open, drag `GridHorizon` onto `Applications` |
-          | Mac with Intel | `…-macos-x64.dmg` | the same |
           | Ubuntu 24.04 or later, Debian 13 or later | `…-linux-amd64.deb` | `sudo apt install ./…-linux-amd64.deb` |
 
           ## 2. Python sources with built frontend/dist and start scripts

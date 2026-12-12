@@ -3,8 +3,6 @@
 | Computer | File | Install |
 |---|---|---|
 | Windows | `…-windows-setup.exe` | run it; no administrator rights needed |
-| Mac with Apple silicon | `…-macos-arm64.dmg` | open, drag `GridHorizon` onto `Applications` |
-| Mac with Intel | `…-macos-x64.dmg` | the same |
 | Ubuntu 24.04 or later, Debian 13 or later | `…-linux-amd64.deb` | `sudo apt install ./…-linux-amd64.deb` |
 
 ## 2. Python sources with built frontend/dist and start scripts

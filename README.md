@@ -17,10 +17,9 @@ Every release contains three kinds of files.
 | Computer | File | Install and start |
 |---|---|---|
 | Windows | `…-windows-setup.exe` | run it, then use the Start menu. For the signed-in user only, without administrator rights |
-| Mac with Apple silicon / Intel | `…-macos-arm64.dmg` / `…-macos-x64.dmg` | open, drag `GridHorizon` onto `Applications` |
 | Ubuntu 24.04 or later, Debian 13 or later | `…-linux-amd64.deb` | `sudo apt install ./…-linux-amd64.deb`; opens in the browser |
 
-**2. Python sources with the interface already built** (unpack, run the start script)
+**2. Python sources with the interface already built** (unpack, run the start script; this is also the way on a Mac)
 
 | Computer | File | Start |
 |---|---|---|
@@ -74,9 +73,22 @@ trial and creates the release with `SHA256SUMS.txt`. Pull requests go through th
 
 The package versions are in `release/constraints.txt`, the version and checksum of the Windows Python in
 `release/build.py`, the versions of Python, Node and the build machines in `.github/workflows/build.yml`.
-Only exactly the seven files the package jobs built are published (checksums are compared). The publishing step
+Only exactly the five files the package jobs built are published (checksums are compared). The publishing step
 runs in the GitHub environment `release`; approval rules for it and the protection of `main` and the `v*` tags
 are set by the owner in the repository settings.
+
+### From your own computer, without GitHub Actions
+
+```sh
+./release.sh                       # next patch version, e.g. 0.3.0 -> 0.3.1
+./release.sh minor                 # next minor version
+./release.sh patch "What changed"  # with your own commit message
+```
+
+The script shows the steps and asks before anything happens. It then commits what is open, switches the release
+workflow off for the duration, and runs `release/publish.py`, which tests, counts the version up, builds, pushes and
+publishes. Older releases are kept. It needs `gh` (signed in) and PyInstaller in `.venv`. On a Mac it builds the source ZIP
+and the Python ZIP only; the Windows and Linux packages need those systems or GitHub Actions.
 
 ## Workflow
 

@@ -74,7 +74,8 @@ def targets():
     names = ["source", "python"]
     if sys.platform == "win32":
         names.append("windows-browser")
-    names.append("desktop")
+    if sys.platform != "darwin":  # no Mac program is released; Macs use the Python package
+        names.append("desktop")
     return names
 
 

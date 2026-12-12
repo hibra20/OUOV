@@ -2,6 +2,9 @@
 
 import importlib.util
 import json
+import os
+import shutil
+import subprocess
 import sys
 import zipfile
 from pathlib import Path
@@ -164,12 +167,11 @@ def test_the_debian_package_installs_a_command_and_a_menu_entry(tmp_path):
 verifier = load("verify_artifacts")
 
 LEGS = {"source": "source.zip", "python": "python.zip", "windows-browser": "windows-browser.zip",
-        "windows-setup": "windows-setup.exe", "macos-arm64": "macos-arm64.dmg", "macos-x64": "macos-x64.dmg",
-        "linux-amd64": "linux-amd64.deb"}
+        "windows-setup": "windows-setup.exe", "linux-amd64": "linux-amd64.deb"}
 
 
 def packages(folder, version="1.2.0"):
-    """What the seven package jobs leave behind, and the digests they report."""
+    """What the five package jobs leave behind, and the digests they report."""
     folder.mkdir()
     digests = []
     for leg, ending in LEGS.items():
@@ -243,6 +245,21 @@ def test_the_workflows_use_fixed_tools_and_check_what_they_publish():
     assert "--latest=\"$LATEST\"" in release and "persist-credentials: false" in release.split("publish:")[1]
 
 
+@pytest.mark.parametrize("system, expected", [
+    ("darwin", ["source", "python"]),
+    ("linux", ["source", "python", "desktop"]),
+    ("win32", ["source", "python", "windows-browser", "desktop"]),
+])
+def test_no_mac_program_is_released(monkeypatch, system, expected):
+    monkeypatch.syspath_prepend(str(RELEASE))
+    publish = load("publish")
+    monkeypatch.setattr(publish.sys, "platform", system)
+    assert publish.targets() == expected
+    for name in (".github/workflows/build.yml", ".github/workflows/release.yml", "release/RELEASE-NOTES.md", "README.md"):
+        text = (RELEASE.parent / name).read_text(encoding="utf-8")
+        assert ".dmg" not in text and "macos-arm64" not in text and "macos-x64" not in text, name
+
+
 def test_starting_from_the_sources_installs_no_test_tools():
     script = (RELEASE.parent / "start.sh").read_text(encoding="utf-8")
     assert "[test]" not in script and "constraints.txt" in script
@@ -301,3 +318,61 @@ def test_the_first_start_prints_no_warnings():
     locked = json.loads((frontend / "package-lock.json").read_text(encoding="utf-8"))["packages"]
     scripted = {path.rpartition("node_modules/")[2] for path, entry in locked.items() if entry.get("hasInstallScript")}
     assert scripted <= set(decided)
+
+
+def stubbed_release(tmp_path, answer, *arguments, state="active", publishing_fails=False):
+    """release.sh with git, gh and Python replaced by scripts that only note their arguments."""
+    calls = tmp_path / "calls"
+    calls.write_text("", encoding="utf-8")
+    note = f'echo "${{0##*/}} $*" >> "{calls}"\n'
+    stubs = {
+        "bin/git": 'case "$1 $2" in "status --short") echo " M file.py";; "branch --show-current") echo main;; '
+                   f'*) {note.strip()};; esac\n',
+        "bin/gh": f'case "$1 $2" in "workflow list") echo {state};; *) {note.strip()};; esac\n',
+        ".venv/bin/python": note + ('case "$*" in *--publish*) exit 1;; esac\n' if publishing_fails else ""),
+    }
+    for name, body in stubs.items():
+        stub = tmp_path / name
+        stub.parent.mkdir(parents=True, exist_ok=True)
+        stub.write_text("#!/bin/sh\n" + body, encoding="utf-8")
+        stub.chmod(0o755)
+    shutil.copy(RELEASE.parent / "release.sh", tmp_path / "release.sh")
+    done = subprocess.run(["sh", str(tmp_path / "release.sh"), *arguments], input=answer, text=True, capture_output=True,
+                          env={**os.environ, "PATH": f"{tmp_path / 'bin'}{os.pathsep}{os.environ['PATH']}"})
+    return done, calls.read_text(encoding="utf-8").splitlines()
+
+
+PREVIEW = "python release/publish.py --bump minor --keep-all --commit Small fixes"
+PUBLISH = "python release/publish.py --publish --bump minor --keep-all"
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="a shell script")
+def test_release_script_commits_and_publishes_without_github_actions(tmp_path):
+    done, calls = stubbed_release(tmp_path, "y\n", "minor", "Small fixes")
+    assert done.returncode == 0, done.stderr
+    assert calls == [PREVIEW, "git add -A", "git commit -m Small fixes", "gh workflow disable release.yml", PUBLISH,
+                     "gh workflow enable release.yml"]
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="a shell script")
+def test_release_script_does_nothing_without_a_yes(tmp_path):
+    done, calls = stubbed_release(tmp_path, "\n", "minor", "Small fixes")
+    assert done.returncode == 0 and calls == [PREVIEW]
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="a shell script")
+def test_release_script_switches_the_workflow_on_again_after_a_failure(tmp_path):
+    done, calls = stubbed_release(tmp_path, "y\n", "minor", "Small fixes", publishing_fails=True)
+    assert done.returncode != 0 and calls[-2:] == [PUBLISH, "gh workflow enable release.yml"]
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="a shell script")
+def test_release_script_leaves_a_switched_off_workflow_alone(tmp_path):
+    done, calls = stubbed_release(tmp_path, "y\n", "minor", "Small fixes", state="disabled_manually")
+    assert done.returncode == 0 and not [c for c in calls if c.startswith("gh ")]
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="a shell script")
+def test_release_script_refuses_an_unknown_step(tmp_path):
+    done, calls = stubbed_release(tmp_path, "y\n", "huge")
+    assert done.returncode == 2 and calls == [] and "patch|minor|major" in done.stderr

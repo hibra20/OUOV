@@ -16,8 +16,6 @@ on:
           ${{ jobs.package.outputs.python }}
           ${{ jobs.package.outputs.windows-browser }}
           ${{ jobs.package.outputs.windows-setup }}
-          ${{ jobs.package.outputs.macos-arm64 }}
-          ${{ jobs.package.outputs.macos-x64 }}
           ${{ jobs.package.outputs.linux-amd64 }}
 
 permissions:
@@ -101,8 +99,6 @@ jobs:
       python: ${{ steps.digest.outputs.python }}
       windows-browser: ${{ steps.digest.outputs.windows-browser }}
       windows-setup: ${{ steps.digest.outputs.windows-setup }}
-      macos-arm64: ${{ steps.digest.outputs.macos-arm64 }}
-      macos-x64: ${{ steps.digest.outputs.macos-x64 }}
       linux-amd64: ${{ steps.digest.outputs.linux-amd64 }}
     strategy:
       fail-fast: false
@@ -112,8 +108,6 @@ jobs:
           - { os: ubuntu-24.04, what: python, name: python }
           - { os: windows-2025, what: windows-browser, name: windows-browser }
           - { os: windows-2025, what: desktop, name: windows-setup, install: "./backend[desktop]" }
-          - { os: macos-15, what: desktop, name: macos-arm64, install: "./backend[desktop]" }
-          - { os: macos-15-intel, what: desktop, name: macos-x64, install: "./backend[desktop]" }
           - { os: ubuntu-24.04, what: desktop, name: linux-amd64, install: "./backend" }
     runs-on: ${{ matrix.os }}
     steps:

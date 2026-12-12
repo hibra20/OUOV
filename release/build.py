@@ -147,7 +147,7 @@ if [ ! -f .venv/ready ]; then
   echo "First setup: installing the virtual environment and Python dependencies …"
   rm -rf .venv
   "$PY" -m venv .venv
-  .venv/bin/python -m pip install -r requirements.txt
+  .venv/bin/python -m pip install -r requirements.txt --disable-pip-version-check
   : > .venv/ready
 fi
 PYTHONPATH=backend exec .venv/bin/python -m outage_visualisation --browser "$@"
@@ -166,7 +166,7 @@ if not defined PY goto missing
 echo First setup: installing the virtual environment and Python dependencies ...
 if exist .venv rmdir /s /q .venv
 %PY% -m venv .venv || goto failed
-.venv\\Scripts\\python.exe -m pip install -r requirements.txt || goto failed
+.venv\\Scripts\\python.exe -m pip install -r requirements.txt --disable-pip-version-check || goto failed
 type nul > .venv\\ready
 :start
 set "PYTHONPATH=%~dp0backend"

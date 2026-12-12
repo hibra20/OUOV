@@ -1,6 +1,7 @@
 """Which release a run on GitHub publishes (release/plan_version.py)."""
 
 import importlib.util
+import json
 import sys
 import zipfile
 from pathlib import Path
@@ -285,3 +286,18 @@ def test_other_version_texts_are_refused_quickly(tmp_path, given):
 def test_the_start_file_for_windows_does_not_search_its_own_folder_for_python():
     command = load("build").START_CMD
     assert command.index("NoDefaultCurrentDirectoryInExePath=1") < command.index("py -%%v")
+
+
+def test_the_first_start_prints_no_warnings():
+    # pip advertises its own upgrades, npm warns about install scripts nobody has decided on
+    build = load("build")
+    starters = {"start.sh": (RELEASE.parent / "start.sh").read_text(encoding="utf-8"),
+                "python package start.sh": build.START_SH, "Start.cmd": build.START_CMD}
+    for name, script in starters.items():
+        installs = [line for line in script.splitlines() if "-m pip install" in line]
+        assert installs and all("--disable-pip-version-check" in line for line in installs), name
+    frontend = RELEASE.parent / "frontend"
+    decided = json.loads((frontend / "package.json").read_text(encoding="utf-8")).get("allowScripts", {})
+    locked = json.loads((frontend / "package-lock.json").read_text(encoding="utf-8"))["packages"]
+    scripted = {path.rpartition("node_modules/")[2] for path, entry in locked.items() if entry.get("hasInstallScript")}
+    assert scripted <= set(decided)

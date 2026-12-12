@@ -6,7 +6,7 @@ cd "$(dirname "$0")"
 if [ ! -x .venv/bin/python ]; then
   python3.14 -m venv .venv 2>/dev/null || python3 -m venv .venv
 fi
-.venv/bin/python -c "import outage_visualisation" 2>/dev/null || .venv/bin/python -m pip install -q -c release/constraints.txt -e backend
+.venv/bin/python -c "import outage_visualisation" 2>/dev/null || .venv/bin/python -m pip install -q --disable-pip-version-check -c release/constraints.txt -e backend
 [ -d frontend/node_modules ] || (cd frontend && npm ci --no-fund)
 (cd frontend && npm run build >/dev/null)
 # Always use the backend code of this checkout, even if .venv still holds a

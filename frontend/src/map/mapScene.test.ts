@@ -102,6 +102,27 @@ describe('map drawing', () => {
   });
 });
 
+describe('voltage vectors', () => {
+  it.each(['direct', 'grouped'])('highlights, selects and exports %s vectors', (structure) => {
+    const vector = '<path id="vector" data-name=".380kV" d="M10 10 L90 10" stroke="#D62027" stroke-width="3"/>';
+    const content = structure === 'direct' ? vector : `<g data-name="380kV" data-part="voltage">${vector}</g>`;
+    const svg = createMap(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><g id="line" data-type="SK" data-code="L">${content}</g></svg>`);
+    for (const kind of ['FS', 'ABN', 'IBN', 'PROJECT'] as const) {
+      applyScene(svg, scene({ highlights: [{ element_id: 'line', rings: [ring(kind, '#F59E0B')] }] }), options);
+      const layer = byId(svg, kind === 'ABN' ? 'outage-visualisation-abn' : 'highlights')!;
+      expect(layer.querySelector('path')!.getAttribute('d')).toBe('M10 10 L90 10');
+      expect(equipmentAt(svg, byId(svg, 'vector'))).toBe('line');
+      drawSelection(svg, 'line');
+      expect(byId(svg, 'outage-visualisation-selection')!.querySelector('path')).not.toBeNull();
+      const text = exportSvg(svg).text;
+      expect(text).toContain(`data-kind="${kind}"`);
+      expect(text).not.toContain('id="outage-visualisation-selection"');
+      expect(byId(svg, 'vector')!.getAttribute('stroke')).toBe('#D62027');
+      expect(byId(svg, 'vector')!.getAttribute('stroke-width')).toBe('3');
+    }
+  });
+});
+
 describe('ABN emphasis', () => {
   const abn = scene({ highlights: [{ element_id: 'line', rings: [ring('ABN', '#D6249F'), ring('PROJECT', '#7C3AED')] }] });
   const drawing = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 200" data-line-width="3">

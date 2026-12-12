@@ -144,7 +144,8 @@ def test_the_parts_of_a_line_a_station_large_equipment_and_a_frame():
     root = ET.fromstring(result.svg)
     network = layer(root, "Netzkarte-Netz1-SVG")
     line = layer(network, "Leitungen 380", "LK1")[0]
-    assert [c.get("data-name") for c in line] == ["380kV", "label", "mastknoten"]
+    assert [c.get("data-name") for c in line] == [".380kV", "label", "mastknoten"]
+    assert line[0].tag == f"{NS}path" and not len(line[0])
     assert [c.get("data-name") for c in layer(line, "mastknoten")] == ["Rectangle", "Text"]
     station = layer(network, "Werke_380")[0]
     assert [c.get("data-name") for c in station] == ["substation-small", "divider", "substation-small"]
@@ -176,6 +177,40 @@ def test_labels_drawn_apart_move_into_the_object_they_name():
     assert [t.text for t in named(network, "loose elements")[-1]] == ["Hinweis"]
 
 
+@pytest.mark.parametrize("voltage", [380, 220, 110, 52])
+def test_voltage_vectors_are_direct_named_shapes_without_an_extra_group(voltage):
+    source = svg(f'<g id="L" data-type="SK" data-code="L" data-voltage="{voltage}">'
+                 f'<path id="vector-a" data-name=".{voltage}kV" d="M0 0 L9 0" stroke="#D62027" stroke-width="3"/>'
+                 '<path id="vector-b" d="M0 1 L9 1" stroke="#008A45" stroke-width="2"/></g>',
+                 '<g id="context" data-type="SK" data-code="context" data-voltage="380">'
+                 '<path d="M0 2 L9 2"/></g>')
+    result = restructure(source)
+    root = ET.fromstring(result.svg)
+    line = layer(root, "Netzkarte-Netz1-SVG", f"Leitungen {voltage}")[0]
+    assert [c.tag for c in line] == [f"{NS}path", f"{NS}path"]
+    assert [c.get("data-name") for c in line] == [f".{voltage}kV"] * 2
+    assert [c.get("id") for c in line] == ["vector-a", "vector-b"]
+    assert painted(source) == painted(result.svg)
+    assert check(result.svg) == []
+    assert restructure(result.svg).svg == result.svg
+    for vector in line:
+        vector.attrib.pop("data-part")
+    data = ET.tostring(root)
+    assert check(data) == []
+    assert load_map(data)[1] == load_map(result.svg)[1]
+
+
+def test_existing_voltage_groups_remain_compatible_and_keep_their_paint():
+    source = svg('<g id="L" data-type="SK" data-code="L" data-voltage="380">'
+                 '<g data-name="380kV" stroke="#D62027" stroke-width="3">'
+                 '<path d="M0 0 L9 0"/><path d="M0 1 L9 1"/></g></g>')
+    result = restructure(source)
+    assert check(result.svg) == []
+    line = equipment(ET.fromstring(result.svg), "L")
+    assert line[0].tag == f"{NS}g" and line[0].get("data-part") == "voltage"
+    assert painted(source) == painted(result.svg)
+
+
 def test_110_and_52_kv_are_drawn_only_and_52_kv_lines_lose_label_and_mast():
     result = restructure(svg(
         '<g id="A" data-type="SK" data-code="A" data-voltage="110"><path d="M0 0 L9 0"/>'
@@ -188,9 +223,9 @@ def test_110_and_52_kv_are_drawn_only_and_52_kv_lines_lose_label_and_mast():
     network = layer(root, "Netzkarte-Netz1-SVG")
     drawn = layer(network, "Leitungen 110")[0]
     assert UUID.fullmatch(drawn.get("id")) and drawn.get("data-type") is None
-    assert [c.get("data-name") for c in drawn] == ["110kV", "label"]
+    assert [c.get("data-name") for c in drawn] == [".110kV", "label"]
     low = layer(network, "Leitungen 52")[0]
-    assert [c.get("data-name") for c in low] == ["52kV"]
+    assert [c.get("data-name") for c in low] == [".52kV"]
     assert UUID.fullmatch(layer(network, "Werke_52")[0].get("id"))
     assert list(load_map(result.svg)[1].elements) == [equipment(root, "K").get("id")]
     assert b"weg" not in result.svg

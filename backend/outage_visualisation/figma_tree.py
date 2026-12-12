@@ -2,7 +2,7 @@
 
     svg
     └── Netzkarte-Netz1-SVG
-        ├── Leitungen 380|220|110|52   containers › _UUID › {Spannung}kV, label, mastknoten › Rectangle, Text
+        ├── Leitungen 380|220|110|52   containers › _UUID › .{Spannung}kV (vector), label, mastknoten › Rectangle, Text
         ├── Werke_380|_220|_110|_52    containers › _UUID › substation-large|-small, divider
         ├── Grossgeraete               containers › _UUID › main vectors, Text
         ├── Werke frame                containers › _UUID › text, box › border
@@ -537,6 +537,9 @@ class _Sorter:
         run: list = [None, None]  # kind and group of the part being collected
 
         def collect(kind: str, name: str, content: ET.Element) -> None:
+            if kind == "voltage" and _local(content.tag) in _SHAPES:
+                target.append(self.part(kind, content, category))
+                return
             if run[0] != (kind, name) or run[1] is not (target[-1] if len(target) else None):
                 run[0], run[1] = (kind, name), _part(kind, name)
                 target.append(run[1])
@@ -595,6 +598,11 @@ class _Sorter:
         given = node.get("data-name") or re.sub(r"_\d+$", "", node.get("id", "")).lstrip("_")
         if kind == "voltage":
             name = f"{category.voltage}kV"
+            if _local(node.tag) in _SHAPES:
+                node.attrib.update({"data-name": f".{name}", "data-part": kind})
+                if not node.get("id"):
+                    node.set(_PENDING, "")
+                return node
         elif kind == "substation":
             name = "substation-small" if "small" in given.lower() else "substation-large"
         elif kind == "text":
@@ -1081,7 +1089,10 @@ def _check_object(top: Node, category: Category, problem, shown) -> Iterator[Iss
                 continue
             if plain:
                 continue
-            role = _role(child.attributes, category.kind) if child.tag == "g" else None
+            role = _role(child.attributes, category.kind) if child.tag == "g" or (
+                category.kind == "line" and child.tag in _SHAPES) else None
+            if child.tag != "g" and role != "voltage":
+                role = None
             if role is None:
                 yield problem(f"{shown(child)} liegt direkt im Objekt {shown(node)} statt in einer Unterebene.", child,
                               expected=_expected(category))
@@ -1098,7 +1109,7 @@ def _check_object(top: Node, category: Category, problem, shown) -> Iterator[Iss
 
 
 def _expected(category: Category) -> str:
-    return {"line": f"{category.voltage}kV, label, mastknoten", "station": "substation-large/-small, divider",
+    return {"line": f".{category.voltage}kV (Vektor), label, mastknoten", "station": "substation-large/-small, divider",
             "large": "main vectors, Text", "frame": "text, box"}[category.kind]
 
 

@@ -28,7 +28,7 @@ svg  data-schema="gridplanner-svg/1"  viewBox="…"
 │   ├── Leitungen 220           data-layer="lines-220"
 │   │   └── Container (optional, frei benannt, beliebig tief)
 │   │       └── _UUID
-│   │           ├── 220kV           die Zeichnung der Leitung
+│   │           ├── .220kV          Vektor direkt im Objekt, ohne zusätzliche Gruppe
 │   │           ├── label           optional
 │   │           └── mastknoten      optional: Rectangle, Text
 │   ├── Leitungen 380           data-layer="lines-380"
@@ -61,7 +61,7 @@ Zeichnung unter den Betriebsmitteln liegen (etwa eine Legendenfläche im Hinterg
 | Wiederkehrende Namen | Die `id` wird nummeriert (`LK1`, `LK1_2`, `_380kV`, `_380kV_2`), `data-name` bleibt gleich. Leerzeichen werden `_`, eine id, die mit einer Ziffer beginnt, bekommt `_` davor. |
 | Objekte | Jedes Betriebsmittelobjekt ist eine Gruppe mit `id="_UUID"`, in der ganzen Datei nur einmal. Alles, was zum Objekt gehört, liegt darin. Objektgruppen werden in jeder Tiefe erkannt. |
 | Beständige ids | Eine vorhandene `_UUID` bleibt. Sonst wird `data-uuid` übernommen, sonst die id aus der Kennung abgeleitet: Dieselbe Kennung ergibt immer dieselbe id. Bei reiner Zeichnung ohne Kennung gilt die bisherige id, der Name oder die Form. |
-| Unterebenen | Eine Gruppe mit `data-part` (`voltage`, `label`, `mastknoten`, `substation`, `divider`, `vectors`, `text`, `box`, `border`, `rectangle`). |
+| Unterebenen | Leitungsvektoren liegen direkt im Objekt und heißen `.380kV`, `.220kV`, `.110kV` oder `.52kV` (`data-name`, optional `data-part="voltage"`). Dafür ist keine zusätzliche Gruppe nötig. Andere Unterebenen sind Gruppen mit `data-part` (`label`, `mastknoten`, `substation`, `divider`, `vectors`, `text`, `box`, `border`, `rectangle`). Ältere Spannungsgruppen bleiben kompatibel. |
 | Transformatoren | Stehen unter `Grossgeraete`; `data-parent` nennt die id der Anlage. |
 | 110 und 52 kV | Reine Zeichnung: Objekt mit `_UUID`, aber ohne `data-type` und `data-code`. Sie sind nicht planbar. 52-kV-Leitungen haben weder `label` noch `mastknoten`. |
 | Grenzen, Legende, trafo, loose elements | Ohne Objekt-ids. |
@@ -111,9 +111,8 @@ Ein Betriebsmittel im Baum, hier ein Stromkreis mit einem Abschnitt:
   <g id="_6ba7b810-9dad-11d1-80b4-00c04fd430c8" data-type="SKZ" data-code="SK-380-AB/1"
      data-circuit="_550e8400-e29b-41d4-a716-446655440380"
      data-from="SS-A-380" data-to="SS-B-380" data-conductor="overhead">
-    <g id="_380kV" data-name="380kV" data-part="voltage">
-      <path d="M90 90 L110 70 L410 70 L430 90" fill="none" stroke="#D62027" stroke-width="3"/>
-    </g>
+    <path id="vector-380" data-name=".380kV" data-part="voltage"
+          d="M90 90 L110 70 L410 70 L430 90" fill="none" stroke="#D62027" stroke-width="3"/>
   </g>
   <g id="label" data-name="label" data-part="label">
     <text x="240" y="62" font-size="12" data-for="_550e8400-e29b-41d4-a716-446655440380">A – B</text>

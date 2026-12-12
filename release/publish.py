@@ -20,6 +20,7 @@ Windows packages need Windows, the Debian package needs Linux; upload those afte
 import argparse
 import hashlib
 import importlib.util
+import json
 import os
 from pathlib import Path
 import re
@@ -91,6 +92,8 @@ def plan(args):
         "git push origin main" + ("" if args.dev else f" und v{version}"),
         f"GitHub-Release v{version} in {args.repo} anlegen" + (" (Vorabversion)" if args.dev else "") + (" als Entwurf" if args.draft else ""),
     ]
+    if not args.draft and not args.dev and not args.keep_all:
+        steps.append(f"Ältere stabile Releases in {args.repo} löschen (Dev-Releases und Tags bleiben)")
     print(f"Release: {source_version()} -> {version}")
     for number, step in enumerate(steps, 1):
         print(f"  {number}. {step}")
@@ -145,6 +148,20 @@ def notes_file(version, dev):
     return Path(name)
 
 
+def prune_releases(repo, keep_tag):
+    """Delete older stable releases; `keep_tag` stays. Pre-releases (dev), drafts and tags are never touched."""
+    try:
+        listing = json.loads(subprocess.run(
+            ["gh", "release", "list", "--repo", repo, "--limit", "200", "--json", "tagName,isPrerelease,isDraft"],
+            check=True, capture_output=True, text=True).stdout)
+        old = [r["tagName"] for r in listing if not r["isPrerelease"] and not r["isDraft"] and r["tagName"] != keep_tag]
+        for tag in old:
+            run("gh", "release", "delete", tag, "--repo", repo, "--yes")
+        print(f"Ältere stabile Releases gelöscht: {len(old)} (Dev-Releases und Tags bleiben).")
+    except (subprocess.CalledProcessError, json.JSONDecodeError, KeyError) as error:
+        print(f"Warnung: Ältere Releases konnten nicht aufgeräumt werden ({error}). Das neue Release ist trotzdem veröffentlicht.", file=sys.stderr)
+
+
 def publish(args):
     version = plan(args)
     tag = f"v{version}"
@@ -190,6 +207,8 @@ def publish(args):
         if args.draft:
             command.append("--draft")
         run(*command)
+        if not args.draft and not args.dev and not args.keep_all:
+            prune_releases(args.repo, tag)
     except (subprocess.CalledProcessError, SystemExit) as error:
         print(f"\nAbgebrochen: {error}", file=sys.stderr)
         if pushed:
@@ -213,6 +232,7 @@ def main():
     parser.add_argument("--dev", action="store_true", help="Vorabversion X.Y.Z-dev.N ohne Versions-Commit und Tag")
     parser.add_argument("--commit", metavar="NACHRICHT", help="uncommittete Änderungen vorher mit dieser Nachricht committen")
     parser.add_argument("--draft", action="store_true", help="Release als Entwurf anlegen")
+    parser.add_argument("--keep-all", action="store_true", help="ältere stabile Releases nicht löschen")
     parser.add_argument("--repo", default=os.environ.get("OUOV_RELEASES_REPO", DEFAULT_REPO))
     args = parser.parse_args()
     if not args.publish:

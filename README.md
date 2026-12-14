@@ -124,7 +124,7 @@ example network.
 | Show on map | show and hide 380 kV, 380/220 kV and 220 kV one by one ("only" shows exactly one level), plus overhead lines, cables, transformers, names and operators |
 | Plan view | **Measures** highlights. **Network state** additionally removes what is out of operation or not yet in operation on the last day of the range |
 | Timeline (Gantt) | the axis reaches exactly from the start date to the end date, and only measures in that range are listed. Day, week, month, quarter, year, all; ◀ ▶ page through. The filter above the names works as in Excel: search for measures (number, type, name, code; several searches separated by commas), tick them, OK |
-| **Full plan** strip | a click moves the date range, dragging selects a new one |
+| **Full plan** strip | hold the marked range and drag to move it; a click elsewhere jumps there, dragging there selects a new range |
 | Date simulation (in the timeline bar) | walks through the date range by day, week or month; the map and details show the current step and the timeline marks it. **Pause** holds, **Continue** carries on, **Stop** shows the whole range again. If the range is only one step long, it runs to the end of the plan. Another range, plan or map ends it |
 | Map | drag to pan, mouse wheel to zoom, click to select a piece of equipment |
 | Details | data on the selection, list of measures, hints, import messages |

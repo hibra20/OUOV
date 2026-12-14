@@ -65,7 +65,7 @@ function Test-Venv {
 
 function New-Venv {
     $python = Find-Python
-    Write-Host "Setting up .venv with: $python"
+    Write-Host "Setting up .venv with: $python (can take a minute) ..."
     $folder = Join-Path $PSScriptRoot '.venv'
     if (Test-Path $folder) { Remove-Item $folder -Recurse -Force -ErrorAction Stop }
     $arguments = @($python | Select-Object -Skip 1) + @('-m', 'venv', $folder)
@@ -85,10 +85,12 @@ try {
         if (-not ((Test-Path '.venv/ready') -and (Test-Venv))) {
             Write-Host 'First setup: installing the virtual environment and Python dependencies ...'
             New-Venv
+            Write-Host 'Installing the Python packages (can take a few minutes) ...'
             Invoke-Step $venvPython @('-m', 'pip', 'install', '-r', 'requirements.txt', '--disable-pip-version-check')
             New-Item '.venv/ready' -ItemType File -Force -ErrorAction Stop | Out-Null
         }
         $env:PYTHONPATH = Join-Path $PSScriptRoot 'backend'
+        Write-Host 'Starting GridHorizon ...'
         & $venvPython -m outage_visualisation --browser @args
     }
     else {
@@ -96,7 +98,8 @@ try {
         if (-not (Test-Venv)) { New-Venv }
         & $venvPython -c 'import outage_visualisation' 2>$null
         if ($LASTEXITCODE -ne 0) {
-            Invoke-Step $venvPython @('-m', 'pip', 'install', '-q', '--disable-pip-version-check', '-c', 'release/constraints.txt', '-e', 'backend')
+            Write-Host 'Installing the Python packages (can take a few minutes) ...'
+            Invoke-Step $venvPython @('-m', 'pip', 'install', '--disable-pip-version-check', '-c', 'release/constraints.txt', '-e', 'backend')
         }
         # npm.cmd: npm.ps1 is refused where scripts are not allowed
         $npm = if ($onWindows) { 'npm.cmd' } else { 'npm' }
@@ -105,12 +108,17 @@ try {
         }
         Push-Location 'frontend'
         try {
-            if (-not (Test-Path 'node_modules')) { Invoke-Step $npm @('ci', '--no-fund') }
+            if (-not (Test-Path 'node_modules')) {
+                Write-Host 'Installing the interface packages (can take a few minutes) ...'
+                Invoke-Step $npm @('ci', '--no-fund')
+            }
+            Write-Host 'Building the interface ...'
             Invoke-Step $npm @('run', 'build') | Out-Null
         }
         finally { Pop-Location }
         # always the backend code of this checkout, even if .venv holds an older installation
         $env:PYTHONPATH = (@((Join-Path $PSScriptRoot 'backend'), $oldPythonPath) | Where-Object { $_ }) -join [IO.Path]::PathSeparator
+        Write-Host 'Starting GridHorizon ...'
         & $venvPython -m outage_visualisation @args
     }
     $code = $LASTEXITCODE

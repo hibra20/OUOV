@@ -356,6 +356,34 @@ def test_the_powershell_start_sets_up_with_python_3_12(tmp_path):
         "venv -m outage_visualisation --browser --port 8100"]
 
 
+@pytest.mark.skipif(sys.platform == "win32" or not shutil.which("pwsh"), reason="needs pwsh and shell stubs")
+def test_the_powershell_start_from_the_sources_says_what_it_is_doing(tmp_path):
+    """Installing and building take minutes; without a word the start looks stuck."""
+    shutil.copy(RELEASE.parent / "start.ps1", tmp_path / "start.ps1")
+    (tmp_path / "frontend").mkdir()
+    calls = tmp_path / "calls"
+    stubs = {
+        "bin/npm": "exit 0\n",
+        "bin/python3.12": 'case "$1 $2" in "-c "*) echo 3.12;; "-m venv") mkdir -p "$3/bin"; '
+                          f'printf \'#!/bin/sh\\necho "$*" >> "{calls}"\\ncase "$*" in "-c import out"*) exit 1;; esac\\n\' '
+                          '> "$3/bin/python"; chmod +x "$3/bin/python";; esac\n',
+    }
+    for name, body in stubs.items():
+        stub = tmp_path / name
+        stub.parent.mkdir(parents=True, exist_ok=True)
+        stub.write_text("#!/bin/sh\n" + body, encoding="utf-8")
+        stub.chmod(0o755)
+    done = subprocess.run(["pwsh", "-NoProfile", "-File", str(tmp_path / "start.ps1")],
+                          capture_output=True, text=True, timeout=120,
+                          env={**os.environ, "CI": "1", "HOME": str(tmp_path), "PATH": f"{tmp_path / 'bin'}{os.pathsep}{os.environ['PATH']}"})
+    assert done.returncode == 0, done.stdout + done.stderr
+    for step in ("Installing the Python packages", "Installing the interface packages",
+                 "Building the interface", "Starting GridHorizon"):
+        assert step in done.stdout
+    install = next(line for line in calls.read_text(encoding="utf-8").splitlines() if "pip install" in line)
+    assert "-q" not in install.split()  # pip shows how far it is
+
+
 def test_the_first_start_prints_no_warnings():
     # pip advertises its own upgrades, npm warns about install scripts nobody has decided on
     build = load("build")

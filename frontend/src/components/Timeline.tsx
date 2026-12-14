@@ -95,12 +95,16 @@ function Marks({ marks, range: [first, end], width, colours }: {
   return <canvas ref={canvas} aria-hidden="true" />;
 }
 
+/** What the pointer is doing in the overview: drawing a new window, or holding the one there is. */
+type Drag = { kind: 'draw'; from: number; to: number } | { kind: 'move'; grab: number; start: number };
+
 /** The whole plan in one strip: shows where the window lies, and moves it. */
-function Overview({ meta, plan, full, shown, playhead, width, onWindow }: {
+export function Overview({ meta, plan, full, shown, playhead, width, onWindow }: {
   meta: Meta; plan: Plan; full: Range; shown: Range | null; playhead: Range | null; width: number; onWindow: Props['onWindow'];
 }) {
   const track = useRef<HTMLDivElement>(null);
-  const [drag, setDrag] = useState<[number, number] | null>(null);
+  const [drag, setDrag] = useState<Drag | null>(null);
+  const [over, setOver] = useState(false); // the pointer is on the window
   const range: Range = shown ? [Math.min(full[0], shown[0]), Math.max(full[1], shown[1])] : full;
   const length = shown ? shown[1] - shown[0] : 30;
   const dayAt = (clientX: number) => {
@@ -109,24 +113,45 @@ function Overview({ meta, plan, full, shown, playhead, width, onWindow }: {
     return Math.floor(range[0] + share * (range[1] - range[0]));
   };
   const from = (day: number) => onWindow(isoDay(day), isoDay(day + length - 1));
-  const marked = drag ? [Math.min(...drag), Math.max(...drag) + 1] : shown;
+  // a window over the whole strip cannot be moved, so dragging on it draws a new one
+  const onShown = (clientX: number) => {
+    if (!shown || length >= range[1] - range[0]) return false;
+    const box = track.current!.getBoundingClientRect();
+    const perDay = box.width / (range[1] - range[0]);
+    const left = box.left + (shown[0] - range[0]) * perDay;
+    const spare = Math.max(12 - length * perDay, 0) / 2; // a single day is still easy to get hold of
+    return clientX >= left - spare && clientX <= left + length * perDay + spare;
+  };
+  const moved = (grab: number, clientX: number) => Math.min(Math.max(dayAt(clientX) - grab, range[0]), range[1] - length);
+  const marked = drag?.kind === 'draw' ? [Math.min(drag.from, drag.to), Math.max(drag.from, drag.to) + 1]
+    : drag ? [drag.start, drag.start + length] : shown;
   const marks = useMemo(() => plan.measures.map((m) => ({ type: m.type, from: dayNumber(m.start), to: dayNumber(m.end ?? m.start) })), [plan]);
   return (
     <div ref={track} className="tl-track overview" role="slider" tabIndex={0} aria-label="Date range in the full plan"
       aria-valuemin={range[0]} aria-valuemax={range[1]} aria-valuenow={shown?.[0] ?? range[0]}
       aria-valuetext={shown ? `${showDay(isoDay(shown[0]))} until ${showDay(isoDay(shown[1] - 1))}` : "full plan"}
-      title="Click to move the date range; drag to select a new range"
+      title="Drag the marked range to move it; click elsewhere to jump there, drag to select a new range"
+      style={{ cursor: drag?.kind === 'move' ? 'grabbing' : !drag && over ? 'grab' : undefined }}
       onKeyDown={(e) => {
         const direction = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
         if (!direction) return;
         e.preventDefault();
         from((shown?.[0] ?? range[0]) + direction * (e.shiftKey ? 7 : 1));
       }}
-      onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); const d = dayAt(e.clientX); setDrag([d, d]); }}
-      onPointerMove={(e) => drag && setDrag([drag[0], dayAt(e.clientX)])}
+      onPointerDown={(e) => {
+        e.currentTarget.setPointerCapture(e.pointerId);
+        const day = dayAt(e.clientX);
+        setDrag(onShown(e.clientX) ? { kind: 'move', grab: day - shown![0], start: shown![0] } : { kind: 'draw', from: day, to: day });
+      }}
+      onPointerMove={(e) => {
+        if (!drag) setOver(onShown(e.clientX));
+        else if (drag.kind === 'move') setDrag({ ...drag, start: moved(drag.grab, e.clientX) });
+        else setDrag({ ...drag, to: dayAt(e.clientX) });
+      }}
       onPointerUp={() => {
-        if (drag && drag[0] !== drag[1]) onWindow(isoDay(Math.min(...drag)), isoDay(Math.max(...drag)));
-        else if (drag) from(drag[0]);
+        if (drag?.kind === 'move') { if (drag.start !== shown?.[0]) from(drag.start); }
+        else if (drag && drag.from !== drag.to) onWindow(isoDay(Math.min(drag.from, drag.to)), isoDay(Math.max(drag.from, drag.to)));
+        else if (drag) from(drag.from);
         setDrag(null);
       }}
       onPointerCancel={() => setDrag(null)}>

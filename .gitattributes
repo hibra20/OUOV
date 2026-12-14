@@ -1,0 +1,2 @@
+# not in the source archives that GitHub adds to every release
+/.github export-ignore

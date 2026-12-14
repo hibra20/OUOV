@@ -20,10 +20,11 @@ Warnings at the first start
 ---------------------------
 The packages are not signed with a purchased certificate.
 
-* Windows "Windows protected your PC": "More info", then "Run anyway". If you are not allowed
-  to do that, or the program gets blocked, take the "windows-browser" package: it has no .exe
-  of its own, only the signed Python. For ZIP files this helps beforehand: right-click,
-  Properties, "Unblock", then unpack.
+* Windows "Windows protected your PC": "More info", then "Run anyway". For ZIP files this helps
+  beforehand: right-click, Properties, "Unblock", then unpack. If programs get blocked, take the
+  "windows-browser" package: it has no .exe of its own, only the signed Python.
+* PowerShell refuses to run Start.ps1: start Start.cmd instead, or run
+  powershell -ExecutionPolicy Bypass -File .\Start.ps1
 * macOS "cannot be opened": System Settings, Privacy & Security, "Open Anyway".
 
 No program can get around the policies of a managed computer (e.g. AppLocker); there your

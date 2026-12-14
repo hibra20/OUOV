@@ -118,13 +118,16 @@ def copy_tool(app: Path) -> None:
 
 
 def source(release: str) -> Path:
-    """The files under version control, as they are now (with the version written into them)."""
+    """The files under version control, as they are now (with the version written into them).
+
+    Without .github: the workflows belong to the repository, not to what users download.
+    """
     listed = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, check=True, capture_output=True).stdout
     DIST.mkdir(parents=True, exist_ok=True)
     target = DIST / f"{NAME}-{release}-source.zip"
     with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as archive:
         for name in filter(None, listed.decode("utf-8").split("\0")):
-            if (ROOT / name).is_file():
+            if (ROOT / name).is_file() and not name.startswith(".github/"):
                 archive.write(ROOT / name, f"{NAME}-{release}/{name}")
     print(f"Done: {target}")
     return target
@@ -137,7 +140,7 @@ set -e
 cd "$(dirname "$0")"
 if [ ! -f .venv/ready ]; then
   PY=""
-  for p in python3.14 python3.13 python3.12 python3; do
+  for p in python3.12 python3.13 python3.14 python3; do
     if "$p" -c 'import sys; sys.exit(not (3, 12) <= sys.version_info[:2] <= (3, 14))' 2>/dev/null; then
       PY="$p"
       break
@@ -160,7 +163,7 @@ rem search for py and python only in PATH, not in the folder of this file
 set "NoDefaultCurrentDirectoryInExePath=1"
 if exist ".venv\\ready" goto start
 set "PY="
-for %%v in (3.14 3.13 3.12) do if not defined PY py -%%v -c "" >nul 2>&1 && set "PY=py -%%v"
+for %%v in (3.12 3.13 3.14) do if not defined PY py -%%v -c "" >nul 2>&1 && set "PY=py -%%v"
 if not defined PY python -c "import sys; sys.exit(not (3, 12) <= sys.version_info[:2] <= (3, 14))" >nul 2>&1 && set "PY=python"
 if not defined PY goto missing
 echo First setup: installing the virtual environment and Python dependencies ...
@@ -181,6 +184,11 @@ exit /b 1
 """
 
 
+def powershell_start(bundle: Path) -> None:
+    """start.ps1 of the repository serves the packages too: it sees which one it is in."""
+    text(bundle / "Start.ps1", (ROOT / "start.ps1").read_text(encoding="utf-8"), windows=True)
+
+
 def python_package(release: str) -> Path:
     """Python source and the built frontend; dependencies are installed on first start."""
     bundle = fresh(BUILD / "python") / NAME
@@ -190,12 +198,13 @@ def python_package(release: str) -> Path:
     requirements = bundle / "requirements.txt"
     text(requirements, "\n".join(runtime_requirements()) + "\n", windows=False)
     text(bundle / "Start.cmd", START_CMD, windows=True)
+    powershell_start(bundle)
     for name, content in (("start.sh", START_SH),
                           ("Start.command", '#!/bin/sh\nexec "$(dirname "$0")/start.sh" "$@"\n')):
         text(bundle / name, content, windows=False)
         (bundle / name).chmod(0o755)
     extras(bundle, "Python 3.12 to 3.14 must be installed. Unpack the whole ZIP, then\n"
-                   "Windows: Start.cmd   Mac: Start.command   Linux: ./start.sh\n"
+                   "Windows: Start.cmd or Start.ps1   Mac: Start.command   Linux: ./start.sh\n"
                    "The first start creates .venv and pip installs the dependencies from\n"
                    "requirements.txt. That needs internet access or a configured package server.\n"
                    "Then the application opens in the browser. Node.js is not needed.", windows=False)
@@ -227,7 +236,8 @@ def windows_browser(release: str) -> Path:
     text(paths, paths.read_text(encoding="utf-8").rstrip() + "\n..\\app\n", windows=True)
     text(bundle / "Start.cmd", f'@echo off\ntitle {NAME}\n"%~dp0python\\python.exe" -m outage_visualisation --browser\n'
                                  "if errorlevel 1 pause\n", windows=True)
-    extras(bundle, "Unpack the whole ZIP, then double-click  Start.cmd\n"
+    powershell_start(bundle)
+    extras(bundle, "Unpack the whole ZIP, then double-click  Start.cmd  (PowerShell: Start.ps1)\n"
                    "Nothing has to be installed and no administrator rights are needed.", windows=True)
     run(bundle / "python" / "python.exe", "-m", "outage_visualisation", "--selftest", timeout=180)
     # compiled once here, so that the first start on the user's machine is quick

@@ -13,7 +13,7 @@ same repository.
 
 Run it inside the build environment (Python 3.13, pip install -c release/constraints.txt
 "./backend[desktop]" pyinstaller). Release repository: OUOV_RELEASES_REPO or --repo (default: the repository itself).
-Windows packages need Windows, the Debian package needs Linux; upload those afterwards with
+The windows-browser package needs Windows, the Debian package needs Linux; upload those afterwards with
 `gh release upload vX.Y.Z dist/<file> --repo OWNER/REPO`.
 """
 
@@ -74,7 +74,7 @@ def targets():
     names = ["source", "python"]
     if sys.platform == "win32":
         names.append("windows-browser")
-    if sys.platform != "darwin":  # no Mac program is released; Macs use the Python package
+    if sys.platform == "linux":  # no Mac program is released, the Windows setup is built by hand if wanted
         names.append("desktop")
     return names
 

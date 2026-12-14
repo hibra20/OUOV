@@ -16,15 +16,14 @@ Every release contains three kinds of files.
 
 | Computer | File | Install and start |
 |---|---|---|
-| Windows | `…-windows-setup.exe` | run it, then use the Start menu. For the signed-in user only, without administrator rights |
 | Ubuntu 24.04 or later, Debian 13 or later | `…-linux-amd64.deb` | `sudo apt install ./…-linux-amd64.deb`; opens in the browser |
 
 **2. Python sources with the interface already built** (unpack, run the start script; this is also the way on a Mac)
 
 | Computer | File | Start |
 |---|---|---|
-| with Python 3.12 to 3.14 (64 bit; Windows, Linux, Mac) | `…-python.zip` | `Start.cmd`, `Start.command` or `start.sh`. The first start creates `.venv`, installs the dependencies and opens the application in the browser |
-| Windows without Python | `…-windows-browser.zip` | `Start.cmd`. No `.exe` of its own, but the Python signed by the Python Software Foundation: the way round where new programs are blocked |
+| with Python 3.12 to 3.14 (64 bit; Windows, Linux, Mac) | `…-python.zip` | `Start.cmd`, `Start.ps1`, `Start.command` or `start.sh`. The first start creates `.venv`, installs the dependencies and opens the application in the browser |
+| Windows without Python | `…-windows-browser.zip` | `Start.cmd` or `Start.ps1`. No `.exe` of its own, but the Python signed by the Python Software Foundation: the way round where new programs are blocked |
 
 The Python ZIP contains `backend/` with the Python sources, `frontend/dist/`, `requirements.txt`
 and the start scripts. It contains no `.whl` files, no virtual environment and no Node
@@ -34,8 +33,14 @@ Later starts use the existing `.venv`; the application works locally. Node.js is
 **3. Source code:** `…-source.zip`
 
 There are no purchased signing certificates; Windows and macOS may warn at the first start (see
-`release/README.txt`). The Windows app needs the WebView2 runtime for its window (present on Windows 11);
-without it the browser opens.
+`release/README.txt`).
+
+**Windows setup program (optional, not part of the releases):** on Windows with Inno Setup 6,
+`python release/build.py desktop` builds `…-windows-setup.exe` (needs PyInstaller, see `release/build.py`).
+Its window needs the WebView2 runtime (present on Windows 11); without it the browser opens.
+
+In PowerShell the start script is `Start.ps1` (from the sources `start.ps1`). If Windows refuses to run it:
+`powershell -ExecutionPolicy Bypass -File .\Start.ps1`.
 
 Loaded files are kept in `%LOCALAPPDATA%\GridHorizon`, `~/Library/Application Support/GridHorizon`
 or `~/.local/share/GridHorizon`, and in `var/` when started from the sources.
@@ -51,6 +56,9 @@ To try it: **Load example** (an entirely fictional network) or the files in `exa
 ./start.sh --workspace folder   # keep the loaded files elsewhere
 ./start.sh --no-browser         # only print the address
 ```
+
+On Windows use `.\start.ps1` with the same options. It finds Python by itself (3.12 first), also when
+it is not in the PATH.
 
 Requirements: Python 3.12 or later and Node.js. Packages are downloaded from the internet at the first setup only.
 
@@ -73,7 +81,7 @@ trial and creates the release with `SHA256SUMS.txt`. Pull requests go through th
 
 The package versions are in `release/constraints.txt`, the version and checksum of the Windows Python in
 `release/build.py`, the versions of Python, Node and the build machines in `.github/workflows/build.yml`.
-Only exactly the five files the package jobs built are published (checksums are compared). The publishing step
+Only exactly the four files the package jobs built are published (checksums are compared). The publishing step
 runs in the GitHub environment `release`; approval rules for it and the protection of `main` and the `v*` tags
 are set by the owner in the repository settings.
 
@@ -88,7 +96,7 @@ are set by the owner in the repository settings.
 The script shows the steps and asks before anything happens. It then commits what is open, switches the release
 workflow off for the duration, and runs `release/publish.py`, which tests, counts the version up, builds, pushes and
 publishes. Older releases are kept. It needs `gh` (signed in) and PyInstaller in `.venv`. On a Mac it builds the source ZIP
-and the Python ZIP only; the Windows and Linux packages need those systems or GitHub Actions.
+and the Python ZIP only; the windows-browser and Linux packages need those systems or GitHub Actions.
 
 ## Workflow
 

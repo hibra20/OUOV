@@ -15,7 +15,6 @@ on:
           ${{ jobs.package.outputs.source }}
           ${{ jobs.package.outputs.python }}
           ${{ jobs.package.outputs.windows-browser }}
-          ${{ jobs.package.outputs.windows-setup }}
           ${{ jobs.package.outputs.linux-amd64 }}
 
 permissions:
@@ -98,7 +97,6 @@ jobs:
       source: ${{ steps.digest.outputs.source }}
       python: ${{ steps.digest.outputs.python }}
       windows-browser: ${{ steps.digest.outputs.windows-browser }}
-      windows-setup: ${{ steps.digest.outputs.windows-setup }}
       linux-amd64: ${{ steps.digest.outputs.linux-amd64 }}
     strategy:
       fail-fast: false
@@ -107,7 +105,6 @@ jobs:
           - { os: ubuntu-24.04, what: source, name: source }
           - { os: ubuntu-24.04, what: python, name: python }
           - { os: windows-2025, what: windows-browser, name: windows-browser }
-          - { os: windows-2025, what: desktop, name: windows-setup, install: "./backend[desktop]" }
           - { os: ubuntu-24.04, what: desktop, name: linux-amd64, install: "./backend" }
     runs-on: ${{ matrix.os }}
     steps:
@@ -134,13 +131,6 @@ jobs:
           python -m pip install -c release/constraints.txt "${{ matrix.install }}" pyinstaller
           # only its dependencies are wanted: the program is packed from the sources, with the new version
           python -m pip uninstall -y GridHorizon
-      - name: Inno Setup for the Windows setup program
-        if: matrix.what == 'desktop' && runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
-            choco install innosetup -y --no-progress
-          }
       - name: Build and check the package
         shell: bash
         env:
@@ -187,3 +177,9 @@ jobs:
         run: |
           Expand-Archive (Get-Item GridHorizon-*-python.zip) -DestinationPath .
           .\GridHorizon\Start.cmd --selftest
+      - name: The same with Windows PowerShell, from a fresh setup
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Remove-Item .\GridHorizon\.venv -Recurse -Force
+          powershell -NoProfile -ExecutionPolicy Bypass -File .\GridHorizon\Start.ps1 --selftest

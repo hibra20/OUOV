@@ -3,6 +3,7 @@
 import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -24,6 +25,7 @@ def load(name):
 
 
 planner = load("plan_version")
+needs_workflows = pytest.mark.skipif(not (RELEASE.parent / ".github").is_dir(), reason="the source ZIP has no .github")
 
 
 def decide(source="1.2.0", tags=(), ref="refs/heads/main", wanted="", run="45"):
@@ -115,15 +117,31 @@ def test_the_python_package_holds_sources_interface_and_start_files(tmp_path):
         requirements = archive.read("GridHorizon/requirements.txt").decode()
         shell = archive.read("GridHorizon/start.sh").decode()
         command = archive.read("GridHorizon/Start.cmd").decode()
+        powershell = archive.read("GridHorizon/Start.ps1")
     assert {f"GridHorizon/{name}" for name in (
         "backend/outage_visualisation/__main__.py", "backend/pyproject.toml", "frontend/dist/index.html", "requirements.txt",
         "start.sh", "Start.command", "Start.cmd", "README.txt", "examples/example-plan.xlsx")} <= names
     assert not any(n.endswith(".whl") or "/wheels/" in n or "/.venv/" in n or "/node_modules/" in n for n in names)
     assert "fastapi==" in requirements and "pywebview" not in requirements
+    # Windows PowerShell 5.1 reads a file without byte order mark as ANSI, so only ASCII is safe
+    assert powershell.isascii() and b"\r\n" in powershell
     for starter in (shell, command):
         assert "-m venv .venv" in starter
         assert "pip install -r requirements.txt" in starter
         assert "--browser" in starter and "--no-index" not in starter
+
+
+def test_the_source_package_leaves_the_workflows_out(tmp_path):
+    build = load("build")
+    root = tmp_path / "repo"
+    for name in (".github/workflows/ci.yml", ".gitignore", "start.ps1"):
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        (root / name).write_text("content", encoding="utf-8")
+    subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+    subprocess.run(["git", "add", "-A"], cwd=root, check=True)
+    build.ROOT, build.DIST = root, tmp_path / "dist"
+    with zipfile.ZipFile(build.source("1.2.0")) as archive:
+        assert sorted(archive.namelist()) == ["GridHorizon-1.2.0/.gitignore", "GridHorizon-1.2.0/start.ps1"]
 
 
 def test_windows_gets_a_number_it_understands():
@@ -167,7 +185,7 @@ def test_the_debian_package_installs_a_command_and_a_menu_entry(tmp_path):
 verifier = load("verify_artifacts")
 
 LEGS = {"source": "source.zip", "python": "python.zip", "windows-browser": "windows-browser.zip",
-        "windows-setup": "windows-setup.exe", "linux-amd64": "linux-amd64.deb"}
+        "linux-amd64": "linux-amd64.deb"}
 
 
 def packages(folder, version="1.2.0"):
@@ -233,6 +251,7 @@ def test_only_the_highest_version_is_marked_as_latest():
     assert not planner.is_latest("1.2.1-dev.4", ["v1.2.0"])
 
 
+@needs_workflows
 def test_the_workflows_use_fixed_tools_and_check_what_they_publish():
     workflows = RELEASE.parent / ".github" / "workflows"
     build = (workflows / "build.yml").read_text(encoding="utf-8")
@@ -245,10 +264,11 @@ def test_the_workflows_use_fixed_tools_and_check_what_they_publish():
     assert "--latest=\"$LATEST\"" in release and "persist-credentials: false" in release.split("publish:")[1]
 
 
+@needs_workflows
 @pytest.mark.parametrize("system, expected", [
     ("darwin", ["source", "python"]),
     ("linux", ["source", "python", "desktop"]),
-    ("win32", ["source", "python", "windows-browser", "desktop"]),
+    ("win32", ["source", "python", "windows-browser"]),
 ])
 def test_no_mac_program_is_released(monkeypatch, system, expected):
     monkeypatch.syspath_prepend(str(RELEASE))
@@ -305,13 +325,45 @@ def test_the_start_file_for_windows_does_not_search_its_own_folder_for_python():
     assert command.index("NoDefaultCurrentDirectoryInExePath=1") < command.index("py -%%v")
 
 
+@pytest.mark.skipif(sys.platform == "win32" or not shutil.which("pwsh"), reason="needs pwsh and shell stubs")
+def test_the_powershell_start_sets_up_with_python_3_12(tmp_path):
+    """The python package with stubs for Python; the .venv in it comes from another computer."""
+    shutil.copy(RELEASE.parent / "start.ps1", tmp_path / "Start.ps1")
+    (tmp_path / "requirements.txt").write_text("", encoding="utf-8")
+    calls = tmp_path / "calls"
+    note = f'echo "${{0##*/}} $*" >> "{calls}"\n'
+    venv = tmp_path / ".venv"
+    (venv / "bin").mkdir(parents=True)
+    (venv / "ready").touch()
+    stubs = {".venv/bin/python": "exit 1\n"}
+    for version in ("3.14", "3.12"):
+        stubs[f"bin/python{version}"] = (
+            f'case "$1 $2" in "-c "*) echo {version};; "-m venv") {note.strip()}; mkdir -p "$3/bin"; '
+            f'printf \'#!/bin/sh\\necho "venv $*" >> "{calls}"\\n\' > "$3/bin/python"; '
+            'chmod +x "$3/bin/python";; esac\n')
+    for name, body in stubs.items():
+        stub = tmp_path / name
+        stub.parent.mkdir(parents=True, exist_ok=True)
+        stub.write_text("#!/bin/sh\n" + body, encoding="utf-8")
+        stub.chmod(0o755)
+    done = subprocess.run(["pwsh", "-NoProfile", "-File", str(tmp_path / "Start.ps1"), "--port", "8100"],
+                          capture_output=True, text=True, timeout=120,
+                          env={**os.environ, "CI": "1", "HOME": str(tmp_path), "PATH": f"{tmp_path / 'bin'}{os.pathsep}{os.environ['PATH']}"})
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert calls.read_text(encoding="utf-8").splitlines() == [
+        f"python3.12 -m venv {venv}",
+        "venv -m pip install -r requirements.txt --disable-pip-version-check",
+        "venv -m outage_visualisation --browser --port 8100"]
+
+
 def test_the_first_start_prints_no_warnings():
     # pip advertises its own upgrades, npm warns about install scripts nobody has decided on
     build = load("build")
     starters = {"start.sh": (RELEASE.parent / "start.sh").read_text(encoding="utf-8"),
-                "python package start.sh": build.START_SH, "Start.cmd": build.START_CMD}
+                "python package start.sh": build.START_SH, "Start.cmd": build.START_CMD,
+                "start.ps1": (RELEASE.parent / "start.ps1").read_text(encoding="utf-8")}
     for name, script in starters.items():
-        installs = [line for line in script.splitlines() if "-m pip install" in line]
+        installs = [line for line in script.splitlines() if re.search(r"-m'?,? '?pip'?,? '?install", line)]
         assert installs and all("--disable-pip-version-check" in line for line in installs), name
     frontend = RELEASE.parent / "frontend"
     decided = json.loads((frontend / "package.json").read_text(encoding="utf-8")).get("allowScripts", {})

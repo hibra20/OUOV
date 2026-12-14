@@ -2,15 +2,14 @@
 
 | Computer | File | Install |
 |---|---|---|
-| Windows | `…-windows-setup.exe` | run it; no administrator rights needed |
 | Ubuntu 24.04 or later, Debian 13 or later | `…-linux-amd64.deb` | `sudo apt install ./…-linux-amd64.deb` |
 
 ## 2. Python sources with built frontend/dist and start scripts
 
 | Computer | File | Start |
 |---|---|---|
-| Windows, macOS, Linux with Python 3.12 to 3.14 | `…-python.zip` | `Start.cmd`, `Start.command`, `start.sh` |
-| Windows without Python (when new programs are blocked) | `…-windows-browser.zip` | `Start.cmd` |
+| Windows, macOS, Linux with Python 3.12 to 3.14 | `…-python.zip` | `Start.cmd`, `Start.ps1`, `Start.command`, `start.sh` |
+| Windows without Python (when new programs are blocked) | `…-windows-browser.zip` | `Start.cmd`, `Start.ps1` |
 
 The Python ZIP holds the Python sources, `frontend/dist`, `requirements.txt` and start scripts.
 The first start creates `.venv` and pip installs the dependencies. That needs internet access

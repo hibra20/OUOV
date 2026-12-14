@@ -34,13 +34,13 @@ jobs:
         os: [ubuntu-24.04, windows-2025, macos-15]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ env.PYTHON_VERSION }}
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
@@ -63,13 +63,13 @@ jobs:
         os: [ubuntu-24.04, windows-2025, macos-15]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ env.PYTHON_VERSION }}
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: ${{ env.NODE_VERSION }}
       - name: Python packages with known vulnerabilities, the packing tools included
@@ -81,9 +81,9 @@ jobs:
           PY="$RUNNER_TEMP/app/bin/python"
           [ -x "$PY" ] || PY="$RUNNER_TEMP/app/Scripts/python.exe"
           "$PY" -m pip install --upgrade pip
-          "$PY" -m pip install -c release/constraints.txt "$EXTRA" pyinstaller
+          "$PY" -m pip install -c release/constraints.txt -c release/constraints-build.txt "$EXTRA" pyinstaller
           "$PY" -m pip uninstall -y GridHorizon
-          python -m pip install pip-audit
+          python -m pip install pip-audit==2.10.1
           pip-audit --path "$("$PY" -c 'import sysconfig; print(sysconfig.get_path("purelib"))')"
       - name: npm packages with known vulnerabilities
         if: runner.os == 'Linux'
@@ -108,17 +108,15 @@ jobs:
           - { os: ubuntu-24.04, what: desktop, name: linux-amd64, install: "./backend" }
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ env.PYTHON_VERSION }}
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
       - name: Build the interface
         if: matrix.what != 'source'
         run: |
@@ -128,7 +126,7 @@ jobs:
       - name: Packages of the desktop program
         if: matrix.what == 'desktop'
         run: |
-          python -m pip install -c release/constraints.txt "${{ matrix.install }}" pyinstaller
+          python -m pip install -c release/constraints.txt -c release/constraints-build.txt "${{ matrix.install }}" pyinstaller
           # only its dependencies are wanted: the program is packed from the sources, with the new version
           python -m pip uninstall -y GridHorizon
       - name: Build and check the package
@@ -142,7 +140,7 @@ jobs:
         env:
           LEG: ${{ matrix.name }}
         run: python release/verify_artifacts.py record dist "$LEG" >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ matrix.name }}
           path: dist/GridHorizon-*
@@ -160,10 +158,10 @@ jobs:
           - { os: macos-15, python: "3.13" }
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python }}
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: python
       - name: Unpack, set up and check

@@ -3,10 +3,12 @@ cost of files written by somebody else. No file is refused or cut for its size."
 
 import http.client
 import io
+import re
+import socket
 import sys
 import time
 import zipfile
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
@@ -16,15 +18,17 @@ from openpyxl import Workbook, load_workbook
 from openpyxl.comments import Comment
 
 from .conftest import fs, workbook
-from outage_visualisation import peers, scene, svg_structure
+from .test_api import local, upload
+from .test_edit import planned, saved as saved_, table, value
+from outage_visualisation import peers, scene, svg_map, svg_structure
 from outage_visualisation.api import create_app
 from outage_visualisation.demo import demo_plan, drawing
 from outage_visualisation.excel import read_plan
-from outage_visualisation.model import Measure, Plan
-from outage_visualisation.myop import check_records, merge_existing
+from outage_visualisation.model import DiscussionEntry, Measure, Meeting, Plan
+from outage_visualisation.myop import check_records, differences, merge_existing
 from outage_visualisation.myop_excel import export
-from outage_visualisation.server import Server, usual_port
-from outage_visualisation.svg_map import Element, MapIndex
+from outage_visualisation.server import Server
+from outage_visualisation.svg_map import Element, MapIndex, load_map
 from outage_visualisation.tables import workbook_tables
 from outage_visualisation.workspace import Workspace
 
@@ -92,14 +96,43 @@ def test_the_powershell_start_runs_no_python_from_the_drive_root():
     assert "$env:SystemDrive" not in (ROOT / "start.ps1").read_text(encoding="utf-8")
 
 
-def test_every_installation_has_its_own_port_and_keeps_it(tmp_path):
-    for name in "abcd":
-        (tmp_path / name).mkdir()
-    ports = [usual_port(tmp_path / name) for name in "abcd"]
-    assert [usual_port(tmp_path / name) for name in "abcd"] == ports
-    assert len(set(ports)) > 1 and all(20000 <= p < 60000 for p in ports)
-    (tmp_path / "a" / "port").write_text("80", encoding="ascii")  # not one of ours
-    assert 20000 <= usual_port(tmp_path / "a") < 60000
+def test_every_start_listens_on_a_port_of_its_own(tmp_path):
+    ports = []
+    for _ in range(6):
+        server = Server(Workspace(tmp_path))
+        ports.append(server.port)
+        server.socket.close()
+        assert not server.moved
+    assert len(set(ports)) > 1 and all(20000 <= p < 32768 for p in ports)
+
+
+def test_view_settings_outlast_the_address_of_one_start(tmp_path):
+    first = TestClient(create_app(Workspace(tmp_path)), base_url="http://127.0.0.1")
+    assert first.get("/api/settings").json() == {}
+    assert first.put("/api/settings", json={"a": "1", "b": "2"}).status_code == 403  # not from the interface
+    assert first.put("/api/settings", json={"a": "1", "b": "2"}, headers=CLIENT).status_code == 204
+    assert first.put("/api/settings", json={"b": "3"}, headers=CLIENT).status_code == 204
+    again = TestClient(create_app(Workspace(tmp_path)), base_url="http://127.0.0.1")
+    assert again.get("/api/settings").json() == {"a": "1", "b": "3"}
+    (tmp_path / "settings.json").write_text("[not settings", encoding="utf-8")
+    assert again.get("/api/settings").json() == {}
+
+
+def test_cookies_of_earlier_starts_are_removed_and_those_of_running_copies_stay(tmp_path):
+    with socket.socket() as other:
+        other.bind(("127.0.0.1", 0))
+        other.listen()
+        running = other.getsockname()[1]
+        with socket.socket() as gone:
+            gone.bind(("127.0.0.1", 0))
+            stale = gone.getsockname()[1]
+        app = create_app(Workspace(tmp_path), key="k" * 20, port=1234)
+        client = TestClient(app, base_url="http://127.0.0.1", follow_redirects=False)
+        answer = client.get(f"/?key={'k' * 20}", headers={
+            "cookie": f"ov_session_{stale}=x; ov_session_{running}=y; ov_session_99999999=z; other=1"})
+    assert answer.status_code == 303
+    removed = {c.split("=")[0] for c in answer.headers.get_list("set-cookie") if "Max-Age=0" in c}
+    assert removed == {f"ov_session_{stale}", "ov_session_99999999"}
 
 
 # -- meeting history --------------------------------------------------------------------
@@ -276,13 +309,14 @@ def test_inherited_texts_are_not_repeated_for_every_part(tmp_path):
     client = TestClient(create_app(workspace), base_url="http://127.0.0.1")
     answer = client.get("/api/map")
     body = answer.json()
+    texts, body = body["$texts"], body["$data"]
     elements = body["elements"]
     circuits = [e for e in elements if e["type"] == "SK"]
     # one copy per circuit element itself, plus the drawing and the shared list
     assert len(answer.content) < len(data) + (2 * len(circuits) + 2) * 5000 + len(elements) * 600
     parts = [e for e in elements if e["type"] != "SK" and e["circuit"]]
     assert parts and all("N" * 100 not in e["name"] for e in parts)
-    assert any(body["texts"][e["operator_ref"]] == "O" * 5000 for e in parts if e.get("operator_ref") is not None)
+    assert any(isinstance(e["operator"], dict) and texts[e["operator"]["$t"]] == "O" * 5000 for e in parts)
     # the list of equipment in the template names the operator in every row, and stores it once
     assert unpacked(client.get("/api/template.xlsx").content) < 150_000
 
@@ -319,3 +353,115 @@ def test_many_parallel_circuits_give_one_hint_instead_of_one_per_pair():
     index = MapIndex(title="t", schema_id="s", line_width=1, elements=elements)
     hints = [h for h in scene._network_hints(index, in_view) if h.kind == "parallel_circuits"]
     assert len(hints) == 1 and len(hints[0].element_ids) == 60 and len(hints[0].measure_ids) == 60
+
+
+# -- answers, edits and messages ----------------------------------------------------------
+
+def test_a_long_text_is_in_an_answer_once(tmp_path):
+    long = "why " * 2000
+    workspace = Workspace(tmp_path)
+    client = TestClient(create_app(workspace), base_url="http://127.0.0.1")
+    workspace.set_map(drawing(), "a.svg")
+    rows = [fs(f"A-{n}", "SK-380-DEMO0001") + [None, None, long] for n in range(40)]
+    workspace.set_plan(workbook(rows), "p.xlsx")
+    for path in ("/api/plan", "/api/plan/table", "/api/plan/editor"):
+        answer = client.get(path)
+        assert len(answer.content) < 4 * len(long) + 40 * 3000, path
+        body = answer.json()
+        assert long.strip() in (text.strip() for text in body["$texts"]) and "$data" in body, path
+    assert "$texts" not in client.get("/api/meta").json()
+
+
+def test_an_unexpected_fault_does_not_name_the_users_folders(tmp_path, monkeypatch):
+    workspace = Workspace(tmp_path)
+    client = TestClient(create_app(workspace), base_url="http://127.0.0.1", raise_server_exceptions=False)
+
+    def fail():
+        raise OSError(f"cannot open {Path.home() / 'secret' / 'x'} or {tmp_path / 'plan.xlsx'}")
+
+    monkeypatch.setattr(workspace, "clear_plan", fail)
+    detail = client.delete("/api/plan", headers=CLIENT).json()["detail"]
+    assert "OSError" in detail and str(Path.home()) not in detail and str(tmp_path) not in detail
+
+
+def measures_of(workspace):
+    return load_workbook(io.BytesIO(workspace.stored_plan()[1]))["Measures"]
+
+
+def test_a_text_that_reads_like_a_formula_stays_a_text_in_a_copied_row(tmp_path):
+    client = planned(tmp_path)
+    view = table(client)
+    saved_(client, view, cells=[(2, "Discussed Start", "02.03.2027 07:00"),
+                                (2, "Discussed End", "06.03.2027 18:00")], by="=1+1")
+    view = table(client)
+    saved_(client, view, added=[{title: value(view, 2, title)
+                                 for title in ("Measure_ID", "Type", "Circuit_ID", "Start", "End", "Status")}])
+    sheet_now = load_workbook(io.BytesIO(Workspace(tmp_path).stored_plan()[1]))["Measures"]
+    assert not [c.coordinate for row_ in sheet_now.iter_rows() for c in row_ if c.data_type == "f"]
+
+
+def test_a_deleted_row_takes_its_comments_along(tmp_path):
+    book = load_workbook(io.BytesIO(workbook([fs("FS-1", "SK-380-DEMO0001"), fs("FS-2", "SK-380-DEMO0002")])))
+    book["Measures"]["A2"].comment = Comment("confidential", "somebody")
+    client = local(tmp_path)
+    assert upload(client, "/api/map", "a.svg", drawing()).status_code == 200
+    assert upload(client, "/api/plan", "p.xlsx", saved(book)).status_code == 200
+    saved_(client, table(client), deleted=[2])
+    stored = load_workbook(io.BytesIO(Workspace(tmp_path).stored_plan()[1]))["Measures"]
+    assert stored["A2"].value is None and stored["A2"].comment is None
+
+
+def test_the_check_names_further_original_reports_of_a_file(discussed, plan):
+    workspace, fs_id = discussed
+    previous = workspace.plan
+    incoming = previous.model_copy(deep=True)
+    original = next(e for e in incoming.discussion_history if e.fs_id == fs_id and e.kind == "original")
+    incoming.discussion_history.append(original.model_copy(update={"id": "another", "comment": "not so"}))
+    assert any("history entries" in note for note in differences(incoming, previous))
+    assert not any("history entries" in note for note in differences(plan.model_copy(deep=True), None))
+
+
+def test_the_summary_keeps_every_project_of_a_very_long_meeting(plan):
+    changed = plan.model_copy(deep=True)
+    changed.meetings = [Meeting(id="m", date=date(2027, 3, 3), title="T", modified_by="A", participants="")]
+    ids = [f"PROJECT-{n:05d}" for n in range(4000)]
+    changed.discussion_history += [DiscussionEntry(
+        id=f"e{n}", project_id=i, meeting_id="m", meeting_date=date(2027, 3, 3), recorded_at=changed.imported_at,
+        modified_by="A", kind="comment", comment="c") for n, i in enumerate(ids)]
+    summary = load_workbook(io.BytesIO(export(demo_plan(), changed)))["MYOP Meeting Summary"]
+    column = [c.value for c in summary[1]].index("Projects")
+    found = [name for row_ in summary.iter_rows(min_row=2, values_only=True) if row_[column]
+             for name in row_[column].split(", ")]
+    assert found == ids
+
+
+def test_an_entry_with_only_old_dates_does_not_break_the_export(plan):
+    changed = plan.model_copy(deep=True)
+    changed.meetings = [Meeting(id="m", date=date(2027, 3, 3), title="T", modified_by="A", participants="")]
+    changed.discussion_history.append(DiscussionEntry(
+        id="half", fs_id=changed.measures[0].fs_id, meeting_id="m", meeting_date=date(2027, 3, 3),
+        recorded_at=changed.imported_at, modified_by="A", kind="proposal",
+        previous_start=changed.imported_at, previous_end=changed.imported_at, comment="half"))
+    export(demo_plan(), changed)
+
+
+def test_the_drawing_layer_is_only_taken_from_its_place():
+    root = re.sub(r'<g id="highlights"\s*(/>|>\s*</g>)', "", drawing().decode("utf-8"))
+    assert "highlights" not in root
+    svg, _ = load_map(root.replace("</svg>", '<defs><g id="highlights"/></defs></svg>').encode("utf-8"))
+    assert 'id="highlights"' not in svg
+    svg, _ = load_map(root.replace("</svg>", '<g id="highlights"/></svg>').encode("utf-8"))
+    assert 'id="highlights"' in svg
+
+
+def test_a_circuit_reaching_very_many_stations_loads_in_linear_time():
+    elements = {"k": Element(id="k", type="SK", code="k", name="k", circuit="k")}
+    ends = {}
+    for n in range(15000):
+        elements[f"u{n}"] = Element(id=f"u{n}", type="UA", code=f"u{n}", name="")
+        elements[f"b{n}"] = Element(id=f"b{n}", type="SS", code=f"b{n}", name="", parent=f"u{n}")
+    for n in range(14999):
+        elements[f"z{n}"] = Element(id=f"z{n}", type="SKZ", code=f"z{n}", name="", parent="k", circuit="k")
+        ends[f"z{n}"] = [f"b{n}", f"b{n + 1}"]
+    quickly(3, lambda: svg_map._connect(elements, ends))
+    assert len(elements["k"].stations) == 15000 and elements["z0"].stations == ["u0", "u1"]

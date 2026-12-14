@@ -1,4 +1,6 @@
-/** Sizes of the adjustable areas. Remembered in the browser. */
+import { keep } from './settings';
+
+/** Sizes of the adjustable areas. Remembered between starts. */
 
 export type Pane = 'rail' | 'side' | 'gantt';
 export type Size = Pane | 'detail' | 'names';
@@ -62,9 +64,5 @@ export function loadLayout(): Layout {
 }
 
 export function saveLayout(layout: Layout): void {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(layout));
-  } catch {
-    // private mode: the layout then lasts for this visit only
-  }
+  keep(KEY, JSON.stringify(layout));
 }

@@ -12,7 +12,7 @@ same repository.
     python release/publish.py --publish --commit "Describe the pending changes" --draft
 
 Run it inside the build environment (Python 3.13, pip install -c release/constraints.txt
-"./backend[desktop]" pyinstaller). Release repository: OUOV_RELEASES_REPO or --repo (default: the repository itself).
+"./backend[desktop]" pyinstaller, with -c release/constraints-build.txt). Release repository: OUOV_RELEASES_REPO or --repo (default: the repository itself).
 The windows-browser package needs Windows, the Debian package needs Linux; upload those afterwards with
 `gh release upload vX.Y.Z dist/<file> --repo OWNER/REPO`.
 """
@@ -106,6 +106,10 @@ def preflight(args, version):
         raise SystemExit("Please run this on the main branch.")
     if output("git", "status", "--porcelain") and not args.commit:
         raise SystemExit('There are uncommitted changes. Commit them with --commit "message" or commit them yourself first.')
+    # such a release pushes nothing: its tag can only be set on a commit that origin already has
+    if args.dev and not args.commit and not (succeeds("git", "fetch", "origin", "main")
+                                             and succeeds("git", "merge-base", "--is-ancestor", "HEAD", "FETCH_HEAD")):
+        raise SystemExit("The commit to be released is not on origin/main yet: push it first.")
     output("git", "var", "GIT_AUTHOR_IDENT")
     output("git", "var", "GIT_COMMITTER_IDENT")
     if not args.dev and (succeeds("git", "show-ref", "--verify", "--quiet", f"refs/tags/v{version}") or output("git", "ls-remote", "--tags", "origin", f"refs/tags/v{version}")):
@@ -117,7 +121,8 @@ def preflight(args, version):
     if succeeds("gh", "release", "view", f"v{version}", "--repo", args.repo):
         raise SystemExit(f"The release v{version} already exists in {args.repo}.")
     if importlib.util.find_spec("PyInstaller") is None:
-        raise SystemExit('PyInstaller is missing: python -m pip install -c release/constraints.txt "./backend[desktop]" pyinstaller')
+        raise SystemExit("PyInstaller is missing: python -m pip install -c release/constraints.txt "
+                         '-c release/constraints-build.txt "./backend[desktop]" pyinstaller')
 
 
 def set_version(version):
@@ -167,7 +172,7 @@ def publish(args):
     version = plan(args)
     tag = f"v{version}"
     preflight(args, version)
-    start = output("git", "rev-parse", "HEAD")
+    start = built = output("git", "rev-parse", "HEAD")
     pushed = False
     notes = None
     try:
@@ -179,6 +184,7 @@ def publish(args):
             run("git", "add", "--", str(VERSION_FILE))
             run("git", "commit", "-m", f"Release {version}", "--", str(VERSION_FILE))
             run("git", "tag", "-a", tag, "-m", f"{NAME} {version}")
+        built = output("git", "rev-parse", "HEAD")
         run(sys.executable, "-m", "pytest", "-q", cwd=ROOT / "backend")
         run(NPM, "ci", "--no-fund", cwd=ROOT / "frontend")
         run(NPM, "test", cwd=ROOT / "frontend")
@@ -201,7 +207,7 @@ def publish(args):
             run("git", "push", "--atomic", "origin", "HEAD:refs/heads/main", f"refs/tags/{tag}:refs/tags/{tag}")
         pushed = True
         notes = notes_file(version, args.dev)
-        command = ["gh", "release", "create", tag, *map(str, assets), "--repo", args.repo, "--target", "main",
+        command = ["gh", "release", "create", tag, *map(str, assets), "--repo", args.repo, "--target", built,
                    "--title", f"Dev {tag}" if args.dev else tag, "--notes-file", str(notes)]
         if args.dev:
             command += ["--prerelease", "--latest=false"]
@@ -214,7 +220,7 @@ def publish(args):
         print(f"\nAborted: {error}", file=sys.stderr)
         if pushed:
             print("Everything is already pushed; only the release is missing. The files are in dist/:", file=sys.stderr)
-            print(f"  gh release create {tag} dist/{NAME}-{version}-* dist/SHA256SUMS.txt --repo {args.repo} --target main --title {tag}", file=sys.stderr)
+            print(f"  gh release create {tag} dist/{NAME}-{version}-* dist/SHA256SUMS.txt --repo {args.repo} --target {built} --title {tag}", file=sys.stderr)
         else:
             print("Nothing was pushed. Reset locally if needed (deletes local commits and the tag!):", file=sys.stderr)
             print(f"  git tag -d {tag}; git reset --hard {start}", file=sys.stderr)

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { keep } from '../settings';
 
 interface Props {
   id: string;
@@ -26,11 +27,7 @@ export function Section({ id, title, badge, closed, children }: Props) {
       const next = e.currentTarget.open;
       if (next === open) return;
       setOpen(next);
-      try {
-        localStorage.setItem(key, next ? '1' : '0');
-      } catch {
-        // not remembered then
-      }
+      keep(key, next ? '1' : '0');
     }}>
       <summary><span>{title}</span>{badge !== undefined && <span className="count">{badge}</span>}</summary>
       <div className="section-body">{children}</div>

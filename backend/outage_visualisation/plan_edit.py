@@ -356,7 +356,10 @@ def _changed_workbook(data: bytes, request: EditRequest, sheets: dict[str, dict]
                         continue
                     column = headers.index(header) + 1
                     if joined is not None:
-                        target.cell(number, column).value = target.cell(joined.targets[0].row, column).value
+                        source, copied = target.cell(joined.targets[0].row, column), target.cell(number, column)
+                        copied.value = source.value
+                        if isinstance(source.value, str):
+                            copied.data_type = source.data_type  # "=…" that is a text stays one
                     elif header == COLUMNS[0]:
                         target.cell(number, column).value = str(uuid4())
 
@@ -365,6 +368,7 @@ def _changed_workbook(data: bytes, request: EditRequest, sheets: dict[str, dict]
             for cell in book[name][row]:
                 cell.value = None
                 cell.hyperlink = None
+                cell.comment = None
         if issues:
             raise Refused(issues)
         out = save_sharing_texts(book)

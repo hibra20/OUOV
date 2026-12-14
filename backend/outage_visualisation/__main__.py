@@ -33,7 +33,7 @@ def _arguments(argv: list[str] | None) -> argparse.Namespace:
     how = parser.add_mutually_exclusive_group()
     how.add_argument("--browser", action="store_true", help="open in the default browser")
     how.add_argument("--window", action="store_true", help="open in an own window")
-    parser.add_argument("--port", type=int, help="default: one chosen for this installation")
+    parser.add_argument("--port", type=int, help="default: a new one at every start")
     parser.add_argument("--workspace", type=Path, help="where loaded files are kept")
     parser.add_argument("--map", type=Path, help="load this SVG map at start")
     parser.add_argument("--examples", type=Path, help="write example map and workbook into this folder and exit")
@@ -78,7 +78,7 @@ def _system_libraries() -> None:
 def _in_browser(server: Server, announce: bool, console: bool) -> None:
     server.start()
     opened = announce and webbrowser.open(server.address)
-    note = ("\n\nNote: the usual port was in use. Old bookmarks and tabs lead to another program; "
+    note = ("\n\nNote: the requested port was in use. Old bookmarks and tabs lead to another program; "
             "please close them." if server.moved else "")
     if not console and sys.platform == "win32":
         import ctypes

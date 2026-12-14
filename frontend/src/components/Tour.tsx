@@ -4,6 +4,7 @@
  * Parts are found by their `data-tour` attribute; what is not on the screen is left out.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { keep } from '../settings';
 
 export interface Step {
   target?: string; // value of data-tour; without one the card stands in the middle
@@ -89,11 +90,7 @@ export function tourSeen(): boolean {
 }
 
 function remember() {
-  try {
-    localStorage.setItem(SEEN, '1');
-  } catch {
-    // shown again next time then
-  }
+  keep(SEEN, '1');
 }
 
 interface Box {

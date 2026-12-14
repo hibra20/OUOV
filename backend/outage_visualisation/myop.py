@@ -250,7 +250,16 @@ def differences(incoming: Plan, previous: Optional[Plan]) -> list[str]:
                 notes.append(f"{m.id}: the discussed measure is missing in the new file; its MYOP state "
                              "is not taken over.")
     recorded = {e.id for e in before.discussion_history}
-    added = sum(e.id not in recorded and e.kind != "original" for e in incoming.discussion_history)
+    subject = lambda e: e.fs_id or f"project:{e.project_id}"
+    reported = {subject(e) for e in before.discussion_history if e.kind == "original"}
+    added = 0
+    for event in incoming.discussion_history:
+        if event.id in recorded:
+            continue
+        if event.kind != "original" or subject(event) in reported:
+            added += 1  # a new outage brings its one original report, anything beyond is named
+        else:
+            reported.add(subject(event))
     if added:
         notes.append(f"New history entries brought by the file: {added}.")
     meetings = {m.id: m for m in before.meetings}

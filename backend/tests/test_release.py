@@ -1,5 +1,6 @@
 """Which release a run on GitHub publishes (release/plan_version.py)."""
 
+import argparse
 import importlib.util
 import json
 import os
@@ -456,3 +457,90 @@ def test_release_script_leaves_a_switched_off_workflow_alone(tmp_path):
 def test_release_script_refuses_an_unknown_step(tmp_path):
     done, calls = stubbed_release(tmp_path, "y\n", "huge")
     assert done.returncode == 2 and calls == [] and "patch|minor|major" in done.stderr
+
+
+def release_repository(tmp_path, build):
+    root = tmp_path / "repo"
+    for name in ("backend/outage_visualisation/__init__.py", "backend/outage_visualisation/new.py",
+                 "backend/outage_visualisation/local_secret.py", "LICENSE"):
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        (root / name).write_text(name, encoding="utf-8")
+    (root / ".gitignore").write_text("local_secret.py\n", encoding="utf-8")
+    subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+    subprocess.run(["git", "add", "LICENSE", "backend/outage_visualisation/__init__.py"], cwd=root, check=True)
+    (tmp_path / "outside.py").write_text("password", encoding="utf-8")
+    (root / "backend/outage_visualisation/link.py").symlink_to(tmp_path / "outside.py")
+    subprocess.run(["git", "add", "backend/outage_visualisation/link.py"], cwd=root, check=True)
+    build.ROOT, build.DIST = root, tmp_path / "dist"
+    return root
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="symbolic links need extra rights there")
+def test_packages_take_no_ignored_files_and_follow_no_links(tmp_path):
+    build = load("build")
+    release_repository(tmp_path, build)
+    build.copy_backend(tmp_path / "app")
+    assert sorted(p.name for p in (tmp_path / "app").rglob("*.py")) == ["__init__.py", "new.py"]
+    with zipfile.ZipFile(build.source("1.0.0")) as archive:
+        assert not [n for n in archive.namelist() if n.endswith(("link.py", "local_secret.py"))]
+
+
+@pytest.mark.parametrize("name, ignored", [
+    ("plan.csv", True), ("plan.xls", True), ("plan.xlsm", True), ("data/netz.svg", True), ("netz.svg", True),
+    ("docs/map-template.svg", False), ("examples/example-network.svg", False), ("equipment-library.svg", False),
+    ("release/icons/gridhorizon.svg", False), ("backend/tests/data/german-layers.svg", False),
+    ("frontend/src/assets/new-icon.svg", False)])
+def test_real_maps_and_plans_are_not_added_by_git_add(name, ignored):
+    if not (RELEASE.parent / ".git").exists():
+        pytest.skip("not a checkout")
+    done = subprocess.run(["git", "check-ignore", "-q", "--no-index", name], cwd=RELEASE.parent)
+    assert (done.returncode == 0) is ignored
+
+
+def test_a_dev_release_is_tagged_at_the_commit_that_was_built(tmp_path, monkeypatch):
+    publish = load("publish")
+    commands = []
+
+    def run(*command, cwd=None):
+        commands.append(list(command))
+        if "release/build.py" in command:
+            (tmp_path / "GridHorizon-9.9.9-dev.1-source.zip").write_bytes(b"x")
+
+    monkeypatch.setattr(publish, "DIST", tmp_path)
+    monkeypatch.setattr(publish, "run", run)
+    monkeypatch.setattr(publish, "plan", lambda args: "9.9.9-dev.1")
+    monkeypatch.setattr(publish, "preflight", lambda args, version: None)
+    monkeypatch.setattr(publish, "targets", lambda: ["source"])
+    monkeypatch.setattr(publish, "output", lambda *command: "abc123" if "rev-parse" in command else "")
+    publish.publish(argparse.Namespace(dev=True, draft=False, keep_all=True, commit=None, repo="o/r"))
+    create = next(c for c in commands if c[:3] == ["gh", "release", "create"])
+    assert create[create.index("--target") + 1] == "abc123"
+
+
+@pytest.mark.parametrize("pushed", [True, False])
+def test_a_dev_release_needs_its_commit_on_origin(monkeypatch, pushed):
+    publish = load("publish")
+    monkeypatch.setattr(publish, "output", lambda *command: "main" if "branch" in command else "")
+    monkeypatch.setattr(publish, "succeeds",
+                        lambda *command: pushed if "merge-base" in command else "view" not in command or "repo" in command)
+    monkeypatch.setattr(publish.importlib.util, "find_spec", lambda name: True)
+    args = argparse.Namespace(dev=True, commit=None, repo="o/r")
+    if pushed:
+        publish.preflight(args, "1.0.0-dev.1")
+    else:
+        with pytest.raises(SystemExit, match="origin"):
+            publish.preflight(args, "1.0.0-dev.1")
+
+
+@needs_workflows
+def test_the_workflows_run_only_named_revisions_and_versions():
+    workflows = RELEASE.parent / ".github" / "workflows"
+    for path in workflows.glob("*.yml"):
+        for used in re.findall(r"uses:\s*(\S+)", path.read_text(encoding="utf-8")):
+            assert used.startswith("./") or re.fullmatch(r"[\w./-]+@[0-9a-f]{40}", used), f"{path.name}: {used}"
+    build = (workflows / "build.yml").read_text(encoding="utf-8")
+    package = build.split("\n  package:", 1)[1].split("\n  python-package:", 1)[0]
+    assert "cache:" not in package and "constraints-build.txt" in package
+    assert re.search(r"pip-audit==\d", build)
+    pins = (RELEASE / "constraints-build.txt").read_text(encoding="utf-8")
+    assert re.search(r"^pyinstaller==\d", pins, re.M) and re.search(r"^pyinstaller-hooks-contrib==\d", pins, re.M)

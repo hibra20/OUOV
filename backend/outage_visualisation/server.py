@@ -7,34 +7,19 @@ import socket
 import sys
 import threading
 import time
-from pathlib import Path
 from typing import Callable, Optional
 
 import uvicorn
 
 from .api import create_app
 from .places import web_dir
-from .workspace import Workspace, _replace
+from .workspace import Workspace
 
 HOST = "127.0.0.1"  # local only; do not bind to a network address
-_PORTS = range(20000, 32768)  # below the ports the systems hand out on their own
-
-
-def usual_port(root: Path) -> int:
-    """The port of this installation: kept, so that the browser finds its remembered
-    settings again, and its own, so that nobody can wait for the program on a known one."""
-    stored = root / "port"
-    try:
-        port = int(stored.read_text(encoding="ascii"))
-    except (OSError, ValueError):
-        port = 0
-    if port not in _PORTS:
-        port = _PORTS.start + secrets.randbelow(len(_PORTS))
-        try:
-            _replace(stored, str(port).encode("ascii"))
-        except OSError:
-            pass  # a new one next time
-    return port
+# A new port at every start, so that nobody can wait for the program on a known one and leave
+# something behind for it in the browser. Below the ports the systems hand out on their own;
+# chosen here because not every system hands them out in an unpredictable order.
+_PORTS = range(20000, 32768)
 
 
 def _bind(wanted: int, strict: bool = False) -> socket.socket:
@@ -59,11 +44,10 @@ class Server:
     def __init__(self, workspace: Workspace, port: Optional[int] = None, key: bool = True,
                  save: Optional[Callable[[str, bytes], bool]] = None, strict: bool = False) -> None:
         self.workspace = workspace
-        if port is None:
-            port = usual_port(workspace.root)
-        self.socket = _bind(port, strict)
+        wanted = _PORTS.start + secrets.randbelow(len(_PORTS)) if port is None else port
+        self.socket = _bind(wanted, strict)
         self.port: int = self.socket.getsockname()[1]
-        self.moved = bool(port) and self.port != port  # somebody else holds the usual port
+        self.moved = bool(port) and self.port != port  # somebody else holds the port asked for
         self.key: Optional[str] = secrets.token_urlsafe(32) if key else None
         self._app = create_app(workspace, web_dir(), key=self.key, port=self.port, save=save)
         self._server = uvicorn.Server(uvicorn.Config(

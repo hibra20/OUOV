@@ -74,14 +74,22 @@ def text(path: Path, content: str, windows: bool) -> None:
     path.write_text(content, encoding="utf-8", newline="\r\n" if windows else "\n")
 
 
-def tracked(folder: Path) -> list[Path]:
-    """The files under version control in ``folder``; all of them where there is no git."""
+def listed(folder: Path, *selection: str) -> list[Path]:
+    """The files git names in ``folder``, all of them where there is no git. Never a link:
+    what it points to is no part of the project."""
     try:
-        listed = subprocess.run(["git", "ls-files", "-z", "--", "."], cwd=folder, check=True,
-                                capture_output=True).stdout.decode("utf-8")
+        names = subprocess.run(["git", "ls-files", "-z", *selection, "--", "."], cwd=folder, check=True,
+                               capture_output=True).stdout.decode("utf-8")
     except (OSError, subprocess.CalledProcessError):
-        return [p for p in folder.rglob("*") if p.is_file()]
-    return [folder / name for name in listed.split("\0") if name and (folder / name).is_file()]
+        found = folder.rglob("*")
+    else:
+        found = (folder / name for name in names.split("\0") if name)
+    return [p for p in found if p.is_file() and not p.is_symlink()]
+
+
+def tracked(folder: Path) -> list[Path]:
+    """The files under version control in ``folder``."""
+    return listed(folder)
 
 
 def extras(bundle: Path, start: str, windows: bool) -> None:
@@ -105,7 +113,8 @@ def runtime_requirements() -> list[str]:
 def copy_backend(app: Path) -> None:
     """Only Python sources, without local data or interpreter caches."""
     code = ROOT / "backend" / "outage_visualisation"
-    for path in code.rglob("*.py"):  # nothing else that may lie in a working copy
+    # nothing else that may lie in a working copy; a new module counts before it is committed
+    for path in (p for p in listed(code, "--cached", "--others", "--exclude-standard") if p.suffix == ".py"):
         target = app / "outage_visualisation" / path.relative_to(code)
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(path, target)
@@ -122,12 +131,13 @@ def source(release: str) -> Path:
 
     Without .github: the workflows belong to the repository, not to what users download.
     """
-    listed = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, check=True, capture_output=True).stdout
+    names = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, check=True, capture_output=True).stdout
     DIST.mkdir(parents=True, exist_ok=True)
     target = DIST / f"{NAME}-{release}-source.zip"
     with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as archive:
-        for name in filter(None, listed.decode("utf-8").split("\0")):
-            if (ROOT / name).is_file() and not name.startswith(".github/"):
+        for name in filter(None, names.decode("utf-8").split("\0")):
+            path = ROOT / name
+            if path.is_file() and not path.is_symlink() and not name.startswith(".github/"):
                 archive.write(ROOT / name, f"{NAME}-{release}/{name}")
     print(f"Done: {target}")
     return target

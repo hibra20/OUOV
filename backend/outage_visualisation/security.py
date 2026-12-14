@@ -10,7 +10,10 @@
 
 from __future__ import annotations
 
+import re
 import secrets
+import socket
+import sys
 from typing import Optional
 from urllib.parse import parse_qs
 
@@ -44,6 +47,23 @@ _HEADERS = {
 _REFUSED = ("This page is not connected to the running GridHorizon (restarted, another tab, or not opened through "
             "the start address). Quit GridHorizon and reopen it using the launcher.")
 TOKEN_HEADER = "X-Outage-Visualisation-Session"
+
+
+_OURS = re.compile(r"ov_session_(\d{1,8})")
+
+
+def _unused(port: int) -> bool:
+    """Whether no program listens on this port of the computer."""
+    with socket.socket() as probe:
+        if sys.platform != "win32":  # a port that was just closed counts as free
+            probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            probe.bind(("127.0.0.1", port))
+        except OverflowError:
+            return True  # there is no such port
+        except OSError:
+            return False
+    return True
 
 
 def _same(given: str, wanted: str) -> bool:
@@ -101,6 +121,11 @@ class Guard:
             # what follows "#" is not sent to any server; the interface takes it from the address
             response = RedirectResponse(f"/#session={self.token}", 303)
             response.set_cookie(self.cookie, self.session, max_age=7 * 24 * 3600, httponly=True, samesite="strict")
+            # every start has another port: without this their cookies would pile up in every request
+            for name in cookie_parser(headers.get("cookie", "")):
+                earlier = _OURS.fullmatch(name)
+                if earlier and name != self.cookie and _unused(int(earlier[1])):
+                    response.delete_cookie(name)
             return response
         held = cookie_parser(headers.get("cookie", "")).get(self.cookie, "")
         if not _same(held, self.session):

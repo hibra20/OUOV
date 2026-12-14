@@ -21,7 +21,7 @@ python=.venv/bin/python
 [ "$(git branch --show-current)" = main ] || { echo "Please run this on the main branch." >&2; exit 1; }
 
 "$python" release/publish.py --bump "$bump" --keep-all --commit "$message"
-open_changes="$(git status --short)"
+open_changes="$(git status --short --untracked-files=all)"
 if [ -n "$open_changes" ]; then
   printf '\nThese changes are committed with "%s":\n%s\n' "$message" "$open_changes"
 fi

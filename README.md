@@ -51,7 +51,7 @@ To try it: **Load example** (an entirely fictional network) or the files in `exa
 
 ```sh
 ./start.sh                      # sets up and opens the browser
-./start.sh --port 8100          # another port (default: one chosen per installation)
+./start.sh --port 8100          # a fixed port (default: a new one at every start)
 ./start.sh --map map.svg        # load a map right at the start
 ./start.sh --workspace folder   # keep the loaded files elsewhere
 ./start.sh --no-browser         # only print the address
@@ -159,7 +159,7 @@ mark goes; the grey stays.
 - The full-screen symbol at the top right opens the application in browser full screen; another click or Esc ends it.
 - A click on the GridHorizon logo leads, after confirmation, to the welcome page and clears the active file selection. The network map and plan are archived with the MYOP documentation first. Then select the SVG and after it the Excel plan again. **Cancel** leaves the loaded state unchanged.
 - The sections of the filter rail can be collapsed.
-- The browser remembers sizes and states.
+- Sizes and states are kept in the data folder and are there again at the next start.
 
 Hiding affects the picture only. Lists and hints stay complete.
 
@@ -395,7 +395,8 @@ Example: `examples/example-network.svg`. `equipment-library.svg` shows all symbo
 ```
 
 The `--dev` mode has no access protection; every user of the computer can reach it. Pinned versions of the test tools
-are in `release/constraints-test.txt`.
+are in `release/constraints-test.txt`, those of the packing tools in
+`release/constraints-build.txt`.
 
 ## Design
 

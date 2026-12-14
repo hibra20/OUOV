@@ -7,6 +7,7 @@ key and response headers are in ``security``. Files have no size limit.
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Callable, Literal, Optional
 from urllib.parse import quote
@@ -24,10 +25,11 @@ from .excel import PlanError, write_workbook
 from .model import COLOURS, MEASURE_STATUSES, Plan
 from .scene import Scene, ViewFilter, compute
 from .security import Guard
-from .svg_map import _LONG_TEXT, MapError
+from .shared_texts import SharedTextsResponse
+from .svg_map import MapError
 from .svg_structure import graph as map_graph
 from .tables import workbook_tables
-from .workspace import Workspace, safe_name
+from .workspace import Workspace, _replace, safe_name
 from .myop import DiscussionRequest, MeetingRequest, active_meeting, discuss, start_meeting
 from .model import TIMEZONE
 from datetime import datetime
@@ -68,6 +70,17 @@ def _without_home(path: Path) -> str:
         return str(path.resolve())
 
 
+def _without_folders(text: str, data: Path) -> str:
+    """A message for the interface names neither the data folder nor the user's home."""
+    found = {}
+    for folder, name in ((Path.home(), "~"), (data, "<data folder>")):
+        for spelling in (str(folder.absolute()), str(folder.resolve())):
+            found[spelling] = found[spelling.replace("\\", "\\\\")] = name  # as repr() writes it, too
+    for spelling in sorted(found, key=len, reverse=True):
+        text = text.replace(spelling, found[spelling])
+    return text
+
+
 def create_app(workspace: Workspace, frontend: Optional[Path] = None, key: Optional[str] = None,
                port: int = 0, save: Optional[Callable[[str, bytes], bool]] = None) -> FastAPI:
     """``save`` is given by the own window, which has no downloads like a browser."""
@@ -82,9 +95,10 @@ def create_app(workspace: Workspace, frontend: Optional[Path] = None, key: Optio
     @app.exception_handler(Exception)
     async def unexpected(request: Request, error: Exception) -> JSONResponse:
         """A fault of the program still says what happened; the details go to the log."""
-        return JSONResponse({"detail": f"Unexpected error in the program ({type(error).__name__}: {error})."}, 500)
+        said = _without_folders(str(error), workspace.root)
+        return JSONResponse({"detail": f"Unexpected error in the program ({type(error).__name__}: {said})."}, 500)
 
-    api = APIRouter(prefix="/api")
+    api = APIRouter(prefix="/api", default_response_class=SharedTextsResponse)
     imports = ImportValidation(workspace)
 
     def need_map():
@@ -94,17 +108,8 @@ def create_app(workspace: Workspace, frontend: Optional[Path] = None, key: Optio
 
     def map_payload() -> dict:
         index = need_map()
-        # parts inherit the operator of their circuit: a long one is sent once and referred to
-        texts: dict[str, int] = {}
-        elements = []
-        for element in index.elements.values():
-            item = element.model_dump()
-            if element.operator and len(element.operator) > _LONG_TEXT:
-                item["operator"] = None
-                item["operator_ref"] = texts.setdefault(element.operator, len(texts))
-            elements.append(item)
         return {**index.model_dump(exclude={"elements"}), "svg": workspace.svg, "filename": workspace.map_filename,
-                "elements": elements, "texts": list(texts)}
+                "elements": [e.model_dump() for e in index.elements.values()]}
 
     @api.get("/health")
     def health() -> dict:
@@ -124,6 +129,25 @@ def create_app(workspace: Workspace, frontend: Optional[Path] = None, key: Optio
                 raise HTTPException(422, "Only SVG, PNG and Excel files can be saved.")
             data = await request.body()
             return {"saved": await run_in_threadpool(save, safe_name(name), data)}
+
+    # how the user arranged the view; the browser forgets it with the address of each start
+    settings_file = workspace.root / "settings.json"
+
+    def settings() -> dict[str, str]:
+        try:
+            found = json.loads(settings_file.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
+        return {k: v for k, v in found.items() if isinstance(v, str)} if isinstance(found, dict) else {}
+
+    @api.get("/settings")
+    def get_settings() -> dict[str, str]:
+        return settings()
+
+    @api.put("/settings", dependencies=[Depends(_client)], status_code=204)
+    def put_settings(changes: dict[str, str]) -> None:
+        with workspace.lock:
+            _replace(settings_file, json.dumps({**settings(), **changes}).encode("utf-8"))
 
     @api.get("/map")
     def get_map() -> dict:
@@ -179,31 +203,31 @@ def create_app(workspace: Workspace, frontend: Optional[Path] = None, key: Optio
         with workspace.lock:
             imports.pending.pop(token, None)
 
-    def tables(filename: str, data: bytes) -> JSONResponse:
+    def tables(filename: str, data: bytes) -> SharedTextsResponse:
         try:
             # answered directly: large workbooks need not be walked a second time for it
-            return JSONResponse({"filename": filename, "sheets": workbook_tables(data)})
+            return SharedTextsResponse({"filename": filename, "sheets": workbook_tables(data)})
         except PlanError as error:
             raise HTTPException(422, str(error)) from error
 
     @api.get("/plan/table")
-    def plan_table() -> JSONResponse:
+    def plan_table() -> SharedTextsResponse:
         stored = workspace.stored_plan()
         if stored is None:
             raise HTTPException(404, "Kein Plan importiert.")
         return tables(*stored)
 
     @api.post("/table", dependencies=[Depends(_client)])
-    async def file_table(file: UploadFile = File(...)) -> JSONResponse:
+    async def file_table(file: UploadFile = File(...)) -> SharedTextsResponse:
         data = await file.read()
         return await run_in_threadpool(tables, safe_name(file.filename or "datei"), data)
 
     @api.get("/plan/editor")
-    def plan_editor() -> JSONResponse:
+    def plan_editor() -> SharedTextsResponse:
         found = plan_edit.view(workspace)
         if found is None:
             raise HTTPException(404, "Kein Plan importiert.")
-        return JSONResponse(found)
+        return SharedTextsResponse(found)
 
     @api.post("/plan/edit", dependencies=[Depends(_client)])
     def edit_plan(request: plan_edit.EditRequest) -> dict:
@@ -220,28 +244,28 @@ def create_app(workspace: Workspace, frontend: Optional[Path] = None, key: Optio
         return {"saved": True, "plan": plan, "added_rows": added}
 
     @api.get("/map/graph")
-    def loaded_graph() -> JSONResponse:
+    def loaded_graph() -> SharedTextsResponse:
         data = workspace.stored_map()
         if data is None:
             raise HTTPException(404, workspace.problem or "No network map loaded.")
-        return JSONResponse(map_graph(data))
+        return SharedTextsResponse(map_graph(data))
 
     @api.post("/graph", dependencies=[Depends(_client)])
-    async def file_graph(file: UploadFile = File(...)) -> JSONResponse:
+    async def file_graph(file: UploadFile = File(...)) -> SharedTextsResponse:
         data = await file.read()
-        return JSONResponse(await run_in_threadpool(map_graph, data))
+        return SharedTextsResponse(await run_in_threadpool(map_graph, data))
 
     @api.get("/plan/graph")
-    def loaded_plan_graph() -> JSONResponse:
+    def loaded_plan_graph() -> SharedTextsResponse:
         with workspace.lock:
             stored, drawn, index = workspace.stored_plan(), workspace.stored_map(), workspace.index
             if stored is None:
                 raise HTTPException(404, "Kein Plan importiert.")
             issues = workspace.plan.issues
-        return JSONResponse(plan_graph.combined(map_graph(drawn), stored[1], index, issues))
+        return SharedTextsResponse(plan_graph.combined(map_graph(drawn), stored[1], index, issues))
 
     @api.post("/plan/graph", dependencies=[Depends(_client)])
-    async def file_plan_graph(file: UploadFile = File(...)) -> JSONResponse:
+    async def file_plan_graph(file: UploadFile = File(...)) -> SharedTextsResponse:
         data, name = await file.read(), safe_name(file.filename or "datei")
         with workspace.lock:
             drawn, index = workspace.stored_map(), workspace.index
@@ -251,7 +275,7 @@ def create_app(workspace: Workspace, frontend: Optional[Path] = None, key: Optio
         def build() -> dict:
             return plan_graph.combined(map_graph(drawn), data, index, plan_graph.issues_of(data, name, index))
         try:
-            return JSONResponse(await run_in_threadpool(build))
+            return SharedTextsResponse(await run_in_threadpool(build))
         except PlanError as error:
             raise HTTPException(422, str(error)) from error
 

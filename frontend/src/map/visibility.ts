@@ -7,6 +7,7 @@
  * The same holds for operators: a station stays as long as a shown line ends there.
  */
 import type { Equipment } from '../types';
+import { keep } from '../settings';
 
 export type Level = '380' | '380/220' | '220';
 
@@ -121,9 +122,5 @@ export function loadVisibility(): Visibility {
 }
 
 export function saveVisibility(view: Visibility) {
-  try {
-    localStorage.setItem(STORE, JSON.stringify(view));
-  } catch {
-    /* a browser without storage forgets the setting */
-  }
+  keep(STORE, JSON.stringify(view));
 }

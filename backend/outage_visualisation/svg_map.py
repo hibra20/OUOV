@@ -269,6 +269,11 @@ def load_map(data: bytes) -> tuple[str, MapIndex]:
         raise MapError(message, [Issue(severity="error", sheet=SHEET, message=message, line=1, found=shown,
                                        expected=f'<svg xmlns="{SVG_NS}">', fix="Choose an SVG file.")])
     root.attrib.pop("class", None)  # in the interface it would take over styles of the program
+    # anywhere else the drawing layer would never be shown, and no highlight with it
+    for element in root.iter():
+        for child in element:
+            if child.get("id") == "highlights" and (element is not root or _local(child.tag) != "g"):
+                del child.attrib["id"]
     schema = root.get("data-schema", "")
     if not schema.startswith(SCHEMA_PREFIX):
         problems.add("The map does not follow the group schema gridplanner-svg (the data-schema attribute is "
@@ -415,16 +420,21 @@ def _connect(elements: dict[str, Element], ends: dict[str, list[str]]) -> None:
     for element in elements.values():
         if element.type in ("SS", "TR") and element.parent:
             element.stations = [element.parent]
+    collected: dict[str, set[str]] = {}  # sorted once at the end, however many add to them
     for branch_id, codes in ends.items():
         reached = {s for code in codes if code in by_code and by_code[code].type == "SS"
                    for s in by_code[code].stations}
         current: Optional[str] = branch_id
         while current:  # the branch, its leg and its circuit
-            known = set(elements[current].stations)
+            known = collected.get(current)
+            if known is None:
+                known = collected[current] = set(elements[current].stations)
             if reached <= known:  # then those above know them too
                 break
-            elements[current].stations = sorted(known | reached)
+            known |= reached
             current = elements[current].parent
+    for identifier, known in collected.items():
+        elements[identifier].stations = sorted(known)
     for element in elements.values():  # a station shows the highest level of its busbars
         if element.type == "SS" and element.parent and element.voltage:
             station = elements[element.parent]

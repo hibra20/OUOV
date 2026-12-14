@@ -249,3 +249,17 @@ data/backups/
 *.pfx
 *.xlsx
 !examples/*.xlsx
+# nor other formats of plans, or maps: excepted are the examples and drawings of this project
+*.xls
+*.xlsm
+*.xlsb
+*.ods
+*.csv
+*.svg
+!examples/*.svg
+!docs/*.svg
+!/equipment-library.svg
+!release/icons/*.svg
+!backend/tests/data/*.svg
+!frontend/src/assets/*.svg
+!frontend/public/*.svg

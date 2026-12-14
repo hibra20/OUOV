@@ -405,6 +405,22 @@ def _unmerge(sheet, last_row: int, last_column: int) -> None:
                     sheet._cells[row, column].value = None
 
 
+_CELL = 32767  # characters Excel holds in one cell
+
+
+def _in_cells(names: list[str]) -> list[str]:
+    """The names, joined into as many cells as they need."""
+    cells: list[list[str]] = [[]]
+    length = 0
+    for name in names:
+        if cells[-1] and length + 2 + len(name) > _CELL:
+            cells.append([])
+            length = 0
+        length += len(name) + (2 if cells[-1] else 0)
+        cells[-1].append(name)
+    return [", ".join(found) for found in cells]
+
+
 def export(data: bytes, plan: Plan) -> bytes:
     book = load_full(data)
     name = measure_sheet_name(book.sheetnames)
@@ -477,25 +493,31 @@ def export(data: bytes, plan: Plan) -> bytes:
             if event.kind not in kinds:
                 continue
             target = measures_by_id.get(event.fs_id, event.fs_id) or event.project_id or ''
-            period = (f"{event.previous_start:%d.%m.%Y %H:%M} – {event.previous_end:%d.%m.%Y %H:%M} → "
-                      f"{event.new_start:%d.%m.%Y %H:%M} – {event.new_end:%d.%m.%Y %H:%M}") if event.previous_start and event.previous_end else ''
+            dates = (event.previous_start, event.previous_end, event.new_start, event.new_end)
+            period = "{:%d.%m.%Y %H:%M} – {:%d.%m.%Y %H:%M} → {:%d.%m.%Y %H:%M} – {:%d.%m.%Y %H:%M}".format(
+                *dates) if all(dates) else ''
             lines.append(f"{target}: {period} {event.comment}".strip())
         text = '\n'.join(lines)
         return text if len(text) < 32700 else text[:32600] + '\n… Full text: MYOP Discussion History'
+    def summary():
+        for m in plan.meetings:
+            events = meeting_events.get(m.id, [])
+            projects = _in_cells(sorted({e.project_id for e in events if e.project_id}))
+            outages = _in_cells(sorted({measures_by_id.get(e.fs_id, e.fs_id) for e in events if e.fs_id}))
+            yield [m.date, m.title, m.participants, m.modified_by, "Ended" if m.ended_at else "Active",
+                   len({e.fs_id for e in events if e.fs_id}),
+                   sum(e.kind == "confirmed" for e in events),
+                   sum(bool(e.comment) for e in events),
+                   sum(e.kind == "open" for e in events),
+                   projects[0], "MYOP coordination is not a binding operational clearance.", outages[0],
+                   details(events, {'confirmed', 'proposal'}), details(events, {'comment'}), details(events, {'open'})]
+            # what does not fit into one cell goes on in further rows
+            for n in range(1, max(len(projects), len(outages))):
+                yield [m.date, m.title, '', '', "Continued", None, None, None, None,
+                       projects[n] if n < len(projects) else '', '', outages[n] if n < len(outages) else '', '', '', '']
     records(SUMMARY, ["Meeting Date", "Title", "Participants", "Modified By", "Status",
         "Outages", "Date Changes", "Comments", "Open Points", "Projects", "Note",
-        "Discussed Outages", "Date Changes – Details", "Comments – Details", "Open Points – Details"], (
-        [m.date, m.title, m.participants, m.modified_by, "Ended" if m.ended_at else "Active",
-         len({e.fs_id for e in meeting_events.get(m.id, []) if e.fs_id}),
-         sum(e.kind == "confirmed" for e in meeting_events.get(m.id, [])),
-         sum(bool(e.comment) for e in meeting_events.get(m.id, [])),
-         sum(e.kind == "open" for e in meeting_events.get(m.id, [])),
-         ', '.join(sorted({e.project_id for e in meeting_events.get(m.id, []) if e.project_id})),
-         "MYOP coordination is not a binding operational clearance.",
-         ', '.join(sorted({measures_by_id.get(e.fs_id, e.fs_id) for e in meeting_events.get(m.id, []) if e.fs_id})),
-         details(meeting_events.get(m.id, []), {'confirmed', 'proposal'}),
-         details(meeting_events.get(m.id, []), {'comment'}),
-         details(meeting_events.get(m.id, []), {'open'})] for m in plan.meetings))
+        "Discussed Outages", "Date Changes – Details", "Comments – Details", "Open Points – Details"], summary())
     output = save_sharing_texts(book)
     book.close()
     return _keep_formula_values(data, output)

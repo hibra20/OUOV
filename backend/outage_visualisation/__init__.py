@@ -1,3 +1,3 @@
 """Planning highlights on schematic grid maps. A planning view, never a switching state."""
 
-__version__ = "0.3.4"
+__version__ = "0.3.5"

@@ -33,15 +33,18 @@ def owner(table: str, peer: tuple[str, int], own: tuple[str, int]) -> Optional[i
 
 
 def same_user(peer, own) -> bool:
-    """False only if the system says that somebody else is on the other end."""
+    """True if this user is on the other end, or if the system cannot be asked."""
     if not sys.platform.startswith("linux") or not peer or not own:
         return True
-    for name in _TABLES:
-        try:
-            with open(name, encoding="ascii") as table:
-                found = owner(table.read(), tuple(peer), tuple(own))
-        except (OSError, ValueError):
-            continue
-        if found is not None:
-            return found == os.getuid()
-    return True
+    asked = False
+    for _ in range(3):  # the list can miss a line while other connections come and go
+        for name in _TABLES:
+            try:
+                with open(name, encoding="ascii") as table:
+                    found = owner(table.read(), tuple(peer), tuple(own))
+            except (OSError, ValueError):
+                continue
+            asked = True
+            if found is not None:
+                return found == os.getuid()
+    return not asked  # a connection that the system does not list is nobody we know

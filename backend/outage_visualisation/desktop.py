@@ -8,10 +8,11 @@ from __future__ import annotations
 
 import time
 from pathlib import Path
+from typing import Optional
 
 import webview
 
-from .server import PORT, Server
+from .server import Server
 from .workspace import Workspace, tighten
 
 TITLE = "GridHorizon – Multi-Year Outage Coordination"
@@ -43,7 +44,7 @@ def _check(view, server: Server, outcome: list) -> None:
         view.destroy()
 
 
-def run(workspace: Workspace, port: int = PORT, selftest: bool = False) -> bool:
+def run(workspace: Workspace, port: Optional[int] = None, selftest: bool = False) -> bool:
     """Show the window until it is closed. For the self test: whether the page came up."""
     window = _Window()
     server = Server(workspace, port=port, save=window.save)

@@ -24,7 +24,7 @@ from .excel import PlanError, write_workbook
 from .model import COLOURS, MEASURE_STATUSES, Plan
 from .scene import Scene, ViewFilter, compute
 from .security import Guard
-from .svg_map import MapError
+from .svg_map import _LONG_TEXT, MapError
 from .svg_structure import graph as map_graph
 from .tables import workbook_tables
 from .workspace import Workspace, safe_name
@@ -94,8 +94,17 @@ def create_app(workspace: Workspace, frontend: Optional[Path] = None, key: Optio
 
     def map_payload() -> dict:
         index = need_map()
+        # parts inherit the operator of their circuit: a long one is sent once and referred to
+        texts: dict[str, int] = {}
+        elements = []
+        for element in index.elements.values():
+            item = element.model_dump()
+            if element.operator and len(element.operator) > _LONG_TEXT:
+                item["operator"] = None
+                item["operator_ref"] = texts.setdefault(element.operator, len(texts))
+            elements.append(item)
         return {**index.model_dump(exclude={"elements"}), "svg": workspace.svg, "filename": workspace.map_filename,
-                "elements": [e.model_dump() for e in index.elements.values()]}
+                "elements": elements, "texts": list(texts)}
 
     @api.get("/health")
     def health() -> dict:

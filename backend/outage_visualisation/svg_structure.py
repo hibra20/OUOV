@@ -22,6 +22,7 @@ TYPES = {"UA": "Substation", "SS": "Busbar", "TR": "Transformer", "SK": "Circuit
          "END": "Open end"}
 _ENDPOINTS = ("SS", "VS", "KUE", "END")  # where a section may end
 _VOLTAGES = ("380", "220")
+_NAMED = 5  # busbars a warning lists by name
 _SILENT = {"metadata", "style"}  # nothing is drawn with them; styles are reported by their use
 _NUMBER = re.compile(r"-?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?")
 _COMMANDS = re.compile(r"[A-DF-Za-df-z]")
@@ -122,20 +123,23 @@ def read(data: bytes) -> Optional[Structure]:
                         found.by_uuid.setdefault(item.get("data-uuid"), item)
             if node.tag in _SHAPES:
                 points = _coordinates(node)
-                owner = item or parent
-                while owner:
+                if owner := item or parent:
                     owner.drawn = True
                     for x, y in points:
                         owner.points[0] += x
                         owner.points[1] += y
                         owner.points[2] += 1
-                    owner = owner.parent
             if "transform" in values and (item or parent) and not is_hop(values):
                 found.transformed.append(item or parent)
             if node.tag == "path" and _COMMANDS.search(re.sub(r"[MLCZ]", " ", values.get("d", ""))):
                 found.commands.append(node)
         for child in reversed(node.children):
             pending.append((child, item or parent, dropped))
+    for item in reversed(found.items):  # inner groups come after the ones around them
+        if item.parent:
+            item.parent.drawn |= item.drawn
+            for n in range(3):
+                item.parent.points[n] += item.points[n]
     drawn = [item for item in found.items if item.drawn]
     while drawn:
         item = drawn.pop()
@@ -153,6 +157,11 @@ def _warnings(structure: Structure) -> Iterator[tuple[Optional[str], Issue]]:
     for item in structure.equipment:
         if item.get("data-type") == "SS" and item.parent is not None:
             busbars_by_parent.setdefault(item.parent, []).append(item.get("data-code"))
+    circuit_around: dict[Item, Optional[Item]] = {}  # items come outermost first
+    for item in structure.items:
+        holder = item.parent
+        circuit_around[item] = (holder if holder is None or holder.get("data-type") == "SK"
+                                else circuit_around[holder])
 
     def warning(message: str, node: Optional[Node] = None, reference: Optional[str] = None, **about) -> Issue:
         return Issue(severity="warning", sheet=SHEET, message=message, line=node.line if node else None,
@@ -186,10 +195,7 @@ def _warnings(structure: Structure) -> Iterator[tuple[Optional[str], Issue]]:
             target = structure.by_id.get(circuit)
             if not target or target.get("data-type") != "SK":
                 by_code = structure.by_code.get(circuit)
-                around = item.parent
-                while around and around.get("data-type") != "SK":
-                    around = around.parent
-                right = (by_code or around)
+                right = (by_code or circuit_around[item])
                 if circuit:
                     problem = f"{name!r}: data-circuit does not refer to a circuit."
                 else:
@@ -216,11 +222,13 @@ def _warnings(structure: Structure) -> Iterator[tuple[Optional[str], Issue]]:
                 shown = f'{side}="{value}"'
                 if target:
                     busbars = busbars_by_parent.get(target, [])
+                    named = ", ".join(busbars[:_NAMED]) + (
+                        f" and {len(busbars) - _NAMED} more" if len(busbars) > _NAMED else "")
                     yield item.key, warning(
                         f"Section {name!r}: {side} points to the type “{TYPES.get(target.get('data-type'), 'other equipment')}”, "
                         "not to a busbar or a node.", item.node, name, found=shown,
                         expected="data-code of the busbar (SS), VS, KUE or END",
-                        fix=("Enter a busbar of the substation: " + ", ".join(busbars) + ".") if busbars
+                        fix=f"Enter a busbar of the substation: {named}." if busbars
                         else "Enter the data-code of a busbar or a node.")
                 else:
                     by_id = structure.by_id.get(value)
@@ -295,11 +303,17 @@ def _voltages(structure: Structure) -> dict[str, int]:
         parent = structure.by_id.get(item.get("data-parent")) or item.parent
         if item.get("data-type") == "SS" and parent and parent.get("data-type") == "UA" and item.key in found:
             found[parent.key] = max(found.get(parent.key, 0), found[item.key])
+    above: dict[Item, Optional[Item]] = {}  # where the search from a group ended
     for item in structure.items:
         circuit = structure.by_id.get(item.get("data-circuit")) or item.parent
         if item.key not in found and item.get("data-type") in ("BEIN", "SKZ", "VS", "KUE", "END"):
-            while circuit and circuit.key not in found:
+            passed = []
+            while circuit and circuit.key not in found and circuit not in above:
+                passed.append(circuit)
                 circuit = circuit.parent
+            if circuit and circuit.key not in found:
+                circuit = above[circuit]
+            above.update(dict.fromkeys(passed, circuit))
             if circuit:
                 found[item.key] = found[circuit.key]
     return found

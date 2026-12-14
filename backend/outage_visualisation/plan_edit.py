@@ -9,13 +9,12 @@ copy of the workbook, checked like an import, and only then replace the stored o
 
 from __future__ import annotations
 
-import io
+from bisect import bisect_left
 from copy import copy
 from datetime import date, datetime
 from typing import Optional
 from uuid import uuid4
 
-from openpyxl import load_workbook
 from openpyxl.utils.cell import column_index_from_string, get_column_letter
 from openpyxl.utils.exceptions import IllegalCharacterError
 from pydantic import BaseModel, Field
@@ -25,6 +24,7 @@ from .excel import (LINK_COLUMNS, MEASURE_COLUMNS, PROJECT_COLUMNS, PlanError, _
 from .import_validation import rejection
 from .model import MEASURE_STATUSES, TIMEZONE, DiscussionEntry, Issue, Measure, Plan
 from .myop import check_records
+from .openpyxl_fixes import load_full, save_sharing_texts
 from .myop_excel import COLUMNS, _extent, _keep_formula_values, export
 from .tables import workbook_tables
 from .workspace import Workspace
@@ -101,6 +101,11 @@ def _discussed(plan: Plan) -> set[str]:
     return {e.fs_id for e in plan.discussion_history if e.fs_id and e.kind != "original"}
 
 
+def _at(cells: list[str], index: int) -> str:
+    """A row ends with its last text; what follows is empty."""
+    return cells[index] if index < len(cells) else ""
+
+
 def _measure_sheet(table: dict, plan: Plan) -> dict:
     headers = table["headers"]
     at = _positions(headers, MEASURE_COLUMNS)
@@ -112,12 +117,17 @@ def _measure_sheet(table: dict, plan: Plan) -> dict:
     shown_at = {c["key"]: n for n, c in enumerate(columns)}
     of_row = {t.row: m for m in plan.measures for t in m.targets}
     discussed = _discussed(plan)
+    indexes = [int(c["key"][1:]) for c in columns if c["key"] not in AGREED]
     rows = []
     for number, cells in table["rows"]:
         measure = of_row.get(number)
+        written = bisect_left(indexes, len(cells))  # columns beyond the last text are not built
+        width = written + len(AGREED) if written > place else max(written, place + len(AGREED))
         values = [(_when(getattr(measure, c["key"])) if measure else "") if c["key"] in AGREED
-                  else cells[int(c["key"][1:])] for c in columns]
-        if not any(values):
+                  else _at(cells, int(c["key"][1:])) for c in columns[:width]]
+        while values and not values[-1]:
+            values.pop()
+        if not values:
             continue  # an emptied row holds nothing but its records
         locks: dict[str, str] = {}
 
@@ -296,7 +306,7 @@ def _changed_workbook(data: bytes, request: EditRequest, sheets: dict[str, dict]
     for sheet in sheets.values():
         if sheet["kind"] == "measures":
             _spread(edits, sheet, plan, deleted)
-    book = load_workbook(io.BytesIO(data), data_only=False)
+    book = load_full(data)
     try:
         last = {name: _extent(book[name])[0] for name in sheets}
         issues: list[Issue] = []
@@ -305,7 +315,13 @@ def _changed_workbook(data: bytes, request: EditRequest, sheets: dict[str, dict]
             index = int(key[1:])
             sheet = sheets[name]
             title = next(c["title"] for c in sheet["columns"] if c["key"] == key)
-            cell = book[name].cell(row, index + 1)
+            column = index + 1
+            if any(m.min_row <= row <= m.max_row and m.min_col <= column <= m.max_col
+                   and (row, column) != (m.min_row, m.min_col) for m in book[name].merged_cells.ranges):
+                issues.append(_fault(name, "The cell is part of a merged range. Please change it in Excel.",
+                                     row, title))
+                return
+            cell = book[name].cell(row, column)
             if cell.data_type == "f":
                 issues.append(_fault(name, "The cell contains a formula. Please change it in Excel.", row, title,
                                      found=str(cell.value)))
@@ -351,11 +367,10 @@ def _changed_workbook(data: bytes, request: EditRequest, sheets: dict[str, dict]
                 cell.hyperlink = None
         if issues:
             raise Refused(issues)
-        out = io.BytesIO()
-        book.save(out)
+        out = save_sharing_texts(book)
     finally:
         book.close()
-    return _keep_formula_values(data, out.getvalue()), added
+    return _keep_formula_values(data, out), added
 
 
 def _agree(plan: Plan, request: EditRequest, sheets: dict[str, dict], before: Plan) -> None:

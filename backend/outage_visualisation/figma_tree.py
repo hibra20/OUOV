@@ -20,7 +20,7 @@ from __future__ import annotations
 import re
 import uuid
 import xml.etree.ElementTree as ET
-from collections import Counter
+from collections import Counter, deque
 from dataclasses import dataclass, field
 from typing import Iterator, Optional
 
@@ -956,10 +956,27 @@ def has_tree(root: Node) -> bool:
     return any(_is_network(child.attributes) for child in root.children)
 
 
+def _holds_equipment(node: Node) -> bool:
+    """Whether this node or anything below it is equipment. Every node is looked at once,
+    however often the question is asked."""
+    pending = [node]
+    while pending:
+        current = pending[-1]
+        if current.equipped is None:
+            if current.attributes.get("data-type") or current.attributes.get("data-code"):
+                current.equipped = True
+            elif waiting := [child for child in current.children if child.equipped is None]:
+                pending.extend(waiting)
+                continue
+            else:
+                current.equipped = any(child.equipped for child in current.children)
+        pending.pop()
+    return node.equipped
+
+
 def _shadow_layer(node: Node) -> bool:
     """Only disposable decoration; a named container may hold real equipment."""
-    return _is_shadow(node.attributes) and not any(
-        e.attributes.get("data-type") or e.attributes.get("data-code") for e in node.walk())
+    return _is_shadow(node.attributes) and not _holds_equipment(node)
 
 
 def check_tree(root: Node) -> Iterator[Issue]:
@@ -1084,9 +1101,9 @@ def _check_object(top: Node, category: Category, problem, shown) -> Iterator[Iss
                 yield problem(f"{shown(node)} ({voltage} kV) belongs in {home!r} but lies in "
                               f"{category.name!r}.", node)
         plain = nested and category.kind == "station"  # busbars inside a station draw directly
-        inside = [(child, False) for child in node.children]
+        inside = deque(node.children)
         while inside:
-            child, _ = inside.pop(0)
+            child = inside.popleft()
             if child.tag in _NOT_DRAWN or _shadow_layer(child) or is_hop(child.attributes):
                 continue
             if child.tag == "g" and _OBJECT.fullmatch(child.attributes.get("id", "")):

@@ -2,13 +2,13 @@
 import io
 import posixpath
 import re
+from bisect import bisect_left, bisect_right
 from copy import deepcopy
 from datetime import date, datetime
 from zipfile import ZipFile, ZIP_DEFLATED
 from xml.etree import ElementTree as ET
 from defusedxml.ElementTree import fromstring
 
-from openpyxl import load_workbook
 from openpyxl.comments import Comment
 from openpyxl.styles import Font, PatternFill
 from openpyxl.styles.cell_style import StyleArray
@@ -19,6 +19,7 @@ from pydantic import ValidationError
 
 from .excel import PlanError, measure_sheet_name, shown
 from .model import TIMEZONE, DiscussionEntry, Issue, Meeting, Plan
+from .openpyxl_fixes import load_full, save_sharing_texts, stored_rows
 from .xlsx_parts import NS, shared_strings, sheet_paths
 
 GROUP = "Discussed in MYOP"
@@ -207,7 +208,7 @@ def _record_sheet(book, name: str):
 
 def _entries(sheet, width: int):
     """(row number, values) of every row that holds something."""
-    for number, row in enumerate(sheet.iter_rows(min_row=2, max_col=width, values_only=True), 2):
+    for number, row in stored_rows(sheet, max_col=width, min_row=2):
         if any(v is not None for v in row):
             yield number, row
 
@@ -266,8 +267,8 @@ def _measure_rows(sheet, plan: Plan) -> tuple[dict, dict]:
     needed = {t.row for m in plan.measures for t in m.targets}
     found: dict[int, tuple] = {}
     if positions and needed:
-        rows = sheet.iter_rows(min_row=2, max_row=max(needed), max_col=max(positions.values()) + 1, values_only=True)
-        for number, row in enumerate(rows, 2):
+        rows = stored_rows(sheet, max_col=max(positions.values()) + 1, max_row=max(needed), min_row=2)
+        for number, row in rows:
             if number in needed:
                 found[number] = tuple(row[positions[c]] if c in positions and positions[c] < len(row) else None
                                       for c in COLUMNS)
@@ -389,13 +390,23 @@ def _extent(sheet) -> tuple[int, int]:
 def _unmerge(sheet, last_row: int, last_column: int) -> None:
     """An Excel table cannot hold merged cells: dissolve those in its area. The value of a
     merged range stays in its first cell."""
-    for merged in list(sheet.merged_cells.ranges):
-        if merged.min_row <= last_row and merged.min_col <= last_column:
-            sheet.unmerge_cells(merged.coord)
+    dissolved = [m for m in sheet.merged_cells.ranges if m.min_row <= last_row and m.min_col <= last_column]
+    if not dissolved:
+        return
+    columns: dict[int, list[int]] = {}  # row -> columns of the cells that exist
+    for row, column in sheet._cells:
+        columns.setdefault(row, []).append(column)
+    rows = sorted(columns)
+    for merged in dissolved:
+        sheet.merged_cells.ranges.remove(merged)
+        for row in rows[bisect_left(rows, merged.min_row):bisect_right(rows, merged.max_row)]:
+            for column in columns[row]:
+                if merged.min_col <= column <= merged.max_col and (row, column) != (merged.min_row, merged.min_col):
+                    sheet._cells[row, column].value = None
 
 
 def export(data: bytes, plan: Plan) -> bytes:
-    book = load_workbook(io.BytesIO(data), data_only=False)
+    book = load_full(data)
     name = measure_sheet_name(book.sheetnames)
     sheet = book[name] if name else None
     if sheet is not None:
@@ -485,7 +496,6 @@ def export(data: bytes, plan: Plan) -> bytes:
          details(meeting_events.get(m.id, []), {'confirmed', 'proposal'}),
          details(meeting_events.get(m.id, []), {'comment'}),
          details(meeting_events.get(m.id, []), {'open'})] for m in plan.meetings))
-    output = io.BytesIO()
-    book.save(output)
+    output = save_sharing_texts(book)
     book.close()
-    return _keep_formula_values(data, output.getvalue())
+    return _keep_formula_values(data, output)

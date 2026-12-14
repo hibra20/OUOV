@@ -35,7 +35,9 @@ function restrict<T>(list: T[] | null, value: T): T[] | null {
 export function FilterRail({ meta, plan, elements, filter, planStart, ghost, onChange, onGhost, onPick, hidden, children, onCollapse }: Props) {
   const [query, setQuery] = useState('');
   const operators = useMemo(
-    () => [...new Set([...elements.values()].flatMap((e) => (e.operator ?? '').split(';').map((s) => s.trim())))]
+    // many elements share one text: each text is split once
+    () => [...new Set([...new Set([...elements.values()].map((e) => e.operator ?? ''))]
+      .flatMap((text) => text.split(';').map((s) => s.trim())))]
       .filter(Boolean).sort((a, b) => a.localeCompare(b, 'de')),
     [elements],
   );

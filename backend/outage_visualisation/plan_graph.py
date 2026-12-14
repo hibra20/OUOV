@@ -56,7 +56,7 @@ def combined(graph: dict, data: bytes, index: MapIndex, issues: list[Issue]) -> 
     def rows(table: dict, columns: dict):
         at = _positions(table["headers"], columns)
         for number, cells in table["rows"]:
-            yield number, cells, {key: cells[i].strip() for key, i in at.items()}
+            yield number, cells, {key: cells[i].strip() if i < len(cells) else "" for key, i in at.items()}
 
     def described(item: dict, table: dict, number: int, cells: list[str]) -> None:
         """The first row says what a node is; every row adds its messages."""

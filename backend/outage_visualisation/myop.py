@@ -62,6 +62,12 @@ def initialize(plan: Plan) -> None:
                 comment="Original project report"))
 
 
+def has_records(plan: Plan) -> bool:
+    """Whether the plan holds more than its import."""
+    return (bool(plan.meetings) or any(e.kind != "original" for e in plan.discussion_history)
+            or any(m.revision for m in plan.measures))
+
+
 def active_meeting(plan: Plan, identifier: str) -> Meeting:
     meeting = next((m for m in plan.meetings if m.id == identifier), None)
     if meeting is None or meeting.ended_at is not None:
@@ -158,19 +164,20 @@ def merge_existing(incoming: Plan, previous: Plan) -> None:
         if old.revision > m.revision:
             m.myop_start, m.myop_end = old.myop_start, old.myop_end
             m.myop_status, m.revision = old.myop_status, old.revision
-    recorded = {e.id for e in previous.discussion_history}
+    recorded = {e.id: e for e in previous.discussion_history}
     ended = {m.id: m for m in previous.meetings if m.ended_at is not None}
     for event in incoming.discussion_history:
-        if event.id not in recorded and event.meeting_id in ended:
+        # by content, not by id alone: the id of an entry that is not kept is free to reuse
+        old = recorded.get(event.id)
+        if old is not None and old != event and not old.kind == event.kind == "original":
+            raise ValueError(f"History entry {event.id} was changed. The existing entry is kept.")
+        if old is None and event.meeting_id in ended:
             raise ValueError(f"The file adds entries to a meeting that has ended "
                              f"(“{ended[event.meeting_id].title}”).")
     kept = [e for e in previous.discussion_history if e.fs_id in fs_ids or e.project_id in project_ids]
     known = {e.id: e for e in kept}
     for event in incoming.discussion_history:
-        old = known.get(event.id)
-        if old is not None and old != event and event.kind != 'original':
-            raise ValueError(f"History entry {event.id} was changed. The existing entry is kept.")
-        if old is None:
+        if event.id not in known:
             kept.append(event)
             known[event.id] = event
     incoming.discussion_history = kept
@@ -179,11 +186,11 @@ def merge_existing(incoming: Plan, previous: Plan) -> None:
     needed = {e.meeting_id for e in kept if e.meeting_id}
     meetings = {m.id: m for m in incoming.meetings}
     for old in previous.meetings:
-        if old.id not in needed and old.id in used:
-            continue
         found = meetings.get(old.id)
         if found and found.model_dump(exclude={'ended_at'}) != old.model_dump(exclude={'ended_at'}):
             raise ValueError(f"Conflicting meeting data for {old.title}.")
+        if found is None and old.id not in needed and old.id in used:
+            continue
         if found is None or old.ended_at is not None:
             meetings[old.id] = old.model_copy(deep=True)
     incoming.meetings = list(meetings.values())
@@ -212,7 +219,8 @@ def check_records(plan: Plan) -> None:
     confirmed = {(e.fs_id, e.revision, e.new_start, e.new_end)
                  for e in plan.discussion_history if e.kind == "confirmed"}
     for m in plan.measures:
-        if m.revision and (m.fs_id, m.revision, m.myop_start, m.myop_end) not in confirmed:
+        claimed = m.revision or m.myop_start or m.myop_end
+        if claimed and (m.fs_id, m.revision, m.myop_start, m.myop_end) not in confirmed:
             raise ValueError(f"MYOP revision {m.revision} of {m.id} is not backed by a confirmed "
                              "history entry with these dates.")
 
@@ -223,7 +231,7 @@ def differences(incoming: Plan, previous: Optional[Plan]) -> list[str]:
     before = previous if previous is not None else Plan(filename="", imported_at=incoming.imported_at)
     old = {m.fs_id: m for m in before.measures}
     continued = previous is not None and same_plan(incoming, previous)
-    if previous is not None and not continued and previous.meetings:
+    if previous is not None and not continued and has_records(previous):
         notes.append("The file does not belong to the loaded plan: its meetings and history are not taken "
                      "over (a copy remains in the history folder).")
     shown = lambda start, end: f"{start:%d.%m.%Y %H:%M} – {end:%d.%m.%Y %H:%M}" if start and end else "as reported"

@@ -168,7 +168,9 @@ class Workspace:
     def _archive_stored_plan(self) -> None:
         """Before the stored plan is overwritten or removed: keep it if it holds more than
         its import, that is meeting records, or content that could not be read."""
-        if self._plan_file.exists() and (self.plan is None or self.plan.meetings):
+        from .myop import has_records
+
+        if self._plan_file.exists() and (self.plan is None or has_records(self.plan)):
             name = self.plan.filename if self.plan else "plan.xlsx"
             self._archive("MYOP-" + name, self._plan_file.read_bytes())
 

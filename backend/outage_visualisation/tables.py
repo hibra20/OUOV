@@ -7,6 +7,7 @@ from datetime import date, datetime, time
 from typing import Any
 
 from .excel import PlanError, _open, measure_sheet_name
+from .openpyxl_fixes import stored_rows
 
 
 def _text(value: Any) -> str:
@@ -28,7 +29,7 @@ def _sheet(worksheet) -> dict:
     rows: list[tuple[int, list[str]]] = []
     header: list[str] = []
     width = 0
-    for number, values in enumerate(worksheet.iter_rows(values_only=True), 1):
+    for number, values in stored_rows(worksheet):
         cells = [_text(v) for v in values]
         while cells and not cells[-1].strip():
             cells.pop()
@@ -37,8 +38,9 @@ def _sheet(worksheet) -> dict:
             header = cells
         elif cells:
             rows.append((number, cells))
-    pad = lambda cells: cells + [""] * (width - len(cells))
-    return {"name": worksheet.title, "headers": pad(header), "rows": [[number, pad(cells)] for number, cells in rows]}
+    # rows end with their last text: one wide row must not widen all the others
+    return {"name": worksheet.title, "headers": header + [""] * (width - len(header)),
+            "rows": [[number, cells] for number, cells in rows]}
 
 
 def workbook_tables(data: bytes) -> list[dict]:

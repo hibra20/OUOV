@@ -7,16 +7,34 @@ import socket
 import sys
 import threading
 import time
+from pathlib import Path
 from typing import Callable, Optional
 
 import uvicorn
 
 from .api import create_app
 from .places import web_dir
-from .workspace import Workspace
+from .workspace import Workspace, _replace
 
 HOST = "127.0.0.1"  # local only; do not bind to a network address
-PORT = 47615  # kept if free, so that the browser finds its remembered settings again
+_PORTS = range(20000, 32768)  # below the ports the systems hand out on their own
+
+
+def usual_port(root: Path) -> int:
+    """The port of this installation: kept, so that the browser finds its remembered
+    settings again, and its own, so that nobody can wait for the program on a known one."""
+    stored = root / "port"
+    try:
+        port = int(stored.read_text(encoding="ascii"))
+    except (OSError, ValueError):
+        port = 0
+    if port not in _PORTS:
+        port = _PORTS.start + secrets.randbelow(len(_PORTS))
+        try:
+            _replace(stored, str(port).encode("ascii"))
+        except OSError:
+            pass  # a new one next time
+    return port
 
 
 def _bind(wanted: int, strict: bool = False) -> socket.socket:
@@ -38,9 +56,11 @@ def _bind(wanted: int, strict: bool = False) -> socket.socket:
 
 
 class Server:
-    def __init__(self, workspace: Workspace, port: int = PORT, key: bool = True,
+    def __init__(self, workspace: Workspace, port: Optional[int] = None, key: bool = True,
                  save: Optional[Callable[[str, bytes], bool]] = None, strict: bool = False) -> None:
         self.workspace = workspace
+        if port is None:
+            port = usual_port(workspace.root)
         self.socket = _bind(port, strict)
         self.port: int = self.socket.getsockname()[1]
         self.moved = bool(port) and self.port != port  # somebody else holds the usual port
@@ -48,7 +68,7 @@ class Server:
         self._app = create_app(workspace, web_dir(), key=self.key, port=self.port, save=save)
         self._server = uvicorn.Server(uvicorn.Config(
             self._app, loop="asyncio", http="h11", ws="none", lifespan="off", access_log=False,
-            log_level="warning", log_config=None, server_header=False))
+            log_level="warning", log_config=None, server_header=False, proxy_headers=False))
 
     @property
     def address(self) -> str:

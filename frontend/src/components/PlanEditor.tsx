@@ -93,7 +93,7 @@ function Editor({ view, draft: kept, onDraft, onSaved, onRow, show }: Props & { 
         return;
       }
       const cells = { ...draft.cells };
-      if (value === original.get(sheet)!.get(row)![1][n]) delete cells[cellKey(sheet, row, key)];
+      if (value === (original.get(sheet)!.get(row)![1][n] ?? '')) delete cells[cellKey(sheet, row, key)];
       else cells[cellKey(sheet, row, key)] = { sheet, row, key, value };
       onDraft({ ...draft, cells });
     },

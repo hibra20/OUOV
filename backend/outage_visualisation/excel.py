@@ -12,6 +12,7 @@ import io
 import re
 import zipfile
 from datetime import date, datetime, time
+from itertools import chain
 from typing import Any, Iterable, Iterator, Optional
 
 from openpyxl import Workbook, load_workbook
@@ -22,6 +23,7 @@ from openpyxl.worksheet.datavalidation import DataValidation
 
 from .model import (MEASURE_STATUSES, PROJECT_PALETTE, PROJECT_STATUSES, TIMEZONE, Issue, Measure, Plan,
                     Project, Target)
+from .openpyxl_fixes import save_sharing_texts, stored_rows
 from .svg_map import MapIndex
 
 # column key: (header written to the template, other accepted headers); see ``spellings``
@@ -121,8 +123,10 @@ class _Sheet:
         self.name, self.issues = worksheet.title, issues
         self.columns = columns
         self.titles = {k: names[0] for k, names in columns.items()}
-        rows = worksheet.iter_rows(values_only=True)
-        header = next(rows, ()) or ()
+        rows = stored_rows(worksheet, worksheet.max_column, worksheet.max_row)
+        number, header = next(rows, (1, ()))
+        if number != 1:  # nothing in row 1: what was read belongs to the rows below
+            rows, header = chain([(number, header)], rows), ()
         self.header = header
         positions = {_key(cell): i for i, cell in enumerate(header) if cell is not None}
         self.positions = {}
@@ -133,10 +137,10 @@ class _Sheet:
                 self.titles[key] = str(header[found]).strip()  # as the file calls it
         self.rows = []
         self.values: dict[int, dict] = {}
-        self.first: list[tuple] = []  # to point out headers that stand further down
-        for number, row in enumerate(rows, start=2):
+        self.first: list[tuple[int, tuple]] = []  # to point out headers that stand further down
+        for number, row in rows:
             if number <= _HEADER_SEARCH:
-                self.first.append(row)
+                self.first.append((number, row))
             values = {k: row[i] if i < len(row) else None for k, i in self.positions.items()}
             if any(_clean(v) for v in values.values()):
                 self.rows.append((number, values))
@@ -153,7 +157,7 @@ class _Sheet:
         expected = "; ".join(self.columns[k][0] + (f" (also {', '.join(self.columns[k][1:])})"
                                                    if len(self.columns[k]) > 1 else "") for k in keys)
         wanted = {_key(n) for names in self.columns.values() for n in names}
-        elsewhere = next((number for number, row in enumerate(self.first, start=2)
+        elsewhere = next((number for number, row in self.first
                           if sum(_key(c) in wanted for c in row if c is not None) >= 2), None)
         fix = (f"The column headings appear to be in row {elsewhere}. Delete the rows above so that "
                "they are in row 1." if elsewhere else
@@ -679,6 +683,4 @@ def write_workbook(index: MapIndex, measures: Iterable[Measure] = (), projects: 
         if circuits:
             _choice(worksheet, f"Equipment!$A$2:$A${circuits + 1}", circuit_column)
         _choice(worksheet, everything, equipment_column)
-    out = io.BytesIO()
-    book.save(out)
-    return out.getvalue()
+    return save_sharing_texts(book)

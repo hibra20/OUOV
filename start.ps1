@@ -30,7 +30,7 @@ function Find-Python {
                 $folder = if (Test-Path $key) { (Get-Item $key).GetValue('') }
                 if ($folder) { $candidates += , @(Join-Path $folder 'python.exe') }
             }
-            foreach ($base in "$env:LOCALAPPDATA\Programs\Python", $env:ProgramFiles, "$env:SystemDrive\") {
+            foreach ($base in "$env:LOCALAPPDATA\Programs\Python", $env:ProgramFiles) {
                 $candidates += , @("$base\Python$short\python.exe")
             }
         }

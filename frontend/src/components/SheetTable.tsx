@@ -210,7 +210,8 @@ export function SheetTable({ sheets, issues, onRow, show, edit }: {
                         : named(number)}
                     </> : number}
                   </span>
-                  {cells.map((cell, column) => {
+                  {sheet.headers.map((_, column) => {
+                    const cell = cells[column] ?? ''; // a row ends with its last text
                     const active = typing?.sheet === sheet.name && typing.row === number && typing.column === column;
                     const locked = edit?.locked(sheet.name, number, column);
                     return (

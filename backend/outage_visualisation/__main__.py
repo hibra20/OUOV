@@ -19,7 +19,7 @@ from .demo import demo_map, demo_plan
 from .figma_tree import check, restructure
 from .offline import forbid_network
 from .places import NAME, data_dir
-from .server import PORT, Server
+from .server import Server
 from .svg_map import MapError, load_map
 from .svg_structure import warnings
 from .workspace import Workspace
@@ -33,7 +33,7 @@ def _arguments(argv: list[str] | None) -> argparse.Namespace:
     how = parser.add_mutually_exclusive_group()
     how.add_argument("--browser", action="store_true", help="open in the default browser")
     how.add_argument("--window", action="store_true", help="open in an own window")
-    parser.add_argument("--port", type=int, default=PORT)
+    parser.add_argument("--port", type=int, help="default: one chosen for this installation")
     parser.add_argument("--workspace", type=Path, help="where loaded files are kept")
     parser.add_argument("--map", type=Path, help="load this SVG map at start")
     parser.add_argument("--examples", type=Path, help="write example map and workbook into this folder and exit")

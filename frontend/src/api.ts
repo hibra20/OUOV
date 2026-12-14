@@ -75,6 +75,18 @@ async function optional<T>(path: string): Promise<T | null> {
   }
 }
 
+/** As the program sends it: a long text that many elements share is there once. */
+type SentMap = MapData & { texts?: string[]; elements: (MapData['elements'][number] & { operator_ref?: number })[] };
+
+/** Every element gets its text back; they all refer to the same string. */
+function withTexts(map: MapData): MapData {
+  const { texts, elements } = map as SentMap;
+  for (const element of elements) {
+    if (element.operator_ref !== undefined) element.operator = texts![element.operator_ref];
+  }
+  return map;
+}
+
 function upload<T>(path: string, file: File): Promise<T> {
   const body = new FormData();
   body.append('file', file);
@@ -86,7 +98,8 @@ export const api = {
     const body = new FormData(); body.append('file', file);
     return request<ImportReport>(`/imports/validate/${kind}`, { method: 'POST', body, signal });
   },
-  applyImport: (id: string) => request<{ kind: 'map' | 'plan'; map: MapData; plan: Plan | null }>(`/imports/${id}/apply`, { method: 'POST' }),
+  applyImport: (id: string) => request<{ kind: 'map' | 'plan'; map: MapData; plan: Plan | null }>(`/imports/${id}/apply`, { method: 'POST' })
+    .then((result) => ({ ...result, map: withTexts(result.map) })),
   discardImport: (id: string) => request<void>(`/imports/${id}`, { method: 'DELETE' }),
   exportPlan: () => send('/plan.xlsx').then((r) => r.blob()),
   startMeeting: (meeting: Omit<Meeting, 'id' | 'ended_at'>) => request<Plan>('/myop/meetings', {
@@ -110,9 +123,9 @@ export const api = {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(changes),
   }),
   meta: () => request<Meta>('/meta'),
-  map: () => optional<MapData>('/map'),
+  map: () => optional<MapData>('/map').then((map) => map && withTexts(map)),
   plan: () => request<Plan | null>('/plan'),
-  uploadMap: (file: File) => upload<MapData>('/map', file),
+  uploadMap: (file: File) => upload<MapData>('/map', file).then(withTexts),
   uploadPlan: (file: File) => upload<Plan>('/plan', file),
   closePlan: () => request<void>('/plan', { method: 'DELETE' }),
   resetWorkspace: async () => {
@@ -125,7 +138,7 @@ export const api = {
       throw error;
     }
   },
-  demo: () => request<MapData>('/demo', { method: 'POST' }),
+  demo: () => request<MapData>('/demo', { method: 'POST' }).then(withTexts),
   template: () => send('/template.xlsx').then((response) => response.blob()),
   save: (name: string, content: Blob) =>
     request<{ saved: boolean }>(`/save?name=${encodeURIComponent(name)}`, { method: 'POST', body: content }),

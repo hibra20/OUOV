@@ -107,6 +107,9 @@ class _Problems:
             raise MapError(summary, self.found)
 
 
+_LONG_TEXT = 200  # longer ones are not copied into other names, and are sent to the interface once
+
+
 class Element(BaseModel):
     """One piece of equipment of a map."""
 
@@ -432,12 +435,18 @@ def _connect(elements: dict[str, Element], ends: dict[str, list[str]]) -> None:
             element.voltage = element.voltage or owner.voltage
             element.operator = element.operator or owner.operator
 
+    def within(element: Element) -> str:
+        """What stands for an element within the names of others. Many names contain the
+        same one, so a very long text stays with its own element."""
+        return next((t for t in (element.name, element.code, element.id) if 0 < len(t) <= _LONG_TEXT),
+                    "(long name)")
+
     def station_names(ids: list[str]) -> str:
-        return ", ".join(elements[i].name or elements[i].code for i in ids if i in elements)
+        return ", ".join(within(elements[i]) for i in ids if i in elements)
 
     for element in elements.values():
         circuit = elements.get(element.circuit or "")
-        of_circuit = (circuit.name or circuit.code) if circuit else ""
+        of_circuit = within(circuit) if circuit else ""
         if element.type == "BEIN":
             number = element.code.rsplit("_B", 1)[-1]
             toward = station_names(element.stations)

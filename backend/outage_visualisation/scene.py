@@ -14,6 +14,7 @@ All planning rules live here. The browser only draws the result.
 from __future__ import annotations
 
 from datetime import date, datetime, time
+from functools import lru_cache
 from heapq import heappop, heappush
 from itertools import combinations
 from typing import Literal, Optional
@@ -90,6 +91,12 @@ def _selected(measure: Measure, view: ViewFilter) -> bool:
             and (view.projects is None or measure.project_id in view.projects))
 
 
+@lru_cache(maxsize=1024)
+def _names(operators: str) -> frozenset[str]:
+    """Many elements share one text: it is split once."""
+    return frozenset(name.strip() for name in operators.split(";"))
+
+
 class _Scope:
     """The equipment restrictions of a view."""
 
@@ -99,8 +106,7 @@ class _Scope:
     def allows(self, element_id: str, tso: Optional[str] = None) -> bool:
         element = self.index.elements[element_id]
         if self.view.operators is not None:
-            names = {n.strip() for n in (tso or element.operator or "").split(";")}
-            return bool(names & set(self.view.operators))
+            return not _names(tso or element.operator or "").isdisjoint(self.view.operators)
         return True
 
 
@@ -300,10 +306,21 @@ def _network_hints(index: MapIndex, in_view) -> list[Hint]:
             parallel.setdefault((circuit.voltage, *circuit.stations), []).append(circuit.id)
     for key, members in sorted(parallel.items(), key=lambda item: item[1]):
         out = [c for c in members if c in outages]
+        ends = " – ".join(index.elements[s].name for s in key[1:])
+        if len(out) > _ONE_BY_ONE:  # as for overlaps: one hint instead of one per pair
+            entries = sorted(((*_span(m), c, m.id) for c in out for m, _ in outages[c]), key=lambda e: e[0])
+            for chain in _chains(entries):
+                together = sorted({e[2] for e in chain})
+                if len(together) > 1:
+                    hints.append(Hint(
+                        kind="parallel_circuits", element_ids=together, measure_ids=sorted({e[3] for e in chain}),
+                        message=f"{len(together)} parallel circuits {ends} ({key[0]} kV) out of service at "
+                                f"overlapping times between {chain[0][0]:%d.%m.%Y} and "
+                                f"{max(e[1] for e in chain):%d.%m.%Y}"))
+            continue
         for a, b in combinations(out, 2):
             both = _simultaneous([[m for m, _ in outages[a]], [m for m, _ in outages[b]]])
             if both:
-                ends = " – ".join(index.elements[s].name for s in key[1:])
                 hints.append(Hint(kind="parallel_circuits", element_ids=[a, b],
                                   measure_ids=sorted({m.id for m in both}),
                                   message=f"Parallel circuits {ends} ({key[0]} kV) out of service at the same time: "

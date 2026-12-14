@@ -36,9 +36,16 @@ export const EVERYTHING: Visibility = {
 
 export const NO_OPERATOR = "not specified";
 
+const split = new Map<string, string[]>(); // many elements share one text
+
 export function operatorsOf(element: Equipment): string[] {
-  const found = (element.operator ?? '').split(';').map((s) => s.trim()).filter(Boolean);
-  return found.length ? found : [NO_OPERATOR];
+  const text = element.operator ?? '';
+  let found = split.get(text);
+  if (!found) {
+    const names = text.split(';').map((s) => s.trim()).filter(Boolean);
+    split.set(text, found = names.length ? names : [NO_OPERATOR]);
+  }
+  return found;
 }
 
 /** Per station: its busbars and transformers, and the level category it belongs to. */

@@ -24,6 +24,7 @@ class Node:
     line: int
     parent: Optional["Node"] = None
     children: list["Node"] = field(default_factory=list)
+    equipped: Optional[bool] = field(default=None, repr=False)  # see figma_tree._holds_equipment
 
     def walk(self) -> Iterator["Node"]:
         """This node and everything below it, in the order of the file."""

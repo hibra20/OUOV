@@ -51,7 +51,7 @@ To try it: **Load example** (an entirely fictional network) or the files in `exa
 
 ```sh
 ./start.sh                      # sets up and opens the browser
-./start.sh --port 8100          # another port (default: 47615, otherwise a free one)
+./start.sh --port 8100          # another port (default: one chosen per installation)
 ./start.sh --map map.svg        # load a map right at the start
 ./start.sh --workspace folder   # keep the loaded files elsewhere
 ./start.sh --no-browser         # only print the address

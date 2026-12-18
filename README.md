@@ -149,6 +149,8 @@ simulation. In the measures view:
 The status and project filters act on this state. If "Decommissioning" is unticked under "Highlight", only the ABN
 mark goes; the grey stays.
 
+Project highlighting is off by default. Tick "Project" under "Highlight" to show project colours on the map.
+
 ### Adjusting the areas
 
 - The grey handles between the areas can be dragged: filter, details, timeline, the name column in the timeline and

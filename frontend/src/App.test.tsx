@@ -3,7 +3,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from './api';
 import { App } from './App';
-import type { MapData, Meta } from './types';
+import type { MapData, Meta, Plan } from './types';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const meta = { statuses: ['Confirmed'], colours: {}, window: false } as unknown as Meta;
@@ -22,15 +22,37 @@ beforeEach(() => {
 });
 afterEach(() => { act(() => root.unmount()); host.remove(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
-async function start(over: { problem?: string; loaded?: boolean }) {
+async function start(over: { problem?: string; loaded?: boolean; plan?: Plan }) {
   vi.spyOn(api, 'meta').mockResolvedValue({ ...meta, problem: over.problem ?? null });
   vi.spyOn(api, 'map').mockResolvedValue(over.loaded ? map : null);
-  vi.spyOn(api, 'plan').mockResolvedValue(null);
+  vi.spyOn(api, 'plan').mockResolvedValue(over.plan ?? null);
   await act(async () => root.render(<App />));
 }
 const button = (text: string) => [...host.querySelectorAll('button')].find((b) => b.textContent!.trim() === text);
 
 describe('start page', () => {
+  it('starts with project highlighting off and lets the user enable it', async () => {
+    const scene = vi.spyOn(api, 'scene').mockResolvedValue({
+      highlights: [], hidden: [], absent: [], active: [], active_projects: [], hints: [],
+    });
+    await start({ loaded: true, plan: {
+      filename: 'plan.xlsx', imported_at: '2027-01-01', measures: [], issues: [],
+      projects: [{ id: 'P1', name: 'Expansion', color: '#7C3AED', status: 'Approved',
+        start: null, end: null, element_ids: [] }],
+    } });
+    await act(async () => button('Open planning view ↗')!.click());
+    const checks = [...host.querySelectorAll<HTMLInputElement>('.rail input[type=checkbox]')];
+    const project = checks.find((input) => input.closest('label')!.textContent!.startsWith('Project'))!;
+    expect(project.checked).toBe(false);
+    expect(scene.mock.lastCall![0].kinds).toEqual(['FS', 'ABN', 'IBN']);
+    await act(async () => project.click());
+    expect(project.checked).toBe(true);
+    expect(scene.mock.lastCall![0].kinds).toEqual(['FS', 'ABN', 'IBN', 'PROJECT']);
+    await act(async () => project.click());
+    expect(project.checked).toBe(false);
+    expect(scene.mock.lastCall![0].kinds).toEqual(['FS', 'ABN', 'IBN']);
+  });
+
   it('says why stored data is missing', async () => {
     await start({ problem: "The saved plan could not be loaded: broken" });
     expect(host.querySelector('[role=alert]')!.textContent).toContain("The saved plan could not be loaded");

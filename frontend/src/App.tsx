@@ -36,7 +36,7 @@ import { MyopDialog } from './components/Myop';
 
 const NO_FILTER: ViewFilter = {
   planning_state: 'myop',
-  start: null, end: null, mode: 'massnahmen', kinds: ['FS', 'ABN', 'IBN', 'PROJECT'],
+  start: null, end: null, mode: 'massnahmen', kinds: ['FS', 'ABN', 'IBN'],
   statuses: [], projects: null, operators: null,
 };
 const INACTIVE = ['Postponed', 'Rejected', 'Cancelled'];

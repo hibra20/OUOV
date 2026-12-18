@@ -32,7 +32,7 @@ class ViewFilter(BaseModel):
     start: Optional[date] = None  # first day of the window
     end: Optional[date] = None  # last day, inclusive
     mode: Literal["massnahmen", "netzstand"] = "massnahmen"
-    kinds: list[Kind] = Field(default_factory=lambda: list(RING_ORDER))
+    kinds: list[Kind] = Field(default_factory=lambda: ["FS", "ABN", "IBN"])
     statuses: list[str] = Field(default_factory=lambda: [s for s in MEASURE_STATUSES if s not in INACTIVE_STATUSES])
     projects: Optional[list[str]] = None  # None: no restriction
     operators: Optional[list[str]] = None

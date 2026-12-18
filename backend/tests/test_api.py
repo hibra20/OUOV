@@ -32,6 +32,12 @@ def test_load_map_and_plan_and_compute_a_view(client):
     scene = client.post("/api/scene", json={"start": "2027-04-06", "end": "2027-04-06"}, headers=CLIENT).json()
     codes = {e["id"]: e["code"] for e in loaded["elements"]}
     assert codes[scene["highlights"][0]["element_id"]].startswith(("SK-", "TR-", "UA-"))
+    assert scene["active_projects"] == []
+    assert all(ring["kind"] != "PROJECT" for highlight in scene["highlights"] for ring in highlight["rings"])
+    with_projects = client.post("/api/scene", json={"start": "2027-07-01", "end": "2027-07-01",
+                                "kinds": ["FS", "ABN", "IBN", "PROJECT"]}, headers=CLIENT).json()
+    assert with_projects["active_projects"]
+    assert any(ring["kind"] == "PROJECT" for highlight in with_projects["highlights"] for ring in highlight["rings"])
     assert client.get("/api/template.xlsx").content[:2] == b"PK"
     assert client.post("/api/scene", json={"start": "2027-04-06", "end": "2027-04-01"}, headers=CLIENT).status_code == 422
 

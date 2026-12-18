@@ -56,7 +56,7 @@ def test_without_a_window_everything_is_in_view_except_postponed(index, plan):
 
 
 def test_rings_are_ordered_from_the_inside_out_and_projects_keep_their_colour(index, plan):
-    scene = compute(index, plan, view(date(2027, 7, 1), date(2027, 7, 1)))
+    scene = compute(index, plan, view(date(2027, 7, 1), date(2027, 7, 1), kinds=["FS", "ABN", "IBN", "PROJECT"]))
     found = {h.element_id: h.rings for h in scene.highlights}
     assert [r.kind for r in found["SK-380-DEMO0004"]] == ["IBN", "PROJECT"]
     assert found["UA-DEMO0001"][0].color == "#4338CA"  # a project without any measure
@@ -64,7 +64,7 @@ def test_rings_are_ordered_from_the_inside_out_and_projects_keep_their_colour(in
 
 def test_filters_restrict_kind_project_and_operator(index, plan):
     assert rings(compute(index, plan, view(kinds=["IBN"]))) == {"SK-380-DEMO0004": ["IBN"]}
-    only = compute(index, plan, view(projects=["P-DISMANTLING"]))
+    only = compute(index, plan, view(projects=["P-DISMANTLING"], kinds=["FS", "ABN", "IBN", "PROJECT"]))
     assert ids(plan, only) == ["ABN-2027-001"] and only.active_projects == ["P-DISMANTLING"]
     assert compute(index, plan, view(operators=["Andere"])).highlights == []
 
@@ -132,7 +132,7 @@ def test_an_abn_stays_highlighted_in_every_later_window(index, plan):
         scene = compute(index, plan, view(day, day, **extra))
         return {h.element_id: [(r.kind, r.sources) for r in h.rings] for h in scene.highlights}
 
-    assert [kind for kind, _ in marked(date(2027, 5, 31))["SK-220-DEMO0003"]] == ["PROJECT"]
+    assert "SK-220-DEMO0003" not in marked(date(2027, 5, 31))
     on_the_day = marked(date(2027, 6, 1))["SK-220-DEMO0003"]
     assert ("ABN", ["ABN-2027-001"]) in on_the_day
     years_later = compute(index, plan, view(date(2035, 1, 1), date(2035, 1, 31)))

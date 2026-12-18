@@ -1,0 +1,72 @@
+{
+  "dataset": "PyPSA-Eur v0.7",
+  "synthetic_measures": 5000,
+  "equipment": 33073,
+  "environment": {
+    "platform": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+    "python": "3.14.5",
+    "logical_cpus": 10
+  },
+  "method": "FastAPI TestClient; production parsing, scene, validation and serialization; no TCP/network transfer; 100 samples by default; 10 concurrent monthly requests.",
+  "metrics": {
+    "map_validation_ms": 2294.885,
+    "map_apply_ms": 1277.029,
+    "plan_validation_ms": 5218.43,
+    "plan_apply_ms": 5225.485,
+    "month_scene_size": {
+      "bytes": 94307,
+      "active_measures": 429,
+      "highlighted_equipment": 429,
+      "notices": 2
+    },
+    "scene_month": {
+      "samples": 100,
+      "p50_ms": 33.907,
+      "p95_ms": 71.146,
+      "p99_ms": 73.343,
+      "min_ms": 32.162,
+      "max_ms": 73.444
+    },
+    "all_scene_size": {
+      "bytes": 698937,
+      "active_measures": 5000,
+      "highlighted_equipment": 5000,
+      "notices": 27
+    },
+    "scene_all": {
+      "samples": 100,
+      "p50_ms": 68.597,
+      "p95_ms": 109.691,
+      "p99_ms": 111.072,
+      "min_ms": 65.82,
+      "max_ms": 112.751
+    },
+    "network_state_scene_size": {
+      "bytes": 107839,
+      "active_measures": 557,
+      "highlighted_equipment": 536,
+      "notices": 1
+    },
+    "scene_network_state": {
+      "samples": 100,
+      "p50_ms": 39.561,
+      "p95_ms": 76.15,
+      "p99_ms": 77.345,
+      "min_ms": 37.455,
+      "max_ms": 78.029
+    },
+    "scene_month_concurrency_10": {
+      "samples": 100,
+      "p50_ms": 416.45,
+      "p95_ms": 508.249,
+      "p99_ms": 603.538,
+      "min_ms": 237.315,
+      "max_ms": 607.589
+    },
+    "full_plan_notices_cold_ms": 57.268,
+    "full_plan_notices_cached_ms": 1.212,
+    "map_payload_ms": 424.91,
+    "map_payload_bytes": 43317732
+  },
+  "process_peak_rss_bytes": 654114816
+}

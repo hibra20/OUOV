@@ -9,8 +9,9 @@ map. The plan comes from an Excel file.
 authorisation. The hints are derived from the drawing and do not replace a network calculation.
 
 This guide covers setup, file validation, navigation, planning, review and export. The interface is in English;
-dates are displayed as DD.MM.YYYY. Every screenshot uses the bundled fictional network with example planning changes.
-No real network or personal data is shown. Click an image to inspect it at full size.
+dates are displayed as DD.MM.YYYY. The walkthrough screenshots use the bundled fictional network with example
+planning changes. The large-network performance example uses public PyPSA-Eur / OpenStreetMap data and synthetic
+outages. Click an image to inspect it at full size.
 
 | Get started | Work with a plan | Review and exchange |
 |---|---|---|
@@ -264,6 +265,35 @@ data changes. Long plan and graph lists reveal further rows as they are scrolled
 Actual speed depends on SVG geometry, file size, browser and hardware. There is no guarantee of a particular frame
 rate for an arbitrary ENTSO-E drawing. For dense regions, combine a saved regional view, voltage filters, the overview
 and surroundings focus.
+
+### Measured European network example
+
+A reproducible performance fixture converts the public **PyPSA-Eur v0.7** network: **6,863 buses, 10,146 connections,
+808,922 geometry points** and **33,073 selectable display objects**, with 5,000 synthetic planning measures. The
+object count includes separate station/busbar and circuit/section groups; it is not a count of physical assets.
+
+On an Apple M5, the production browser test measured a median hover frame interval of **8.3 ms**, but **83.3 ms**
+while panning or zooming with labels and the overview visible. Large SVG repainting remains a performance limitation.
+Hiding names and the overview reduced the median pan interval to **25 ms** in the same run. Frame intervals are
+scheduling measurements, not guaranteed displayed FPS.
+
+![Public European network loaded with 5,000 synthetic planning measures](docs/screenshots/17-performance-europe.jpg)
+
+Network data: Xiong, Fioriti, Neumann, Riepin and Brown,
+[PyPSA-Eur v0.7](https://zenodo.org/records/18619025), © OpenStreetMap contributors, ODbL 1.0.
+The outage dates are test data. This is a geographic performance fixture, not an operational network model.
+
+See [the measurement report](docs/PERFORMANCE.md) for timings, hardware, limitations, raw results and reproduction
+commands. Generate the example SVG and Excel file with:
+
+```sh
+.venv/bin/python tools/prepare_performance_grid.py --download
+```
+
+The files appear in `data/exports/performance-europe/`. Load `europe-pypsa-v0.7.svg`, followed by
+`europe-synthetic-plan.xlsx`, through the normal import workflow. Keep every voltage level enabled: the existing
+visibility categories do not distinguish every voltage present in this public dataset. Downloaded and generated
+network files stay outside Git.
 
 ## Comparing plan states
 

@@ -21,7 +21,8 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from . import __version__, plan_edit, plan_graph
 from .demo import demo_map, demo_plan
-from .excel import PlanError, write_workbook
+from .excel import PlanError, read_plan, write_workbook
+from .comparison import compare
 from .model import COLOURS, MEASURE_STATUSES, Plan
 from .scene import Scene, ViewFilter, compute
 from .security import Guard
@@ -166,6 +167,53 @@ def create_app(workspace: Workspace, frontend: Optional[Path] = None, key: Optio
     @api.get("/plan")
     def get_plan() -> Optional[Plan]:
         return workspace.plan
+
+    @api.get("/plan/versions")
+    def plan_versions() -> list[dict]:
+        history = workspace.root / "history"
+        return [{"id": p.name, "name": p.name, "saved_at": datetime.fromtimestamp(p.stat().st_mtime, TIMEZONE).isoformat(),
+                 "bytes": p.stat().st_size} for p in sorted(history.iterdir(), reverse=True)
+                if p.suffix.lower() == '.xlsx' and p.is_file() and not p.is_symlink()]
+
+    notice_cache: dict[tuple[int, str], dict] = {}
+
+    @api.get("/plan/notices")
+    def plan_notices(planning_state: Literal['original', 'myop'] = 'myop') -> dict:
+        with workspace.lock:
+            if workspace.index is None or workspace.plan is None:
+                raise HTTPException(409, "Load a map and plan before reviewing notices.")
+            key = (workspace.version, planning_state)
+            if key in notice_cache:
+                return notice_cache[key]
+            if any(version != workspace.version for version, _ in notice_cache):
+                notice_cache.clear()
+            result = compute(workspace.index, workspace.plan, ViewFilter(planning_state=planning_state))
+            answer = {"hints": [h.model_dump() for h in result.hints], "version": workspace.version}
+            notice_cache[key] = answer
+            return answer
+
+    def compare_file(data: bytes, filename: str, planning_state: str) -> dict:
+        with workspace.lock:
+            if workspace.index is None or workspace.plan is None:
+                raise HTTPException(409, "Load a map and plan before comparing versions.")
+            try:
+                previous = read_plan(data, filename, workspace.index)
+                return {**compare(previous, workspace.plan, planning_state == "myop"), "version": workspace.version}
+            except PlanError as error:
+                raise HTTPException(422, str(error)) from error
+
+    @api.post("/plan/compare", dependencies=[Depends(_client)])
+    async def compare_upload(file: UploadFile = File(...), planning_state: Literal['original', 'myop'] = 'myop') -> dict:
+        name, data = _named(file, '.xlsx'), await file.read()
+        return await run_in_threadpool(compare_file, data, name, planning_state)
+
+    @api.get("/plan/versions/{identifier}/compare")
+    def compare_version(identifier: str, planning_state: Literal['original', 'myop'] = 'myop') -> dict:
+        history = (workspace.root / 'history').resolve()
+        source = history / identifier
+        if source.is_symlink() or source.resolve().parent != history or source.suffix.lower() != '.xlsx' or not source.is_file():
+            raise HTTPException(404, "This archived plan is unavailable.")
+        return compare_file(source.read_bytes(), identifier, planning_state)
 
     @api.post("/plan", dependencies=[Depends(_client)])
     async def put_plan(file: UploadFile = File(...)) -> Plan:

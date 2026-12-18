@@ -8,6 +8,18 @@ map. The plan comes from an Excel file.
 **A planning picture only.** A planned outage is not a confirmed switching state and not a switching
 authorisation. The hints are derived from the drawing and do not replace a network calculation.
 
+This guide covers setup, file validation, navigation, planning, review and export. The interface is in English;
+dates are displayed as DD.MM.YYYY. Every screenshot uses the bundled fictional network with example planning changes.
+No real network or personal data is shown. Click an image to inspect it at full size.
+
+| Get started | Work with a plan | Review and exchange |
+|---|---|---|
+| [Starting](#starting) | [Map, filters and timeline](#using-it) | [Compare plan states](#comparing-plan-states) |
+| [Import workflow](#workflow) | [Large networks and saved views](#working-with-large-networks) | [Review notices](#reviewing-notices) |
+| [File validation](#when-a-file-does-not-match) | [Table and network graph](#plan-as-a-table-and-network-graph) | [Review before export](#review-before-export) |
+| [Excel format](#excel-format) | [MYOP meetings and history](#myop-meeting-mode) | [Security and limits](#security-and-limits) |
+| [SVG format](#map-format-gridplanner-svg1) | [Keyboard controls](#keyboard-controls) | [Development and tests](#developing-and-checking) |
+
 ## Starting
 
 Every release contains three kinds of files.
@@ -113,6 +125,13 @@ Returning through the GridHorizon logo (after confirmation), on the other hand, 
 starts again at step 1 with a new file selection. The last state, including the MYOP documentation,
 is archived under `history/` first. The active files then stay empty, even after a restart.
 
+![Preparation overview after validating the SVG and Excel files](docs/screenshots/01-start.jpg)
+
+The validation dialog lists the checks before anything replaces the active files. **Cancel** retains the current
+state; the import button applies the checked file.
+
+![SVG validation with equipment count, checks and explicit import action](docs/screenshots/02-validation.jpg)
+
 ## Using it
 
 At the first start a short introduction leads through the interface. It can be skipped at every step
@@ -129,8 +148,20 @@ example network.
 | Map | drag to pan, mouse wheel to zoom, click to select a piece of equipment |
 | Details | data on the selection, list of measures, hints, import messages |
 
+![Map, Gantt, filters, details and the network overview](docs/screenshots/03-planning.jpg)
+
 Dates are written as DD.MM.YYYY. After the import the timeline shows 30 days: from today if the plan is running,
 otherwise from the first measure.
+
+On dense maps, hold the pointer briefly over equipment to see its name and a blue outline. Small hand movements
+keep the current hover target stable. Clicking overlapping or closely spaced equipment opens a selection list;
+point at an entry to preview it, then click to select. Arrow keys move through the entries; Esc closes the list.
+Hover is suspended while panning or zooming.
+
+The date simulation has independent **Step** and **Speed** choices. **Pause** preserves the current date;
+**Continue** resumes; **Stop** returns to the selected date range. Changing the range or loading another file stops it.
+
+![Paused date simulation with step, speed and the timeline playhead](docs/screenshots/15-date-simulation.jpg)
 
 In the measures view, decommissionings (ABN) get a heavy dotted outline in the ABN colour and a red × on a white
 background on the equipment concerned. The mark can be selected like the equipment itself; pointing at it shows the
@@ -151,6 +182,8 @@ mark goes; the grey stays.
 
 Project highlighting is off by default. Tick "Project" under "Highlight" to show project colours on the map.
 
+![Network state removes equipment that is not in operation on the reference date](docs/screenshots/16-network-state.jpg)
+
 ### Adjusting the areas
 
 - The grey handles between the areas can be dragged: filter, details, timeline, the name column in the timeline and
@@ -164,6 +197,166 @@ Project highlighting is off by default. Tick "Project" under "Highlight" to show
 - Sizes and states are kept in the data folder and are there again at the next start.
 
 Hiding affects the picture only. Lists and hints stay complete.
+
+## Working with large networks
+
+### Saved views
+
+1. Choose the date range, schedule (**Reported** or **Discussed in MYOP**), planning mode and filters.
+2. Pan and zoom to the region you need.
+3. Open **Saved views** in the filter rail, enter a name and choose **Save view**.
+4. Click the saved name to restore the position and settings. Enter the same name to **Update view**, or use **×**
+   beside it to delete that view.
+
+A view contains the map rectangle, dates, highlight types, measure statuses, project and operator restrictions,
+equipment visibility, names, manually hidden groups and the faded-equipment option. It does not contain a copy of
+the plan, a running simulation, comparison results or review marks. Restoring a saved view ends surroundings focus.
+The map drawing identifies which views belong to it: views for another drawing are kept but are not offered for the
+current network. A modified SVG can therefore have its own set of views.
+
+Views are kept in the local view settings across restarts. They remain personal to this workspace and are not written
+into the Excel workbook. If the program cannot save settings, the browser retains them for the current address.
+
+![A named working view stored in the filter rail](docs/screenshots/04-saved-views.jpg)
+
+### Network overview
+
+The small overview at the bottom right always shows the original network drawing. Its blue rectangle marks the
+current map viewport. Click a location or drag in the overview to move there while retaining the current zoom.
+With the overview focused, arrow keys move the viewport by a tenth of its width or height; **Home** fits the complete
+network. **Hide overview** collapses it; **Overview** opens it again.
+
+The overview is for orientation: it does not duplicate the active plan highlights or display filters. Its image is
+loaded once per drawing while open; navigation updates only the rectangle. It shrinks when the map area is short.
+
+### Surroundings of the selection
+
+Select equipment on the map or through **Search equipment**, then choose **1 connection** or **2 connections** under
+**Surroundings** above the map. The map centres on the selected area; other equipment stays visible but faded.
+Choose **Whole network** to remove the fading. Use **Fit whole map** to restore the full map rectangle as well.
+
+A connection follows a drawn circuit between stations. Starting at a station, one connection includes its incident
+circuits and their end stations. Starting on a circuit, one connection includes that circuit and its end stations;
+two connections add adjacent circuits. Equipment inside those stations and circuits is included. Selecting another
+piece of equipment moves the surroundings focus to it.
+
+This uses the topology supplied by the SVG. It does not determine electrical reachability, switching positions or
+network security. Voltage and visibility filters still apply; **Whole network** removes only the surroundings focus.
+
+![A station and its immediate connections, with the remaining network faded](docs/screenshots/05-surroundings.jpg)
+
+### Interaction and performance
+
+Hover waits approximately 150 ms before showing a name and a crisp blue outline. A four-pixel tolerance helps keep
+the target stable around closely spaced lines. Nearby thin lines are searched only after the pointer settles;
+an empty search is cached until the pointer moves away. The outline is reused while the target stays the same.
+
+Clicking a congested location opens **Choose equipment** with candidate names and codes. Point at an entry or move
+through it with the keyboard to preview its geometry, then click or press **Enter** to select it. **Esc**, the close
+button or a click outside dismisses the chooser. Sections of one selectable circuit or leg are combined;
+independently planned legs remain separate.
+
+Pointer movement, tooltip positioning, panning and wheel zoom do not update React state. Movement and zoom are
+coalesced to animation frames. Full overlap enumeration happens on click; no second geometry index is built for
+hover. Network adjacency is indexed once per loaded map, and full-plan notice results are reused until the loaded
+data changes. Long plan and graph lists reveal further rows as they are scrolled into view.
+
+Actual speed depends on SVG geometry, file size, browser and hardware. There is no guarantee of a particular frame
+rate for an arbitrary ENTSO-E drawing. For dense regions, combine a saved regional view, voltage filters, the overview
+and surroundings focus.
+
+## Comparing plan states
+
+**Compare plans** compares the active plan with either another `.xlsx` file or a state already retained under
+`history/`. Choose the schedule (**Reported** or **Discussed in MYOP**) before opening the comparison. The selected
+schedule is used on both sides. Reading a comparison does not import it, merge MYOP records or modify either file.
+
+1. Choose **Compare plans**.
+2. Use **Choose comparison file**, or select **Archived plan** and choose **Compare archived plan**.
+3. Search by measure/project ID or changed field, and narrow the list to **Added**, **Removed** or **Changed**.
+4. Select a change to open its equipment and the combined before/current date range on the map and timeline.
+
+The comparison covers measure dates, status, type, project assignment, operator, reason, responsible person, comment
+and equipment; for projects it also covers name and colour. It compares planning data, not arbitrary workbook cells,
+formulas, row order or the entire discussion history. Measures are matched by `FS_ID` first. Where those IDs differ,
+a unique `Measure_ID` on each side can still be matched. Repeated IDs with ambiguous periods are shown separately
+as removed and added, with an explanatory note. Projects are matched by `Project_ID`.
+
+![Read-only comparison against an archived plan](docs/screenshots/11-plan-comparison.jpg)
+
+The map uses green outlines for additions, red dashed outlines for removals and amber for changes. Shared equipment
+affected by different categories is marked amber. The timeline adds **Before** and **Current** rows for the selected
+change, including a removed measure that is no longer in the active plan. Selecting a change clears map visibility
+filters and surroundings focus so its equipment can be inspected. Existing planning filters are otherwise retained.
+
+**All changes** returns from one selected change to the full map comparison; **Clear comparison** removes its
+outlines and timeline rows. Editing/loading a plan or switching schedule clears the comparison. Messages from the
+comparison file identify equipment that the current SVG cannot resolve; such equipment cannot acquire a map outline.
+
+![A shifted outage with an amber map outline and aligned before/current timeline rows](docs/screenshots/12-comparison-map-timeline.jpg)
+
+## Reviewing notices
+
+**Review notices**, or the **Notices** details tab, opens a worklist for the full plan in the current schedule.
+It includes overlapping measures on shared equipment, parallel circuits out at the same time, stations whose drawn
+connections are all out, and any applicable notices about removed stations with connections left behind. The tab badge
+continues to count notices for the current map/date view; the worklist explicitly shows its full-plan count.
+
+- **Show notice** opens its equipment and actual overlap dates. **Previous notice**, **Next notice** and the list
+  below move between notices.
+- Opening a notice stops simulation, opens the map and timeline, clears map visibility and planning restrictions,
+  and uses the selected **Reported/MYOP** schedule. Save a working view first to return to a custom filter setup.
+- **Reviewed** records that the notice has been inspected here. **Review & next** marks it and opens the next
+  remaining notice, wrapping to earlier entries when necessary. The count shows reviewed and remaining notices.
+- Review marks are stored locally for this planning state and schedule. Changed dates, targets or statuses start a
+  new review state; earlier marks are not silently applied to a different plan.
+
+These are checks of the topology and dates drawn in the files. A review mark does not resolve a technical conflict,
+change the plan, create a MYOP decision or provide operational authorisation. An unavailable check is displayed as an
+error, never as an empty list of conflicts.
+
+![Full-plan notice worklist linked to the overlap interval and affected circuits](docs/screenshots/06-notice-review.jpg)
+
+## Review before export
+
+**Export plan**, **SVG** and **PNG** first open **Review before export**. The review shows import errors, equipment
+that cannot be displayed, full-plan notices, notices not yet reviewed here and recorded MYOP open points.
+
+Import messages link to the affected table row or import details. **Review notices** opens the worklist;
+**Open MYOP history** opens recorded open points. Open-point counts refer to recorded history entries, rather than a
+separate issue-resolution system. Unapplied table edits are identified: **Open table** lets you apply them, while
+**Export saved state** explicitly exports the last applied state. Exporting never applies a draft automatically.
+
+| Export | Contents |
+|---|---|
+| **Excel plan** | Entire saved workbook and MYOP records, using the original filename; current map/date filters do not restrict it |
+| **SVG map** | Full drawing with current planning highlights, visible names, fading and comparison outlines; hidden equipment is omitted |
+| **PNG map** | Raster version of the same drawing; export size is limited to 6,000 pixels on the longest side |
+
+Map exports use the full drawing rectangle, not a crop of the current zoom. The review lists the schedule, date
+range, display mode, hidden groups, names, surroundings focus, comparison and simulation state. If simulation is
+active, opening the review pauses it and its current step is exported. Use **Continue** afterward to resume.
+Hover outlines, the chooser, overview and other interface panels are excluded.
+
+The notice check must finish before the export button becomes available. If it fails, **Export without notice check**
+offers an explicit way to export while retaining that limitation. Exporting does not repair errors or certify the
+planning state. **Cancel** returns without creating a file.
+
+![Export review with saved-plan scope, import checks and outstanding notices](docs/screenshots/13-export-review.jpg)
+
+## Keyboard controls
+
+| Area | Controls |
+|---|---|
+| Overlapping equipment chooser | ↑ / ↓, Home / End, Enter to select, Esc to dismiss |
+| Network overview | Arrow keys to move the viewport, Home to fit the complete network |
+| Full-plan timeline strip | ← / → move the range by one day; Shift moves seven days |
+| MYOP bars and ends | ← / → adjust dates; Shift adjusts seven days; a review dialog precedes applying |
+| MYOP row handle | ↑ / ↓ reorder rows |
+| Table cell | Tab to the next cell, Enter down, Esc cancel |
+| Panel splitter | Arrow keys, Shift for larger steps, Home / End, Enter to restore the default |
+| Introduction and dialogs | Esc closes or cancels where no save is in progress |
+| Full screen | Esc exits browser full screen |
 
 ## When something cannot be shown
 
@@ -234,6 +427,8 @@ Before every change the previous state is stored under `history/` (file name wit
 a while to check and save: with 50,000 rows on a current Mac about half a minute for discussed dates and just under a
 minute for other cells.
 
+![Editable plan table with original and discussed dates, validation and apply controls](docs/screenshots/07-plan-table.jpg)
+
 ### Network graph
 
 | Action | Effect |
@@ -252,6 +447,8 @@ What is referenced but missing has a dashed outline. Names that would overlap ap
 the node. A refused plan is shown in the same way with **View file as a graph** in the validation dialog, so you can
 see which measures lead nowhere.
 
+![Network graph with node types, relationships and searchable structure](docs/screenshots/08-network-graph.jpg)
+
 ## MYOP Meeting Mode
 
 **Start meeting** records the date, title, editor and optionally the participants. The running meeting stays
@@ -264,6 +461,8 @@ After a change of dates a dialog shows the previous and new period, the shift an
 **Confirm change** applies and records it. **Discard** restores the previous state. **Record as proposal** notes a
 proposal in the history without changing the plan.
 
+![MYOP change review before confirming a one-day schedule adjustment](docs/screenshots/09-myop-change.jpg)
+
 A grey reference bar still shows the originally reported period. Coloured bars and deviation marks show the MYOP
 planning. The tooltip compares both periods. **Reported / Discussed in MYOP** switches the Gantt, details and network
 map together.
@@ -272,6 +471,10 @@ map together.
 entries of their outages. During a meeting, general comments and open issues can be added without changing dates.
 **End meeting & summary** sums up outages, changes, comments, open issues and projects. Earlier summaries remain
 available from the list of meetings.
+
+![MYOP discussion history alongside the map and timeline](docs/screenshots/10-myop-history.jpg)
+
+![Completed meeting summary retaining the planning change](docs/screenshots/14-meeting-summary.jpg)
 
 **Export plan** saves the original workbook with separate MYOP data:
 
@@ -380,6 +583,7 @@ Example: `examples/example-network.svg`. `equipment-library.svg` shows all symbo
 | `backend/` | Python (FastAPI, package `outage_visualisation`): reading map and Excel, planning rules, local server, window, tests |
 | `frontend/` | React and TypeScript (Vite): interface, tests |
 | `examples/` | example map and example plan |
+| `docs/` | SVG format guide, sample drawings and screenshots embedded in this README |
 | `release/` | building packages (`build.py`), pinned versions, instructions for recipients |
 | `.github/` | checks, package build and release on GitHub |
 | `var/` | the map and plan loaded last, older states under `history/` |

@@ -61,6 +61,8 @@ class Hint(BaseModel):
     message: str
     measure_ids: list[str]
     element_ids: list[str]
+    start: Optional[date] = None
+    end: Optional[date] = None
 
 
 class Scene(BaseModel):
@@ -248,6 +250,7 @@ def _overlap_hints(index: MapIndex, in_view) -> list[Hint]:
                 names = list(dict.fromkeys(in_view[p][1].id for p in sorted({e[2] for e in chain})))
                 gathered.append(Hint(
                     kind="overlap", measure_ids=names, element_ids=sorted({e[3] for e in chain}),
+                    start=chain[0][0].date(), end=max(e[1] for e in chain).date(),
                     message=f"{len(names)} measures on {index.elements[holder].name} overlap in time between "
                             f"{chain[0][0]:%d.%m.%Y} and {max(e[1] for e in chain):%d.%m.%Y}"))
                 continue
@@ -261,6 +264,7 @@ def _overlap_hints(index: MapIndex, in_view) -> list[Hint]:
         a, b = in_view[first][1], in_view[second][1]
         names = ", ".join(index.elements[e].name for e in sorted(shared)[:3])
         hints.append(Hint(kind="overlap", measure_ids=[a.id, b.id], element_ids=sorted(shared),
+                          start=max(a.start, b.start).date(), end=min(_span(a)[1], _span(b)[1]).date(),
                           message=f"{a.type} {a.id} and {b.type} {b.id} overlap: {names}"))
     return hints + gathered
 
@@ -314,6 +318,7 @@ def _network_hints(index: MapIndex, in_view) -> list[Hint]:
                 if len(together) > 1:
                     hints.append(Hint(
                         kind="parallel_circuits", element_ids=together, measure_ids=sorted({e[3] for e in chain}),
+                        start=chain[0][0].date(), end=max(e[1] for e in chain).date(),
                         message=f"{len(together)} parallel circuits {ends} ({key[0]} kV) out of service at "
                                 f"overlapping times between {chain[0][0]:%d.%m.%Y} and "
                                 f"{max(e[1] for e in chain):%d.%m.%Y}"))
@@ -323,6 +328,7 @@ def _network_hints(index: MapIndex, in_view) -> list[Hint]:
             if both:
                 hints.append(Hint(kind="parallel_circuits", element_ids=[a, b],
                                   measure_ids=sorted({m.id for m in both}),
+                                  start=max(m.start for m in both).date(), end=min(_span(m)[1] for m in both).date(),
                                   message=f"Parallel circuits {ends} ({key[0]} kV) out of service at the same time: "
                                           f"{index.elements[a].code} and {index.elements[b].code}"))
 
@@ -337,6 +343,7 @@ def _network_hints(index: MapIndex, in_view) -> list[Hint]:
         options = [[m for m, target in outages[c] if station in index.elements[target].stations] for c in members]
         if all(options) and (found := _simultaneous(options)):
             hints.append(Hint(kind="station_isolated", element_ids=[station, *members],
+                              start=max(m.start for m in found).date(), end=min(_span(m)[1] for m in found).date(),
                               measure_ids=sorted({m.id for m in found}),
                               message=f"{index.elements[station].name}: all {len(members)} circuits connected in "
                                       "the map are out of service at the same time"))

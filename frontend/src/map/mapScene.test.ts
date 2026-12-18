@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Kind, Scene } from '../types';
-import { applyScene, blend, boundsOf, byId, createMap, drawSelection, equipmentAt, exportSvg } from './mapScene';
+import { applyScene, blend, boundsOf, byId, createMap, drawComparison, drawContext, drawHover, drawSelection, equipmentAt, exportSvg } from './mapScene';
 import { around, toMap, zoomAt } from './viewbox';
 
 const MAP = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 200" width="400" height="200" data-line-width="3">
@@ -81,12 +81,42 @@ describe('map drawing', () => {
   it('exports the whole map with highlights and without the selection', () => {
     applyScene(svg, scene({ highlights: [{ element_id: 'SK-1', rings: [ring('FS', '#F59E0B')] }] }), options);
     drawSelection(svg, 'SK-1');
+    drawHover(svg, 'SK-1_B1');
     svg.setAttribute('viewBox', '0 0 10 10');
     const { text, width, height } = exportSvg(svg);
     expect([width, height]).toEqual([400, 200]);
     expect(text).toContain('viewBox="0 0 400 200"');
     expect(text).toContain('data-kind="FS"');
     expect(text).not.toContain('outage-visualisation-selection');
+    expect(text).not.toContain('outage-visualisation-hover');
+  });
+  it('draws a screen-width hover outline only for visible geometry and preserves the map paints', () => {
+    applyScene(svg, null, { ...options, filtered: ['SK-1_B2'] });
+    drawHover(svg, 'SK-1');
+    const hover = byId(svg, 'outage-visualisation-hover')!;
+    expect(hover.getAttribute('pointer-events')).toBe('none');
+    expect(hover.querySelectorAll('path')).toHaveLength(1);
+    expect(hover.querySelector('path')!.getAttribute('vector-effect')).toBe('non-scaling-stroke');
+    expect(hover.querySelector('path')!.getAttribute('stroke-width')).toBe('5');
+    expect(hover.querySelector('[filter]')).toBeNull();
+    expect(byId(svg, 'SK-1_1')!.querySelector('path')!.getAttribute('stroke')).toBe('#D62027');
+    drawHover(svg, null);
+    expect(hover.children).toHaveLength(0);
+  });
+  it('restores context fading without losing the underlying scene opacity and exports comparison outlines', () => {
+    applyScene(svg, null, { ...options, ghost: true, manuallyHidden: ['VS-1'] });
+    const target = byId(svg, 'VS-1')!;
+    expect(target.getAttribute('opacity')).toBe('0.15');
+    drawComparison(svg, [{ id: 'SK-1_B1', color: '#DC2626', change: 'removed' }]);
+    drawContext(svg, new Set(['SK-1', 'SK-1_B1', 'SK-1_1']));
+    expect(target.getAttribute('opacity')).toBe('0.12');
+    expect(svg.querySelector('text[data-for="SK-1/2"]')!.getAttribute('opacity')).toBe('0.12');
+    drawContext(svg, null);
+    expect(target.getAttribute('opacity')).toBe('0.15');
+    expect(exportSvg(svg).text).toContain('data-change="removed"');
+    expect(exportSvg(svg).text).toContain('stroke-dasharray="7 4"');
+    applyScene(svg, null, options);
+    expect(target.hasAttribute('opacity')).toBe(false);
   });
   it('can repeatedly reopen an exported SVG without duplicating renderer ids', () => {
     let map = svg;

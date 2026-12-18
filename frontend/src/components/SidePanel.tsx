@@ -2,17 +2,20 @@ import { Facts } from './IssueList';
 import { Fragment, useMemo } from 'react';
 import { STATUS_LABELS, showDay, showPeriod, typeName } from '../format';
 import { LIMITS } from '../layout';
-import type { DiscussionRequest, Equipment, Gone, Measure, Meta, Plan, Scene } from '../types';
+import type { DiscussionRequest, Equipment, Gone, Measure, Meta, Plan, PlanNotice, Scene } from '../types';
 import { DiscussionPanel } from './Myop';
 import { PaneToggle } from './PaneToggle';
 import { Icon } from './Brand';
 import { Growing } from './Growing';
 import { Liquid } from './Liquid';
 import { Splitter } from './Splitter';
+import { NoticeReview } from './NoticeReview';
 
 export type Tab = 'measures' | 'hints' | 'import' | 'myop';
 
 interface Props {
+  onNotice?: (hint: PlanNotice) => void;
+  planningState?: string;
   onCollapse?: () => void;
   originalPlan?: Plan | null;
   selectedFs?: string | null;
@@ -66,7 +69,7 @@ function MeasureCard({ measure, meta, elements, project, onFocus, dim, off, miss
   );
 }
 
-export function SidePanel({ meta, plan, scene, elements, selected, manuallyHidden, filtered, tab, onTab, onSelect, onFocus, onToggleHidden, hidden: closed, detailHeight, onDetailHeight, originalPlan, selectedFs, onDiscussion, onSummary, onCollapse }: Props) {
+export function SidePanel({ meta, plan, scene, elements, selected, manuallyHidden, filtered, tab, onTab, onSelect, onFocus, onToggleHidden, hidden: closed, detailHeight, onDetailHeight, originalPlan, selectedFs, onDiscussion, onSummary, onCollapse, onNotice, planningState }: Props) {
   const names = useMemo(() => new Map(plan?.projects.map((p) => [p.id, p.name]) ?? []), [plan]);
   const projectName = (id: string | null) => (id ? (names.get(id) ?? id) : undefined);
   const element = selected ? elements.get(selected) : undefined;
@@ -209,7 +212,8 @@ export function SidePanel({ meta, plan, scene, elements, selected, manuallyHidde
             </ul>
           </>
         )}
-        {plan && tab === 'hints' && (
+        {plan && tab === 'hints' && onNotice && <NoticeReview plan={originalPlan ?? plan} state={planningState ?? 'myop'} onInspect={onNotice} />}
+        {plan && tab === 'hints' && !onNotice && (
           <>
             <p className="note">Derived from the connections drawn in the map. This is not a network calculation or operational authorisation.</p>
             {!scene?.hints.length && <p className="note">No notices for this view.</p>}

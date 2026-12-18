@@ -169,6 +169,17 @@ export interface Plan {
   issues: Issue[];
 }
 
+export interface PlanVersion { id: string; name: string; saved_at: string; bytes: number }
+export interface PlanState {
+  start: string | null; end: string | null; status: string; element_ids: string[];
+  [key: string]: string | string[] | null;
+}
+export interface PlanChange {
+  key: string; kind: 'measure' | 'project'; id: string; change: 'added' | 'removed' | 'changed';
+  fields: string[]; element_ids: string[]; before: PlanState | null; after: PlanState | null;
+}
+export interface PlanComparison { before: string; after: string; planning_state: string; changes: PlanChange[]; notes: string[]; issues: Issue[]; version: number }
+
 export interface ViewFilter {
   planning_state?: 'original' | 'myop';
   start: string | null;
@@ -242,8 +253,9 @@ export interface Scene {
   absent: Gone[]; // stays drawn, in grey
   active: number[];
   active_projects: string[];
-  hints: { kind: string; message: string; measure_ids: string[]; element_ids: string[] }[];
+  hints: { kind: string; message: string; measure_ids: string[]; element_ids: string[]; start?: string | null; end?: string | null }[];
 }
+export type PlanNotice = Scene['hints'][number];
 
 export interface Meta {
   workspace?: string;

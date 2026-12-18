@@ -19,7 +19,7 @@ import { whyNotShown } from './map/reasons';
 import { EVERYTHING, hiddenIds, loadVisibility, saveVisibility } from './map/visibility';
 import { dates, label } from './simulation';
 import { defaultWindow } from './timescale';
-import type { DateChange, DiscussionRequest, MapData, Meta, Plan, Scene, ViewFilter } from './types';
+import type { DateChange, DiscussionRequest, MapData, Meta, Plan, PlanChange, PlanComparison as Comparison, Scene, ViewFilter } from './types';
 import { useSimulation } from './useSimulation';
 import { useFullscreen } from './useFullscreen';
 import { ImportReview } from './components/ImportReview';
@@ -33,6 +33,11 @@ import { EMPTY_DRAFT, pending, PlanEditor, type Draft } from './components/PlanE
 import type { Place } from './components/SheetTable';
 import { SubWindow } from './components/SubWindow';
 import { MyopDialog } from './components/Myop';
+import { SavedViews } from './components/SavedViews';
+import type { Box } from './map/viewbox';
+import { networkIndex } from './map/neighbourhood';
+import { PlanComparison, CHANGE_COLOURS } from './components/PlanComparison';
+import { ExportReview, type ExportKind } from './components/ExportReview';
 
 const NO_FILTER: ViewFilter = {
   planning_state: 'myop',
@@ -75,6 +80,20 @@ export function App() {
   const [scene, setScene] = useState<Scene | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [focus, setFocus] = useState<Focus | null>(null);
+  const [mapViewport, setMapViewport] = useState<{ box: Box; nonce: number } | null>(null);
+  const [neighbourDepth, setNeighbourDepth] = useState(0);
+  const [comparing, setComparing] = useState(false), [comparison, setComparison] = useState<Comparison | null>(null);
+  const [change, setChange] = useState<PlanChange | null>(null);
+  const [exportTarget, setExportTarget] = useState<ExportKind | null>(null);
+  useEffect(() => { setComparison(null); setChange(null); }, [map, plan, filter.planning_state]);
+  const changeMarks = useMemo(() => {
+    const marks = new Map<string, { id: string; color: string; change: string }>();
+    for (const c of change ? [change] : comparison?.changes ?? []) for (const id of c.element_ids) {
+      const previous = marks.get(id), kind = previous && previous.change !== c.change ? 'changed' : c.change;
+      marks.set(id, { id, color: CHANGE_COLOURS[kind], change: kind });
+    }
+    return [...marks.values()];
+  }, [comparison, change]);
   const [manuallyHidden, setManuallyHidden] = useState<string[]>([]);
   const [ghost, setGhost] = useState(false);
   const [visibility, setVisibility] = useState(loadVisibility);
@@ -116,6 +135,9 @@ export function App() {
 
   const active = useMemo(() => new Set(scene?.active ?? []), [scene]);
   const elements = useMemo(() => new Map(map?.elements.map((e) => [e.id, e]) ?? []), [map]);
+  const neighbourhood = useMemo(() => networkIndex(elements), [elements]);
+  const context = useMemo(() => selected && neighbourDepth ? neighbourhood(selected, neighbourDepth) : null, [neighbourhood, selected, neighbourDepth]);
+  useEffect(() => { if (context) setFocus((f) => ({ ids: [...context], nonce: (f?.nonce ?? 0) + 1 })); }, [context]);
   const filtered = useMemo(() => hiddenIds(elements, visibility), [elements, visibility]);
   const drawing = useMemo(
     () => ({ ghost, manuallyHidden, filtered, stationNames: visibility.stationNames, lineNames: visibility.lineNames,
@@ -142,6 +164,8 @@ export function App() {
   }, []);
 
   const showMap = (data: MapData | null) => {
+    setNeighbourDepth(0);
+    setMapViewport(null);
     setMap(data);
     setScene(null);
     setSelected(null);
@@ -259,7 +283,8 @@ export function App() {
       }));
     }
   };
-  const exportPlan = () => run(async () => download(await api.exportPlan(), plan?.filename ?? 'gridhorizon-myop.xlsx'));
+  const reviewExport = (kind: ExportKind) => { simulation.control.pause(); setExportTarget(kind); };
+  const exportPlan = () => reviewExport('plan');
 
   const chooseImport = (label: string, kind: 'map' | 'plan', primary = false, tour?: string) =>
     chooseFile(label, kind === 'map' ? '.svg,image/svg+xml' : '.xlsx', async (file) => setImporting({ file, kind }), primary, tour);
@@ -294,10 +319,12 @@ export function App() {
           {map && !home && chooseImport("Import plan", 'plan', true, 'import')}
           {plan && !home && <button title="A copy is retained in the history folder" onClick={() => run(async () => { await api.closePlan(); showPlan(null); })}>Close plan</button>}
           {plan && !home && <button onClick={exportPlan} title="Export the Excel table for SharePoint records">Export plan<Icon name="download" /></button>}
+          {plan && !home && <button aria-pressed={comparing} onClick={() => setComparing((v) => !v)}>Compare plans</button>}
+          {plan && !home && <button onClick={() => { setTab('hints'); open('side', true); }}>Review notices</button>}
           {map && !home && (
             <div className="group" role="group" aria-label="Export map" data-tour="export">
-              <button onClick={() => run(() => download(new Blob([exportSvg(svgRef.current!).text], { type: 'image/svg+xml' }), filename('svg')))} aria-label="Export SVG" title="Export the view as SVG, excluding hidden equipment"><Icon name="download" />SVG</button>
-              <button onClick={() => run(async () => download(await exportPng(svgRef.current!), filename('png')))} aria-label="Export PNG" title="Export the view as PNG">PNG</button>
+              <button onClick={() => reviewExport('svg')} aria-label="Export SVG" title="Review and export the view as SVG"><Icon name="download" />SVG</button>
+              <button onClick={() => reviewExport('png')} aria-label="Export PNG" title="Review and export the view as PNG">PNG</button>
             </div>
           )}
           {map && <button onClick={() => show('graph', !windows.graph)} aria-pressed={windows.graph} title="Explore the SVG map structure as a graph">Network graph</button>}
@@ -355,6 +382,9 @@ export function App() {
             <VisibilityPanel elements={elements} visibility={visibility} onChange={setVisibility}
               manual={manuallyHidden.length}
               onReset={() => { setVisibility(EVERYTHING); setManuallyHidden([]); }} />
+            <SavedViews map={map} filter={filter} visibility={visibility} ghost={ghost} hidden={manuallyHidden} svgRef={svgRef}
+              onRestore={(view) => { setFilter(view.filter); setVisibility(view.visibility); setGhost(view.ghost); setManuallyHidden(view.hidden);
+                setNeighbourDepth(0); setFocus(null); setMapViewport((v) => ({ box: view.box, nonce: (v?.nonce ?? 0) + 1 })); setBoard('map'); }} />
           </FilterRail>
           {!closed.rail && (
             <Splitter axis="x" label="Filter panel width" value={sizes.rail} min={LIMITS.rail[0]} max={sizes.max.rail}
@@ -365,19 +395,26 @@ export function App() {
               <button type="button" aria-pressed={board === 'map'} onClick={() => setBoard('map')}>Map</button>
               <button type="button" aria-pressed={board === 'table'} disabled={!plan} onClick={() => setBoard('table')}>Table{unsaved && <span className="badge alert">{pending(draft)}</span>}</button>
               <button type="button" aria-pressed={board === 'graph'} onClick={() => setBoard('graph')}>Network graph</button>
+              <label className="map-context-control">Surroundings<select aria-label="Map surroundings" value={neighbourDepth} disabled={!selected} onChange={(e) => setNeighbourDepth(Number(e.target.value))}>
+                <option value={0}>Whole network</option><option value={1}>1 connection</option><option value={2}>2 connections</option>
+              </select></label>
             </div>
             <div className="board-body">
             {board !== 'map' && <div className="board-view">{board === 'table' && plan ? planTable : dataGraph}</div>}
             <div className="board-under" inert={board !== 'map'}>
             <MapView map={map} caption={plan ? `${sim ? `Simulation ${label(sim)} · ` : ''}${plan.filename}` : `${map.filename ?? "SVG loaded"} · no plan yet`}
               elements={elements} scene={plan ? shownScene : null} drawing={drawing}
-              selected={selected} focus={focus} onSelect={setSelected} svgRef={svgRef} />
+              selected={selected} focus={focus} viewport={mapViewport} context={context} changes={changeMarks} onSelect={setSelected} svgRef={svgRef}>
+                {comparison && <div className="comparison-legend"><b>{change ? change.id : 'Plan comparison'}</b>
+                  <span style={{ color: CHANGE_COLOURS.added }}>Added</span><span style={{ color: CHANGE_COLOURS.removed }}>Removed</span><span style={{ color: CHANGE_COLOURS.changed }}>Changed</span>
+                  {change && <button onClick={() => setChange(null)}>All changes</button>}<button onClick={() => { setComparison(null); setChange(null); }}>Clear comparison</button></div>}
+              </MapView>
             {!closed.gantt && (
               <Splitter axis="y" invert label="Timeline height" value={sizes.gantt} min={LIMITS.gantt[0]} max={sizes.max.gantt}
                 onChange={resize('gantt')} onReset={() => resize('gantt')(null)} />
             )}
             {plan ? (
-              <Timeline meta={meta} plan={displayedPlan!} originalPlan={plan} elements={elements} filter={filter} active={active}
+              <Timeline meta={meta} plan={displayedPlan!} originalPlan={plan} elements={elements} filter={filter} active={active} comparison={change}
                 toolbar={<SimulationBar simulation={simulation.control} />}
                 editable={!!meeting && filter.planning_state !== 'original' && !sim && !busy}
                 onChange={setPendingChanges} onReorder={(ids) => run(async () => { setPlan(await api.rowOrder(ids)); })}
@@ -396,12 +433,49 @@ export function App() {
           )}
           {closed.side && <PaneToggle title="Details" collapsed direction="left" className="pane-reopen" onClick={() => open('side', true)} />}
           <SidePanel meta={meta} plan={displayedPlan} originalPlan={plan} selectedFs={selectedFs} onDiscussion={saveDiscussion} onSummary={setSummary} scene={plan ? shownScene : null} elements={elements} selected={selected}
+            planningState={filter.planning_state} onNotice={(hint) => {
+              simulation.control.stop(); setBoard('map'); setNeighbourDepth(0); setMapViewport(null); setVisibility(EVERYTHING); setManuallyHidden([]);
+              setFilter({ ...NO_FILTER, planning_state: filter.planning_state, start: hint.start ?? today(), end: hint.end ?? hint.start ?? today(),
+                statuses: meta?.statuses.filter((s) => !INACTIVE.includes(s)) ?? [] });
+              setSelected(hint.element_ids[0] ?? null); focusOn(hint.element_ids); open('gantt', true);
+            }}
             onCollapse={() => open('side', false)}
             manuallyHidden={manuallyHidden} filtered={filtered} tab={tab} onTab={setTab} onSelect={setSelected} onFocus={pick}
             hidden={closed.side} detailHeight={layout.detail} onDetailHeight={resize('detail')}
             onToggleHidden={(id) => setManuallyHidden((list) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]))} />
         </main>
       )}
+      {exportTarget && <ExportReview kind={exportTarget} plan={plan} state={filter.planning_state ?? 'myop'} unsaved={pending(draft)}
+        viewNotes={[`${filter.planning_state === 'original' ? 'Reported' : 'Discussed in MYOP'} schedule`,
+          `${(sim ? dates(sim) : filter).start ?? 'All dates'} – ${(sim ? dates(sim) : filter).end ?? 'all dates'}`,
+          filter.mode === 'netzstand' ? `Network state view · ${ghost ? 'removed equipment faded' : 'removed equipment hidden'}` : 'Measures view · absent equipment shown grey',
+          `${new Set([...filtered, ...manuallyHidden]).size} equipment groups hidden by display settings`,
+          `${visibility.stationNames ? 'Station names shown' : 'Station names hidden'} · ${visibility.lineNames ? 'line names shown' : 'line names hidden'}`,
+          ...(context ? [`Surroundings focus: ${neighbourDepth} connection(s); other equipment is faded`] : []),
+          ...(comparison ? ['Plan comparison outlines are included'] : []), ...(sim ? ['Date simulation is active: this step will be exported'] : [])]}
+        onClose={() => setExportTarget(null)} onExport={async () => {
+          if (exportTarget === 'plan') await download(await api.exportPlan(), plan?.filename ?? 'gridhorizon-myop.xlsx');
+          else if (svgRef.current) await download(exportTarget === 'svg'
+            ? new Blob([exportSvg(svgRef.current).text], { type: 'image/svg+xml' }) : await exportPng(svgRef.current), filename(exportTarget));
+          else throw new Error('Open the network map before exporting it.');
+        }} onIssue={(issue) => {
+          setExportTarget(null); setHome(false);
+          if (issue.row) { setPlace({ sheet: issue.sheet, row: issue.row }); setBoard('table'); }
+          else { setTab('import'); open('side', true); }
+        }} onNotices={() => { setExportTarget(null); setTab('hints'); open('side', true); }}
+        onHistory={() => { setExportTarget(null); setTab('myop'); open('side', true); }}
+        onTable={() => { setExportTarget(null); openBoard('table'); }} />}
+      {comparing && plan && <SubWindow title="Compare plan states" onClose={() => setComparing(false)}>
+        <PlanComparison plan={plan} state={filter.planning_state ?? 'myop'} result={comparison} onResult={(next) => { setComparison(next); setChange(null); }}
+          onInspect={(c) => {
+            simulation.control.stop(); setChange(c); setComparing(false); setBoard('map'); setTab('measures'); setNeighbourDepth(0); setMapViewport(null);
+            setVisibility(EVERYTHING); setManuallyHidden([]);
+            const days = [c.before?.start, c.before?.end, c.after?.start, c.after?.end].filter((d): d is string => !!d).map((d) => d.slice(0, 10)).sort();
+            if (days.length) setFilter((f) => ({ ...f, start: days[0], end: days[days.length - 1], mode: 'massnahmen' }));
+            setSelected(c.element_ids.find((id) => elements.has(id)) ?? null); focusOn(c.element_ids); open('gantt', true);
+            if (c.element_ids.some((id) => !elements.has(id))) setMessage('Some comparison equipment is missing from this network map. See the comparison file messages.');
+          }} />
+      </SubWindow>}
       {windows.table && plan && <SubWindow title={`Plan table · ${plan.filename}`} onClose={() => show('table', false)}>
         {planTable}
       </SubWindow>}
@@ -418,7 +492,7 @@ export function App() {
         open('gantt', true); open('side', true); setTab('myop');
       }} />}
       {pendingChanges && plan && meeting && <ConfirmChange plan={plan} changes={pendingChanges} meeting={meeting} onClose={() => setPendingChanges(null)} onSave={saveDiscussion} />}
-      {summary && plan && plan.meetings?.some((m) => m.id === summary) && <MeetingSummary plan={plan} meeting={plan.meetings.find((m) => m.id === summary)!} onClose={() => setSummary(null)} onExport={exportPlan} />}
+      {summary && plan && plan.meetings?.some((m) => m.id === summary) && <MeetingSummary plan={plan} meeting={plan.meetings.find((m) => m.id === summary)!} onClose={() => setSummary(null)} onExport={() => { setSummary(null); exportPlan(); }} />}
       {importing && <ImportReview file={importing.file} kind={importing.kind} nextStep={home || !plan && importing.kind === 'map'} onClose={() => setImporting(null)} onApply={(result) => {
         showMap({ ...result.map, filename: result.kind === 'map' ? importing.file.name : result.map.filename ?? map?.filename }); showPlan(result.plan); setImporting(null);
         setPreparationStep(null);

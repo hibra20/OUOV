@@ -113,6 +113,8 @@ export function createMap(text: string): SVGSVGElement {
   svg.removeAttribute('class'); // a map must not borrow the styles of the program
   // An exported map may already contain the renderer's definitions.
   byId(svg, 'outage-visualisation-selection')?.remove();
+  byId(svg, 'outage-visualisation-hover')?.remove();
+  byId(svg, 'outage-visualisation-comparison')?.remove();
   byId(svg, 'outage-visualisation-defs')?.remove();
   byId(svg, 'outage-visualisation-abn')?.remove();
   byId(svg, 'outage-visualisation-abn-markers')?.remove();
@@ -126,6 +128,10 @@ export function createMap(text: string): SVGSVGElement {
   layer.parentNode!.insertBefore(make('g', { id: 'outage-visualisation-selection', 'pointer-events': 'none' }), layer);
   layer.parentNode!.insertBefore(make('g', { id: 'outage-visualisation-abn', 'pointer-events': 'none' }), layer.nextSibling);
   svg.appendChild(make('g', { id: 'outage-visualisation-abn-markers', 'pointer-events': 'none' }));
+  svg.insertBefore(make('g', { id: 'outage-visualisation-comparison', 'pointer-events': 'none' }),
+    byId(svg, 'outage-visualisation-abn-markers'));
+  svg.insertBefore(make('g', { id: 'outage-visualisation-hover', 'pointer-events': 'none', 'aria-hidden': 'true' }),
+    byId(svg, 'outage-visualisation-abn-markers'));
   const scale = lineScale(svg);
   const filter = make('filter', {
     id: 'outage-visualisation-soft', filterUnits: 'userSpaceOnUse',
@@ -136,6 +142,7 @@ export function createMap(text: string): SVGSVGElement {
   const defs = make('defs', { id: 'outage-visualisation-defs' });
   defs.appendChild(filter);
   svg.insertBefore(defs, svg.firstChild);
+  INDEX.delete(svg); // include the newly created interaction/rendering layers on the first lookup
   return svg;
 }
 
@@ -408,6 +415,59 @@ export function drawSelection(svg: Element, id: string | null) {
   if (id) appendAll(layer, bands(svg, id, 12 * lineScale(svg), SELECTION));
 }
 
+/** A crisp, constant screen-width outline, built only when the settled target changes.
+ * No blur/filter: those repaint large areas of a dense network. */
+export function drawHover(svg: Element, id: string | null) {
+  const layer = byId(svg, 'outage-visualisation-hover')!;
+  layer.replaceChildren();
+  if (!id) return;
+  for (const shape of visibleShapes(svg, id)) {
+    const copy = band(shape, 0, '#0369A1', svg);
+    const outline = copy.matches(DRAWABLE) ? copy : copy.querySelector(DRAWABLE)!;
+    outline.setAttribute('fill', 'none');
+    outline.setAttribute('stroke-width', '5');
+    outline.setAttribute('stroke-opacity', '0.8');
+    outline.setAttribute('vector-effect', 'non-scaling-stroke');
+    layer.appendChild(copy);
+  }
+}
+
+const CONTEXT = new WeakMap<Element, Map<Element, string | null>>();
+export interface ChangeMark { id: string; color: string; change: string }
+export function drawComparison(svg: Element, marks: ChangeMark[]) {
+  const layer = byId(svg, 'outage-visualisation-comparison')!;
+  layer.replaceChildren();
+  for (const mark of marks) {
+    if (!byId(svg, mark.id)) continue;
+    const group = make('g', { 'data-target': mark.id, 'data-change': mark.change });
+    for (const shape of visibleShapes(svg, mark.id)) {
+      const copy = band(shape, 0, mark.color, svg), outline = copy.matches(DRAWABLE) ? copy : copy.querySelector(DRAWABLE)!;
+      outline.setAttribute('fill', 'none'); outline.setAttribute('stroke-width', '4'); outline.setAttribute('vector-effect', 'non-scaling-stroke');
+      if (mark.change === 'removed') outline.setAttribute('stroke-dasharray', '7 4');
+      group.appendChild(copy);
+    }
+    layer.appendChild(group);
+  }
+}
+/** Context changes are occasional selection actions, never pointer-move work. */
+export function drawContext(svg: Element, ids: ReadonlySet<string> | null) {
+  for (const [node, opacity] of CONTEXT.get(svg) ?? []) {
+    if (opacity === null) node.removeAttribute('opacity'); else node.setAttribute('opacity', opacity);
+  }
+  const changed = new Map<Element, string | null>();
+  CONTEXT.set(svg, changed);
+  if (!ids) return;
+  const identity = (node: Element) => node.getAttribute('data-target') ?? (node.hasAttribute('data-for') ? equipmentAt(svg, node) : node.id);
+  for (const node of svg.querySelectorAll('g[data-code],g[data-target],[data-for]')) {
+    const id = identity(node);
+    if (!id) continue;
+    if (ids.has(id)) continue;
+    const parent = node.parentElement?.closest('g[data-code],g[data-target],[data-for]');
+    if (parent && !ids.has(identity(parent) ?? '')) continue;
+    changed.set(node, node.getAttribute('opacity')); node.setAttribute('opacity', '0.12');
+  }
+}
+
 /** The map rectangle the given equipment covers. */
 export function boundsOf(svg: Element, ids: string[]): Box | null {
   const xs: number[] = [];
@@ -416,8 +476,23 @@ export function boundsOf(svg: Element, ids: string[]): Box | null {
     xs.push(x);
     ys.push(y);
   };
+  const screen = (svg as SVGSVGElement).getScreenCTM?.();
+  const inverse = screen?.inverse();
   for (const id of ids) {
     for (const shape of drawingRoots(svg, id).flatMap((root) => Array.from(root.querySelectorAll(DRAWABLE)))) {
+      const graphics = shape as SVGGraphicsElement;
+      if (inverse && graphics.getBBox && graphics.getScreenCTM) {
+        try {
+          const box = graphics.getBBox(), matrix = graphics.getScreenCTM();
+          if (matrix) {
+            const transform = inverse.multiply(matrix);
+            for (const x of [box.x, box.x + box.width]) for (const y of [box.y, box.y + box.height]) {
+              const point = new DOMPoint(x, y).matrixTransform(transform); add(point.x, point.y);
+            }
+            continue;
+          }
+        } catch { /* detached geometry: use the literal coordinates below */ }
+      }
       const n = (name: string) => Number(shape.getAttribute(name) || 0);
       if (shape.localName === 'line') {
         add(n('x1'), n('y1'));
@@ -455,6 +530,7 @@ export function equipmentAt(svg: Element, node: Element | null): string | null {
 export function exportSvg(svg: Element): { text: string; width: number; height: number } {
   const copy = svg.cloneNode(true) as Element;
   byId(copy, 'outage-visualisation-selection')?.remove();
+  byId(copy, 'outage-visualisation-hover')?.remove();
   // a picture of the view: what is not shown does not travel along with its names and data
   for (const node of copy.querySelectorAll('[data-outage-visualisation-hidden][display="none"]')) node.remove();
   for (const node of copy.querySelectorAll('[data-sources]')) node.removeAttribute('data-sources');

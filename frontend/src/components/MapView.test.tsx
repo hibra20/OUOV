@@ -1,4 +1,4 @@
-import { act, createRef } from 'react';
+import { act, createRef, Profiler } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MapView } from './MapView';
@@ -15,24 +15,184 @@ const map: MapData = { title: 'Testkarte', schema_id: 'gridplanner-svg/1', revis
 const drawing = { ghost: false, manuallyHidden: [], filtered: [], stationNames: true, lineNames: true };
 let root: Root, host: HTMLDivElement;
 beforeEach(() => {
+  vi.useFakeTimers();
   host = document.body.appendChild(document.createElement('div')); root = createRoot(host);
   vi.stubGlobal('ResizeObserver', undefined);
   Object.defineProperty(document, 'elementFromPoint', { configurable: true, value: vi.fn(() => null) });
+  Object.defineProperty(document, 'elementsFromPoint', { configurable: true, value: vi.fn(() => []) });
 });
-afterEach(() => { act(() => root.unmount()); host.remove(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+afterEach(() => { act(() => root.unmount()); host.remove(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 const move = (node: Element, x = 70, y = 50) => act(() => node.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: x, clientY: y })));
-function render() {
-  act(() => root.render(<MapView map={map} caption="Plan" elements={elements} scene={null} drawing={drawing}
-    selected={null} focus={null} onSelect={vi.fn()} svgRef={createRef<SVGSVGElement>()} />));
+const advance = (ms = 170) => act(() => vi.advanceTimersByTime(ms));
+const tooltip = () => host.querySelector<HTMLElement>('[role=tooltip]')!;
+const outline = () => host.querySelector('#outage-visualisation-hover')!;
+const select = vi.fn(), commit = vi.fn();
+const other = { ...item('other', 'SK', 'Parallel circuit'), circuit: 'other' };
+const denseElements = new Map([...elements, [other.id, other]]);
+const denseMap = { ...map, svg: map.svg.replace('</svg>', '<g id="other" data-code="other" data-type="SK"><path d="M10 52 L300 52" stroke="red"/></g></svg>') };
+const svgRef = createRef<SVGSVGElement>();
+function render(data = map, items = elements, onSelect = select) {
+  act(() => root.render(<Profiler id="map" onRender={commit}><MapView map={data} caption="Plan" elements={items} scene={null} drawing={drawing}
+    selected={null} focus={null} onSelect={onSelect} svgRef={svgRef} /></Profiler>));
   vi.spyOn(host.querySelector('.map-canvas')!, 'getBoundingClientRect').mockReturnValue({ x: 0, y: 0, left: 0, top: 0, width: 400, height: 200 } as DOMRect);
+}
+function clickMap(x = 70, y = 50) {
+  const svg = svgRef.current!;
+  act(() => {
+    svg.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, clientX: x, clientY: y }));
+    svg.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, clientX: x, clientY: y }));
+  });
 }
 
 describe('map hover', () => {
   it('shows a floating human-readable line name on its section and clears it on leave', () => {
     render(); move(host.querySelector('#part path')!);
-    expect(host.querySelector('[role=tooltip]')!.textContent).toContain('Nordhafen – Weidenfeld');
-    expect(host.querySelector('[role=tooltip]')!.textContent).toContain('380 kV');
+    expect(tooltip().hidden).toBe(true);
+    advance(140); expect(tooltip().hidden).toBe(true);
+    advance(30);
+    expect(tooltip().hidden).toBe(false);
+    expect(tooltip().textContent).toContain('Nordhafen – Weidenfeld');
+    expect(tooltip().textContent).toContain('380 kV');
+    expect(outline().querySelector('path')).not.toBeNull();
     act(() => host.querySelector('svg')!.dispatchEvent(new MouseEvent('pointerleave')));
-    expect(host.querySelector('[role=tooltip]')).toBeNull();
+    expect(tooltip().hidden).toBe(true);
+    expect(outline().children).toHaveLength(0);
+  });
+
+  it('coalesces event bursts, avoids React commits and reuses the settled outline', () => {
+    render();
+    const svg = svgRef.current!, path = host.querySelector('#part path')!;
+    vi.mocked(document.elementFromPoint).mockReturnValue(path);
+    commit.mockClear();
+    for (let i = 0; i < 100; i++) move(svg, 70 + i, 50);
+    expect(document.elementFromPoint).not.toHaveBeenCalled();
+    advance(16);
+    expect(document.elementFromPoint).not.toHaveBeenCalled();
+    expect(document.elementsFromPoint).not.toHaveBeenCalled();
+    advance(150);
+    expect(document.elementFromPoint).toHaveBeenCalledTimes(1);
+    const geometry = outline().firstChild;
+    const previousPosition = tooltip().style.transform;
+    for (let i = 0; i < 100; i++) move(path, 80 + i, 55);
+    advance(16);
+    expect(outline().firstChild).toBe(geometry);
+    expect(tooltip().style.transform).not.toBe(previousPosition);
+    expect(commit).not.toHaveBeenCalled();
+  });
+
+  it('does not probe empty space during a sweep and caches a stationary miss', () => {
+    render();
+    const svg = svgRef.current!;
+    for (let i = 0; i < 60; i++) { move(svg, i * 10, 50); advance(16); }
+    expect(document.elementFromPoint).not.toHaveBeenCalled();
+    advance(150);
+    expect(document.elementFromPoint).toHaveBeenCalledTimes(17);
+    for (let i = 0; i < 20; i++) { move(svg, 590 + i % 3, 50); advance(16); }
+    advance(150);
+    expect(document.elementFromPoint).toHaveBeenCalledTimes(17);
+    expect(tooltip().hidden).toBe(true);
+  });
+
+  it('keeps the settled line through small movements and waits before switching', () => {
+    render(denseMap, denseElements);
+    move(host.querySelector('#part path')!); advance();
+    move(host.querySelector('#other path')!, 72, 50); advance();
+    expect(tooltip().textContent).toContain('Nordhafen');
+    move(host.querySelector('#other path')!, 85, 50); advance(140);
+    expect(tooltip().textContent).toContain('Nordhafen');
+    advance(30);
+    expect(tooltip().textContent).toContain('Parallel circuit');
+  });
+
+  it('cancels pending work on leave, zoom, drag, filtering and unmount', () => {
+    render();
+    const svg = svgRef.current!, path = host.querySelector('#part path')!;
+    move(path); advance(20);
+    act(() => svg.dispatchEvent(new MouseEvent('pointerleave'))); advance();
+    expect(tooltip().hidden).toBe(true);
+    move(path); advance(20);
+    act(() => svg.dispatchEvent(new WheelEvent('wheel', { deltaY: 1 }))); advance();
+    expect(tooltip().hidden).toBe(true);
+    move(path); advance();
+    expect(tooltip().hidden).toBe(false);
+    act(() => svg.dispatchEvent(new MouseEvent('pointerdown'))); advance();
+    expect(tooltip().hidden).toBe(true);
+    act(() => svg.dispatchEvent(new MouseEvent('pointercancel')));
+    move(path); advance();
+    act(() => root.render(<MapView map={map} caption="Plan" elements={elements} scene={null}
+      drawing={{ ...drawing, filtered: ['line'] }} selected={null} focus={null} onSelect={select} svgRef={svgRef} />));
+    expect(tooltip().hidden).toBe(true);
+    move(host.querySelector('#part path')!); advance(16);
+    act(() => root.render(null)); advance();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('offers overlapping circuits once each and previews and selects them', () => {
+    render(denseMap, denseElements);
+    const first = host.querySelector('#part path')!, second = host.querySelector('#other path')!;
+    vi.mocked(document.elementsFromPoint).mockReturnValue([first, second, first.parentElement!]);
+    select.mockClear(); clickMap();
+    const picker = host.querySelector('[role=dialog]')!;
+    const buttons = [...picker.querySelectorAll<HTMLButtonElement>('[data-choice]')];
+    expect(buttons).toHaveLength(2);
+    expect(select).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(buttons[0]);
+    act(() => buttons[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true })));
+    expect(document.activeElement).toBe(buttons[1]);
+    expect(outline().querySelector('path')!.getAttribute('d')).toBe('M10 52 L300 52');
+    act(() => picker.querySelector('.map-picker-list')!.dispatchEvent(new Event('scroll')));
+    expect(host.querySelector('[role=dialog]')).not.toBeNull();
+    act(() => buttons[1].click());
+    expect(select).toHaveBeenCalledWith('other');
+    expect(host.querySelector('[role=dialog]')).toBeNull();
+    expect(outline().children).toHaveLength(0);
+  });
+
+  it('dismisses the chooser with Escape, an outside click or zoom', () => {
+    render(denseMap, denseElements);
+    vi.mocked(document.elementsFromPoint).mockReturnValue([host.querySelector('#part path')!, host.querySelector('#other path')!]);
+    clickMap();
+    act(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })));
+    expect(host.querySelector('[role=dialog]')).toBeNull();
+    expect(document.activeElement).toBe(svgRef.current);
+    clickMap();
+    act(() => document.body.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true })));
+    expect(host.querySelector('[role=dialog]')).toBeNull();
+    clickMap();
+    act(() => host.querySelector<HTMLButtonElement>('[aria-label="Zoom in"]')!.click());
+    expect(host.querySelector('[role=dialog]')).toBeNull();
+  });
+
+  it('selects unambiguous equipment directly and uses the latest callback without rebuilding the SVG', () => {
+    render();
+    const svg = svgRef.current!;
+    vi.mocked(document.elementsFromPoint).mockReturnValue([host.querySelector('#part path')!]);
+    const latest = vi.fn(); render(map, elements, latest);
+    expect(svgRef.current).toBe(svg);
+    clickMap();
+    expect(latest).toHaveBeenCalledWith('line');
+    expect(host.querySelector('[role=dialog]')).toBeNull();
+  });
+
+  it('coalesces wheel zoom and pan without hit tests or accidental selections', () => {
+    render(); select.mockClear();
+    const svg = svgRef.current!;
+    const initial = svg.getAttribute('viewBox');
+    act(() => {
+      for (let i = 0; i < 30; i++) svg.dispatchEvent(new WheelEvent('wheel', { deltaY: -1 }));
+    });
+    expect(svg.getAttribute('viewBox')).toBe(initial);
+    advance(16);
+    expect(svg.getAttribute('viewBox')).not.toBe(initial);
+    const zoomed = svg.getAttribute('viewBox');
+    act(() => svg.dispatchEvent(new MouseEvent('pointerdown', { clientX: 10, clientY: 10 })));
+    for (let i = 0; i < 30; i++) move(svg, 20 + i, 20);
+    expect(svg.getAttribute('viewBox')).toBe(zoomed);
+    advance(16);
+    expect(svg.getAttribute('viewBox')).not.toBe(zoomed);
+    act(() => svg.dispatchEvent(new MouseEvent('pointerup', { clientX: 49, clientY: 20 })));
+    expect(select).not.toHaveBeenCalled();
+    expect(document.elementFromPoint).not.toHaveBeenCalled();
+    expect(document.elementsFromPoint).not.toHaveBeenCalled();
   });
 });

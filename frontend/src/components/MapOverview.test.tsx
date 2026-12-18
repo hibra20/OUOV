@@ -1,0 +1,27 @@
+import { act, createRef } from 'react';
+import { createRoot } from 'react-dom/client';
+import { expect, it, vi } from 'vitest';
+import { MapOverview } from './MapOverview';
+import { showBox } from '../map/interaction';
+import type { MapData } from '../types';
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+it('tracks the viewport without recreating the image and supports keyboard navigation', () => {
+  vi.useFakeTimers();
+  const create = vi.fn(() => 'blob:overview'), revoke = vi.fn();
+  vi.stubGlobal('URL', { createObjectURL: create, revokeObjectURL: revoke });
+  const host = document.createElement('div'), root = createRoot(host), svgRef = createRef<SVGSVGElement>();
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svgRef.current = svg;
+  svg.setAttribute('data-full-view', '0 0 1000 800'); svg.setAttribute('viewBox', '0 0 500 400');
+  act(() => root.render(<MapOverview map={{ svg: '<svg/>' } as MapData} svgRef={svgRef} ready={1} onNavigate={vi.fn()} />));
+  act(() => vi.runOnlyPendingTimers());
+  expect(create).toHaveBeenCalledOnce();
+  showBox(svg, { x: 100, y: 200, w: 300, h: 200 });
+  expect(host.querySelector('rect')!.getAttribute('x')).toBe('100');
+  act(() => host.querySelector('svg')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' })));
+  expect(svg.getAttribute('viewBox')).toBe('130 200 300 200');
+  expect(create).toHaveBeenCalledOnce();
+  act(() => host.querySelector('svg')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home' })));
+  expect(svg.getAttribute('viewBox')).toBe('0 0 1000 800');
+  act(() => root.unmount()); expect(revoke).toHaveBeenCalledWith('blob:overview');
+  vi.unstubAllGlobals(); vi.useRealTimers();
+});

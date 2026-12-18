@@ -1,8 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
-import { applyScene, boundsOf, byId, createMap, drawSelection, equipmentAt, viewBoxOf, type DrawOptions } from '../map/mapScene';
-import { around, scaleOf, toMap, zoomAt, type Box } from '../map/viewbox';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { applyScene, boundsOf, byId, createMap, drawComparison, drawContext, drawSelection, type ChangeMark, type DrawOptions } from '../map/mapScene';
+import { around, type Box } from '../map/viewbox';
 import type { Equipment, MapData, Scene } from '../types';
 import { hoverInfo } from '../map/hover';
+import { fullView, mapInteraction, showBox, zoomMap, type Choices } from '../map/interaction';
+import { MapOverview } from './MapOverview';
+
+export { selectable } from '../map/picking';
 
 export interface Focus {
   ids: string[];
@@ -17,95 +21,39 @@ interface Props {
   drawing: DrawOptions;
   selected: string | null;
   focus: Focus | null;
+  viewport?: { box: Box; nonce: number } | null;
+  context?: ReadonlySet<string> | null;
+  changes?: ChangeMark[];
   onSelect: (id: string | null) => void;
   svgRef: React.RefObject<SVGSVGElement | null>;
   children?: React.ReactNode; // controls that lie on the map
 }
 
-const RING_OFFSETS: [number, number][] = [[0, 0], ...[4, 9].flatMap((r) =>
-  Array.from({ length: 8 }, (_, i): [number, number] => [r * Math.cos((i * Math.PI) / 4), r * Math.sin((i * Math.PI) / 4)]))];
-
-/** What a pointer position means: thin lines also count when they are a few pixels away. */
-function pick(svg: SVGSVGElement, x: number, y: number): string | null {
-  for (const [dx, dy] of RING_OFFSETS) {
-    const id = equipmentAt(svg, document.elementFromPoint(x + dx, y + dy));
-    if (id) return id;
-  }
-  return null;
-}
-
-/** A branch stands for its leg or circuit; those are what a measure usually means. */
-export function selectable(elements: Map<string, Equipment>, id: string): string | null {
-  const element = elements.get(id);
-  if (!element) return null;
-  return element.type === 'SKZ' && element.parent ? element.parent : id;
-}
-
-export function MapView({ map, caption, elements, scene, drawing, selected, focus, onSelect, svgRef, children }: Props) {
+export function MapView({ map, caption, elements, scene, drawing, selected, focus, viewport, context, changes, onSelect, svgRef, children }: Props) {
   const host = useRef<HTMLDivElement>(null);
-  const [hover, setHover] = useState<{ name: string; detail: string; x: number; y: number } | null>(null);
+  const tooltip = useRef<HTMLDivElement>(null);
+  const interaction = useRef<ReturnType<typeof mapInteraction> | null>(null);
+  const [choices, setChoices] = useState<Choices | null>(null);
   const [ready, setReady] = useState(0);
-
-  const show = (box: Box) => svgRef.current?.setAttribute('viewBox', `${box.x} ${box.y} ${box.w} ${box.h}`);
-  const full = (): Box => {
-    const [x, y, w, h] = svgRef.current!.getAttribute('data-full-view')!.split(/[\s,]+/).map(Number);
-    return { x, y, w, h };
-  };
-  const zoom = (factor: number, clientX?: number, clientY?: number) => {
-    const svg = svgRef.current!;
-    const screen = svg.getBoundingClientRect();
-    const box = viewBoxOf(svg);
-    const at = toMap(box, screen, clientX ?? screen.left + screen.width / 2, clientY ?? screen.top + screen.height / 2);
-    show(zoomAt(box, at, factor, full()));
+  const select = useEffectEvent((id: string | null) => onSelect(id));
+  const zoom = (factor: number) => {
+    interaction.current?.clear();
+    if (svgRef.current) zoomMap(svgRef.current, factor);
   };
 
   useEffect(() => {
     const svg = createMap(map.svg);
     host.current!.replaceChildren(svg);
     svgRef.current = svg;
-    setHover(null);
+    svg.setAttribute('tabindex', '0');
+    svg.setAttribute('aria-label', 'Network map');
+    svg.setAttribute('aria-description', 'Drag to pan, scroll to zoom, click to select. Overlapping equipment opens a selection list.');
+    const controls = mapInteraction(svg, host.current!, tooltip.current!, elements, select, setChoices);
+    interaction.current = controls;
     setReady((n) => n + 1);
-    let drag: { x: number; y: number; box: Box; moved: boolean } | null = null;
-    const wheel = (event: WheelEvent) => {
-      event.preventDefault();
-      zoom(Math.exp(event.deltaY * 0.0015), event.clientX, event.clientY);
-    };
-    const down = (event: PointerEvent) => {
-      if (event.button !== 0) return;
-      setHover(null);
-      drag = { x: event.clientX, y: event.clientY, box: viewBoxOf(svg), moved: false };
-      svg.setPointerCapture(event.pointerId);
-    };
-    const move = (event: PointerEvent) => {
-      if (!drag) {
-        const id = equipmentAt(svg, event.target as Element) ?? pick(svg, event.clientX, event.clientY);
-        const info = id ? hoverInfo(elements, id) : null;
-        const box = host.current!.getBoundingClientRect();
-        setHover(info ? { ...info, x: Math.max(12, Math.min(event.clientX - box.left + 16, box.width - 304)),
-          y: Math.max(12, Math.min(event.clientY - box.top + 16, box.height - 90)) } : null);
-        return;
-      }
-      const dx = event.clientX - drag.x;
-      const dy = event.clientY - drag.y;
-      drag.moved ||= Math.hypot(dx, dy) > 4;
-      if (!drag.moved) return;
-      const scale = scaleOf(drag.box, svg.getBoundingClientRect());
-      show({ ...drag.box, x: drag.box.x - dx / scale, y: drag.box.y - dy / scale });
-    };
-    const up = (event: PointerEvent) => {
-      if (drag && !drag.moved) {
-        const id = pick(svg, event.clientX, event.clientY);
-        onSelect(id ? selectable(elements, id) : null);
-      }
-      drag = null;
-    };
-    svg.addEventListener('wheel', wheel, { passive: false });
-    svg.addEventListener('pointerdown', down);
-    svg.addEventListener('pointermove', move);
-    svg.addEventListener('pointerleave', () => setHover(null));
-    svg.addEventListener('pointerup', up);
-    svg.addEventListener('pointercancel', () => (drag = null));
     return () => {
+      controls.destroy();
+      interaction.current = null;
       svg.remove();
       svgRef.current = null;
     };
@@ -114,8 +62,18 @@ export function MapView({ map, caption, elements, scene, drawing, selected, focu
   }, [map, elements]);
 
   useEffect(() => {
-    if (svgRef.current) applyScene(svgRef.current, scene, drawing);
+    interaction.current?.clear();
+    if (svgRef.current) { drawContext(svgRef.current, null); applyScene(svgRef.current, scene, drawing); }
   }, [ready, scene, drawing, svgRef]);
+
+  useEffect(() => {
+    if (svgRef.current) { drawContext(svgRef.current, null); drawComparison(svgRef.current, changes ?? []); }
+  }, [ready, scene, drawing, changes, svgRef]);
+
+  useEffect(() => {
+    interaction.current?.clear();
+    if (svgRef.current) drawContext(svgRef.current, context ?? null);
+  }, [ready, scene, drawing, context, changes, svgRef]);
 
   useEffect(() => {
     if (svgRef.current) drawSelection(svgRef.current, selected && byId(svgRef.current, selected) ? selected : null);
@@ -124,21 +82,51 @@ export function MapView({ map, caption, elements, scene, drawing, selected, focu
   useEffect(() => {
     const svg = svgRef.current;
     if (!svg || !focus) return;
+    interaction.current?.clear();
     const box = boundsOf(svg, focus.ids);
-    if (box) show(around(box, 700 * (map.line_width / 3)));
+    if (box) showBox(svg, around(box, 700 * (map.line_width / 3)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focus]);
 
+  useEffect(() => {
+    if (!viewport || !svgRef.current) return;
+    interaction.current?.clear(); showBox(svgRef.current, viewport.box);
+  }, [ready, viewport, svgRef]);
+
   return (
     <div className="map" data-tour="map">
-      <div className="map-canvas" ref={host} title="Drag to pan, scroll to zoom, click to select" />
+      <div className="map-canvas" ref={host} />
       <div className="map-tools" role="toolbar" aria-label="Map viewport">
         <button onClick={() => zoom(0.7)} aria-label="Zoom in">+</button>
         <button onClick={() => zoom(1 / 0.7)} aria-label="Zoom out">−</button>
-        <button onClick={() => show(full())}>Fit whole map</button>
+        <button onClick={() => { interaction.current?.clear(); if (svgRef.current) showBox(svgRef.current, fullView(svgRef.current)); }}>Fit whole map</button>
       </div>
       <div className="map-caption"><b>{map.title}</b><small>{caption}</small></div>
-      {hover && <div className="map-tooltip" role="tooltip" style={{ left: hover.x, top: hover.y }}><b>{hover.name}</b><small>{hover.detail}</small></div>}
+      <MapOverview map={map} svgRef={svgRef} ready={ready} onNavigate={() => interaction.current?.clear()} />
+      <div className="map-tooltip" role="tooltip" ref={tooltip} hidden><b /><small /></div>
+      {choices && <div className="map-picker" role="dialog" aria-label="Choose equipment"
+        style={{ left: choices.x, top: choices.y }} onKeyDown={(event) => {
+          if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+          const buttons = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('[data-choice]')];
+          const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
+          const next = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1
+            : (at + (event.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length;
+          event.preventDefault(); buttons[next]?.focus();
+        }}>
+        <div className="map-picker-heading"><b>Choose equipment ({choices.ids.length})</b>
+          <button aria-label="Close equipment selection" onClick={() => { interaction.current?.clear(); svgRef.current?.focus({ preventScroll: true }); }}>×</button></div>
+        <div className="map-picker-list" onPointerLeave={() => interaction.current?.preview(null)}>
+          {choices.ids.map((id, i) => {
+            const info = hoverInfo(elements, id)!;
+            const code = elements.get(id)!.code;
+            return <button key={id} data-choice autoFocus={i === 0}
+              onPointerEnter={() => interaction.current?.preview(id)} onFocus={() => interaction.current?.preview(id)}
+              onClick={() => { interaction.current?.clear(); onSelect(id); svgRef.current?.focus({ preventScroll: true }); }}>
+              <b>{info.name}</b><small>{info.detail}{info.detail.includes(code) ? '' : ` · ${code}`}</small>
+            </button>;
+          })}
+        </div>
+      </div>}
       {children}
     </div>
   );

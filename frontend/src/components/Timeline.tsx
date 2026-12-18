@@ -3,7 +3,7 @@ import { STATUS_LABELS, dayNumber, isoDay, shift, showDay, showPeriod } from '..
 import { LIMITS } from '../layout';
 import { current, runs, type Simulation } from '../simulation';
 import { axisRange, extent, nameTexts, rowsInRange, ticks, weekends, type Range } from '../timescale';
-import type { DateChange, Equipment, Measure, Meta, Plan, ViewFilter } from '../types';
+import type { DateChange, Equipment, Measure, Meta, Plan, PlanChange, ViewFilter } from '../types';
 import { fsKey, deviation } from '../myop';
 import { MyopBar } from './MyopBar';
 import { PaneToggle } from './PaneToggle';
@@ -13,6 +13,7 @@ import { Liquid } from './Liquid';
 import { Splitter } from './Splitter';
 
 interface Props {
+  comparison?: PlanChange | null;
   toolbar?: React.ReactNode;
   meta: Meta;
   plan: Plan;
@@ -182,7 +183,7 @@ function Bar({ measure, range, width, color, title, onClick, badge }: {
   );
 }
 
-export function Timeline({ meta, plan, elements, filter, active, selected, today, simulation: sim, collapsed, names, namesMax, onNames, onCollapse, onWindow, onPick, originalPlan = plan, editable = false, onChange, onReorder, toolbar }: Props) {
+export function Timeline({ meta, plan, elements, filter, active, selected, today, simulation: sim, collapsed, names, namesMax, onNames, onCollapse, onWindow, onPick, originalPlan = plan, editable = false, onChange, onReorder, toolbar, comparison }: Props) {
   const [selection, setSelection] = useState<Set<string>>(new Set());
   const [preview, setPreview] = useState<DateChange[]>([]);
   const dragRow = useRef<string | null>(null);
@@ -202,8 +203,12 @@ export function Timeline({ meta, plan, elements, filter, active, selected, today
   useEffect(() => { setPreview([]); }, [editable]);
   const full = useMemo(() => {
     const current = extent(plan), reported = extent(originalPlan);
-    return current && reported ? [Math.min(current[0], reported[0]), Math.max(current[1], reported[1])] as Range : current;
-  }, [plan, originalPlan]);
+    const compared = [comparison?.before?.start, comparison?.before?.end, comparison?.after?.start, comparison?.after?.end]
+      .filter((d): d is string => !!d).map(dayNumber);
+    const spans = [current, reported, ...(compared.length ? [[Math.floor(Math.min(...compared)), Math.floor(Math.max(...compared)) + 1] as Range] : [])]
+      .filter((s): s is Range => s !== null);
+    return spans.length ? [Math.min(...spans.map((s) => s[0])), Math.max(...spans.map((s) => s[1]))] as Range : null;
+  }, [plan, originalPlan, comparison]);
   const [axis, width] = useWidth();
   // while simulating, the axis shows what is walked through
   const range: Range | null = full ? (sim ? [sim.from, sim.to] : axisRange(filter.start, filter.end, full)) : null;
@@ -292,6 +297,15 @@ export function Timeline({ meta, plan, elements, filter, active, selected, today
             </div>
           </div>
           <div className="tl-scroll">
+            {comparison && <div className="comparison-timeline" aria-label={`Comparison timeline ${comparison.id}`}>
+              {([['Before', comparison.before], ['Current', comparison.after]] as const).map(([label, state]) => <div className="tl-row" key={label}>
+                <span className="tl-label">{label} · {comparison.id}</span><div className="tl-track">
+                  {state?.start ? <span className={`comparison-bar ${label === 'Before' ? 'before' : 'after'}`}
+                    title={`${label}: ${showPeriod(state.start, state.end)}`}
+                    style={place(range, Math.max(first, dayNumber(state.start)), Math.min(end, dayNumber(state.end ?? state.start)))} />
+                    : <small>{state ? 'No dates' : label === 'Before' ? 'Added in current plan' : 'Removed from current plan'}</small>}
+                </div></div>)}
+            </div>}
             <div className="tl-rows">
               <div className="tl-grid" aria-hidden="true">
                 <div className="tl-track">

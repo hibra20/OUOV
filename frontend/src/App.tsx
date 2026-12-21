@@ -138,12 +138,11 @@ export function App() {
   const neighbourhood = useMemo(() => networkIndex(elements), [elements]);
   const context = useMemo(() => selected && neighbourDepth ? neighbourhood(selected, neighbourDepth) : null, [neighbourhood, selected, neighbourDepth]);
   useEffect(() => { if (context) setFocus((f) => ({ ids: [...context], nonce: (f?.nonce ?? 0) + 1 })); }, [context]);
-  const filtered = useMemo(() => hiddenIds(elements, visibility), [elements, visibility]);
-  const drawing = useMemo(
-    () => ({ ghost, manuallyHidden, filtered, stationNames: visibility.stationNames, lineNames: visibility.lineNames,
-      overhead: visibility.overhead, cable: visibility.cable, junctions: visibility.junctions, transitions: visibility.transitions }),
-    [ghost, manuallyHidden, filtered, visibility],
-  );
+  const { stationNames, lineNames, levels, overhead, cable, transformers, junctions, transitions, hiddenOperators } = visibility;
+  const filtered = useMemo(() => hiddenIds(elements, { levels, overhead, cable, transformers, junctions, transitions, hiddenOperators }),
+    [elements, levels, overhead, cable, transformers, junctions, transitions, hiddenOperators]);
+  const drawing = useMemo(() => ({ ghost, manuallyHidden, filtered, overhead, cable, junctions, transitions }),
+    [ghost, manuallyHidden, filtered, overhead, cable, junctions, transitions]);
   useEffect(() => saveVisibility(visibility), [visibility]);
   const problems = useMemo(() => plan?.issues.filter((i) => i.severity === 'error') ?? [], [plan]);
   // every newly read plan (import, other map, start) says at once what it could not show
@@ -404,6 +403,11 @@ export function App() {
             <div className="board-under" inert={board !== 'map'}>
             <MapView map={map} caption={plan ? `${sim ? `Simulation ${label(sim)} · ` : ''}${plan.filename}` : `${map.filename ?? "SVG loaded"} · no plan yet`}
               elements={elements} scene={plan ? shownScene : null} drawing={drawing}
+              stationNames={stationNames} lineNames={lineNames}
+              onToggleNames={() => setVisibility(v => {
+                const show = !(v.stationNames || v.lineNames);
+                return { ...v, stationNames: show, lineNames: show };
+              })}
               selected={selected} focus={focus} viewport={mapViewport} context={context} changes={changeMarks} onSelect={setSelected} svgRef={svgRef}>
                 {comparison && <div className="comparison-legend"><b>{change ? change.id : 'Plan comparison'}</b>
                   <span style={{ color: CHANGE_COLOURS.added }}>Added</span><span style={{ color: CHANGE_COLOURS.removed }}>Removed</span><span style={{ color: CHANGE_COLOURS.changed }}>Changed</span>

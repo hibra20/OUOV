@@ -1,63 +1,71 @@
 import { viewBoxOf } from './mapScene';
 import { movingViewport, scaleOf, toMap, zoomAt, type Box } from './viewbox';
 
-const motions = new WeakMap<Element, { preview: (box: Box) => void; finish: () => void }>();
-export function previewMotion(svg: Element, box: Box): boolean {
-  const motion = motions.get(svg);
-  if (!motion) return false;
-  motion.preview(box); return true;
-}
-export function finishMotion(svg: Element) { motions.get(svg)?.finish(); }
+export const NAVIGATION_IDLE_MS = 700;
+type Motion = ReturnType<typeof mapMotion>;
+const motions = new WeakMap<Element, Motion>();
+export function motionFor(svg: Element) { return motions.get(svg); }
 
-/** Large drawings are painted into an overscanned HTML surface once per gesture.
- * Frames move that surface on the compositor; the exact SVG viewport is committed
- * on release/idle. Rebase before the bounded overscan can expose an empty edge. */
-export function mapMotion(svg: SVGSVGElement, surface: HTMLElement, host: HTMLElement, full: Box) {
+/** All navigation uses the logical box. On dense maps the compositor moves a
+ * permanently overscanned surface around an SVG of the exact host dimensions. */
+export function mapMotion(svg: SVGSVGElement, surface: HTMLElement, host: HTMLElement, full: Box, composite = true) {
   let base: Box | null = null, screen: DOMRect | null = null;
   let idle: ReturnType<typeof setTimeout> | undefined;
   const publish = (box: Box) => svg.dispatchEvent(new CustomEvent('map-viewport', { detail: box }));
-  const write = (box: Box) => svg.setAttribute('viewBox', `${box.x} ${box.y} ${box.w} ${box.h}`);
+  const write = (box: Box) => {
+    const value = `${box.x} ${box.y} ${box.w} ${box.h}`;
+    if (svg.getAttribute('viewBox') !== value) svg.setAttribute('viewBox', value);
+  };
+  surface.toggleAttribute('data-overscan', composite);
+  const bounds = () => screen ??= host.getBoundingClientRect();
   const finish = () => {
-    clearTimeout(idle); idle = undefined;
+    clearTimeout(idle);
+    screen = null;
     if (!base) return;
-    const box = movingViewport.get(svg)!;
-    base = null; screen = null; movingViewport.delete(svg);
-    surface.removeAttribute('data-moving');
-    surface.style.removeProperty('inset');
+    const box = viewBoxOf(svg);
+    base = null;
+    movingViewport.delete(svg);
+    write(box);
     surface.style.removeProperty('transform');
-    surface.style.removeProperty('will-change');
-    write(box); publish(box);
+    surface.removeAttribute('data-moving');
   };
-  const begin = () => {
-    base = viewBoxOf(svg); screen = host.getBoundingClientRect();
-    movingViewport.set(svg, base);
-    surface.setAttribute('data-moving', '');
-    surface.style.inset = '-25%';
-    surface.style.willChange = 'transform';
-    write({ x: base.x - base.w / 4, y: base.y - base.h / 4, w: base.w * 1.5, h: base.h * 1.5 });
+  const settle = () => {
+    clearTimeout(idle);
+    idle = setTimeout(finish, NAVIGATION_IDLE_MS);
   };
-  const preview = (box: Box) => {
-    if (!base) begin();
-    const original = base!, rect = screen!, scale = scaleOf(box, rect), ratio = scale / scaleOf(original, rect);
-    const dx = (original.x + original.w / 2 - box.x - box.w / 2) * scale;
-    const dy = (original.y + original.h / 2 - box.y - box.h / 2) * scale;
-    const left = rect.width * (0.5 - ratio * 0.75) + dx;
-    const top = rect.height * (0.5 - ratio * 0.75) + dy;
-    movingViewport.set(svg, box);
-    if (left > 0 || top > 0 || left + rect.width * 1.5 * ratio < rect.width || top + rect.height * 1.5 * ratio < rect.height) {
-      finish(); begin();
-    } else surface.style.transform = `translate3d(${dx}px,${dy}px,0) scale(${ratio})`;
+  const preview = (box: Box, held = false) => {
+    if (!base) {
+      base = viewBoxOf(svg);
+      surface.setAttribute('data-moving', '');
+    }
+    if (composite) {
+      const rect = bounds(), scale = scaleOf(box, rect), ratio = scale / scaleOf(base, rect);
+      const dx = (base.x + base.w / 2 - box.x - box.w / 2) * scale;
+      const dy = (base.y + base.h / 2 - box.y - box.h / 2) * scale;
+      // The surface has 25% of the host size in spare pixels on each side.
+      if (Math.abs(dx) > rect.width * (.75 * ratio - .5) || Math.abs(dy) > rect.height * (.75 * ratio - .5)) {
+        base = box;
+        write(box);
+        surface.style.removeProperty('transform');
+      } else {
+        surface.style.transform = `translate3d(${dx}px,${dy}px,0) scale(${ratio})`;
+      }
+      movingViewport.set(svg, box);
+    } else write(box);
     publish(box);
-    clearTimeout(idle); idle = setTimeout(finish, 160);
+    if (held) clearTimeout(idle); else settle();
   };
-  svg.addEventListener('map-before-viewport', finish);
-  motions.set(svg, { preview, finish });
-  return {
-    preview, finish,
-    zoom(factor: number, x: number, y: number) {
-      const box = viewBoxOf(svg), rect = screen ?? host.getBoundingClientRect();
-      preview(zoomAt(box, toMap(box, rect, x, y), factor, full));
+  const motion = {
+    preview, finish, settle, bounds,
+    get active() { return base !== null; },
+    zoom(factor: number, x?: number, y?: number) {
+      const box = viewBoxOf(svg), rect = bounds();
+      const at = toMap(box, rect, x ?? rect.left + rect.width / 2, y ?? rect.top + rect.height / 2);
+      preview(zoomAt(box, at, factor, full));
     },
     destroy() { finish(); motions.delete(svg); svg.removeEventListener('map-before-viewport', finish); },
   };
+  svg.addEventListener('map-before-viewport', finish);
+  motions.set(svg, motion);
+  return motion;
 }

@@ -263,10 +263,15 @@ coalesced to animation frames. Full overlap enumeration happens on click; no sec
 hover. Network adjacency is indexed once per loaded map, and full-plan notice results are reused until the loaded
 data changes. Long plan and graph lists reveal further rows as they are scrolled into view.
 
-Large drawings use a composited preview during dragging and wheel zoom, including dragging in the overview.
-Names briefly disappear during the gesture and return when the exact SVG view is committed, on release or after
-160 ms of zoom inactivity. The preview has a bounded drawing margin and refreshes before movement can expose an
-empty edge. The overview keeps a small cached bitmap. Equipment geometry and the exported SVG remain exact.
+Use **Labels** beside the zoom buttons to hide long equipment names. **Labels off** persists across sessions.
+Click again to enable both name categories. Under **Show on map → Equipment and names**, choose **Substation
+names** and **Line and point names** independently. **Labels partial** means one category is enabled. Hover over
+equipment at rest to read its full name with any of these settings.
+
+Wheel and trackpad zoom, the zoom buttons, dragging, and overview navigation temporarily remove names from the
+drawing. Enabled names return after 700 ms of inactivity, measured from release when dragging. Large maps move
+a composited surface with a 25% margin. Saved views use the logical coordinates even mid-gesture. SVG and PNG
+exports use the manual label settings.
 
 Actual speed depends on SVG geometry, file size, browser and hardware. There is no guarantee of a particular frame
 rate for an arbitrary ENTSO-E drawing. For dense regions, combine a saved regional view, voltage filters, the overview
@@ -278,12 +283,14 @@ A reproducible performance fixture converts the public **PyPSA-Eur v0.7** networ
 808,922 geometry points** and **33,073 selectable display objects**, with 5,000 synthetic planning measures. The
 object count includes separate station/busbar and circuit/section groups; it is not a count of physical assets.
 
-On an Apple M5, the paired production test measured a median pan/zoom frame interval of **125 ms before** and
-**8.3 ms after** optimization, using the same corrected example and browser settings. Pan p95 is 16.6 ms and zoom
-p95 is 9.4 ms. Exact redraws at gesture boundaries still produce longer pauses. Frame intervals are scheduling
-measurements, not guaranteed displayed FPS; see the report for the complete results and limitations.
+On an Apple M5, eight browser-routed wheel steps with simultaneous mouse movement reduced the p95 frame interval
+from **166.7 to 16.8 ms** and the Long Task count from **21 to 2**. The measurement includes the first input
+and the final redraw. An exact redraw after repeated zoom-button clicks still produced a **179 ms** task.
+The report gives p50, p95, p99 and maxima for each input sequence. [Performance results and method](docs/PERFORMANCE.md).
 
-![Public European network loaded with 5,000 synthetic planning measures](docs/screenshots/17-performance-europe.jpg)
+![European planning view with map labels enabled](docs/screenshots/17-performance-europe.jpg)
+
+![The same view with labels disabled using the map toolbar](docs/screenshots/18-map-labels-hidden.jpg)
 
 Network data: Xiong, Fioriti, Neumann, Riepin and Brown,
 [PyPSA-Eur v0.7](https://zenodo.org/records/18619025), © OpenStreetMap contributors, ODbL 1.0.
@@ -642,7 +649,7 @@ graphify cluster-only . --no-label
 ```
 
 Open `graphify-out/graph.html` to explore dependencies. For targeted questions, use commands such as
-`graphify callers zoomMap` or `graphify chain mapInteraction mapMotion`. Refresh after source changes;
+`graphify callers setMapNames` or `graphify chain mapInteraction mapMotion`. Refresh after source changes;
 the graph supports source navigation while browser measurements establish performance.
 
 ```sh

@@ -1,9 +1,9 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { applyScene, boundsOf, byId, createMap, drawComparison, drawContext, drawSelection, type ChangeMark, type DrawOptions } from '../map/mapScene';
+import { applyScene, setMapNames, boundsOf, byId, createMap, drawComparison, drawContext, drawSelection, type ChangeMark, type DrawOptions } from '../map/mapScene';
 import { around, type Box } from '../map/viewbox';
 import type { Equipment, MapData, Scene } from '../types';
 import { hoverInfo } from '../map/hover';
-import { fullView, mapInteraction, showBox, zoomMap, type Choices } from '../map/interaction';
+import { mapInteraction, showBox, type Choices } from '../map/interaction';
 import { MapOverview } from './MapOverview';
 
 export { selectable } from '../map/picking';
@@ -19,6 +19,9 @@ interface Props {
   elements: Map<string, Equipment>;
   scene: Scene | null;
   drawing: DrawOptions;
+  stationNames: boolean;
+  lineNames: boolean;
+  onToggleNames: () => void;
   selected: string | null;
   focus: Focus | null;
   viewport?: { box: Box; nonce: number } | null;
@@ -29,18 +32,14 @@ interface Props {
   children?: React.ReactNode; // controls that lie on the map
 }
 
-export function MapView({ map, caption, elements, scene, drawing, selected, focus, viewport, context, changes, onSelect, svgRef, children }: Props) {
+export function MapView({ map, caption, elements, scene, drawing, stationNames, lineNames, onToggleNames, selected, focus, viewport, context, changes, onSelect, svgRef, children }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const tooltip = useRef<HTMLDivElement>(null);
   const interaction = useRef<ReturnType<typeof mapInteraction> | null>(null);
   const [choices, setChoices] = useState<Choices | null>(null);
   const [ready, setReady] = useState(0);
+  const namesState = stationNames === lineNames ? stationNames : 'mixed';
   const select = useEffectEvent((id: string | null) => onSelect(id));
-  const zoom = (factor: number) => {
-    interaction.current?.clear();
-    if (svgRef.current) zoomMap(svgRef.current, factor);
-  };
-
   useEffect(() => {
     const svg = createMap(map.svg);
     const surface = document.createElement('div');
@@ -51,7 +50,7 @@ export function MapView({ map, caption, elements, scene, drawing, selected, focu
     svg.setAttribute('aria-label', 'Network map');
     svg.setAttribute('aria-description', 'Drag to pan, scroll to zoom, click to select. Overlapping equipment opens a selection list.');
     const complex = elements.size >= 2000 || map.svg.length >= 500_000;
-    const controls = mapInteraction(svg, host.current!, tooltip.current!, elements, select, setChoices, complex ? surface : undefined);
+    const controls = mapInteraction(svg, host.current!, tooltip.current!, elements, select, setChoices, surface, complex);
     interaction.current = controls;
     setReady((n) => n + 1);
     return () => {
@@ -63,6 +62,10 @@ export function MapView({ map, caption, elements, scene, drawing, selected, focu
     // the handlers only use refs and state setters; a new map builds a new element
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map, elements]);
+
+  useEffect(() => {
+    if (svgRef.current) setMapNames(svgRef.current, stationNames, lineNames);
+  }, [ready, stationNames, lineNames, svgRef]);
 
   useEffect(() => {
     interaction.current?.clear();
@@ -100,12 +103,15 @@ export function MapView({ map, caption, elements, scene, drawing, selected, focu
     <div className="map" data-tour="map">
       <div className="map-canvas" ref={host} />
       <div className="map-tools" role="toolbar" aria-label="Map viewport">
-        <button onClick={() => zoom(0.7)} aria-label="Zoom in">+</button>
-        <button onClick={() => zoom(1 / 0.7)} aria-label="Zoom out">−</button>
-        <button onClick={() => { interaction.current?.clear(); if (svgRef.current) showBox(svgRef.current, fullView(svgRef.current)); }}>Fit whole map</button>
+        <button onClick={() => interaction.current?.zoom(0.7)} aria-label="Zoom in">+</button>
+        <button onClick={() => interaction.current?.zoom(1 / 0.7)} aria-label="Zoom out">−</button>
+        <button onClick={() => interaction.current?.fit()}>Fit whole map</button>
+        <button className="map-names" aria-label="Map labels" aria-pressed={namesState}
+          title={stationNames || lineNames ? 'Hide all map labels' : 'Show substation, line and point names'}
+          onClick={onToggleNames}>Labels {namesState === 'mixed' ? 'partial' : namesState ? 'on' : 'off'}</button>
       </div>
       <div className="map-caption"><b>{map.title}</b><small>{caption}</small></div>
-      <MapOverview map={map} svgRef={svgRef} ready={ready} onNavigate={() => interaction.current?.clear()} />
+      <MapOverview map={map} svgRef={svgRef} ready={ready} onNavigate={() => interaction.current?.resetInput()} />
       <div className="map-tooltip" role="tooltip" ref={tooltip} hidden><b /><small /></div>
       {choices && <div className="map-picker" role="dialog" aria-label="Choose equipment"
         style={{ left: choices.x, top: choices.y }} onKeyDown={(event) => {

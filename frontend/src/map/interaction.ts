@@ -2,7 +2,7 @@ import type { Equipment } from '../types';
 import { hoverInfo } from './hover';
 import { drawHover, viewBoxOf } from './mapScene';
 import { clickTargets, directTarget, hoverTarget } from './picking';
-import { scaleOf, toMap, zoomAt, type Box } from './viewbox';
+import { scaleOf, type Box } from './viewbox';
 import { mapMotion } from './motion';
 
 export interface Choices { ids: string[]; x: number; y: number }
@@ -19,19 +19,12 @@ export function showBox(svg: SVGSVGElement, box: Box) {
   svg.dispatchEvent(new CustomEvent('map-viewport', { detail: box }));
 }
 
-export function zoomMap(svg: SVGSVGElement, factor: number, x?: number, y?: number) {
-  const screen = svg.getBoundingClientRect();
-  const box = viewBoxOf(svg);
-  const at = toMap(box, screen, x ?? screen.left + screen.width / 2, y ?? screen.top + screen.height / 2);
-  showBox(svg, zoomAt(box, at, factor, fullView(svg)));
-}
-
 /** Install once per map. Pointer coordinates, tooltip movement and panning never enter
  * React state. Only opening/closing the explicit equipment chooser renders React. */
 export function mapInteraction(svg: SVGSVGElement, host: HTMLElement, tooltip: HTMLElement,
   elements: Map<string, Equipment>, onSelect: (id: string | null) => void, onChoices: (choices: Choices | null) => void,
-  surface?: HTMLElement) {
-  const motion = surface ? mapMotion(svg, surface, host, fullView(svg)) : null;
+  surface: HTMLElement, composite: boolean) {
+  const motion = mapMotion(svg, surface, host, fullView(svg), composite);
   let frame = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let pointer: Pointer | null = null;
@@ -62,13 +55,13 @@ export function mapInteraction(svg: SVGSVGElement, host: HTMLElement, tooltip: H
     onChoices(null);
   };
   const cancelFrame = () => { cancelAnimationFrame(frame); frame = 0; };
-  const clear = () => {
+  const resetInput = () => {
     cancelFrame(); pointer = null; wheelDelta = 0;
-    motion?.finish();
     if (drag && svg.hasPointerCapture?.(drag.pointerId)) svg.releasePointerCapture(drag.pointerId);
     drag = null;
     hideHover(); closeChoices();
   };
+  const clear = () => { resetInput(); motion.finish(); };
   const positionTooltip = (p: Pointer) => {
     rect ??= host.getBoundingClientRect();
     const x = Math.max(12, Math.min(p.x - rect.left + 16, rect.width - tooltipWidth - 12));
@@ -126,15 +119,14 @@ export function mapInteraction(svg: SVGSVGElement, host: HTMLElement, tooltip: H
     if (!drag?.moved || !pointer) return;
     const box = { ...drag.box, x: drag.box.x - (pointer.x - drag.x) / drag.scale,
       y: drag.box.y - (pointer.y - drag.y) / drag.scale };
-    if (motion) motion.preview(box); else showBox(svg, box);
+    motion.preview(box, true);
   };
   const schedule = () => {
     if (frame) return;
     frame = requestAnimationFrame(() => {
       frame = 0;
       if (wheelDelta) {
-        if (motion) motion.zoom(Math.exp(wheelDelta * 0.0015), wheelX, wheelY);
-        else zoomMap(svg, Math.exp(wheelDelta * 0.0015), wheelX, wheelY);
+        motion.zoom(Math.exp(wheelDelta * 0.0015), wheelX, wheelY);
         wheelDelta = 0;
       } else if (drag) pan();
       else if (pointer && !choicesOpen) hover(pointer);
@@ -144,22 +136,21 @@ export function mapInteraction(svg: SVGSVGElement, host: HTMLElement, tooltip: H
     event.preventDefault();
     hideHover(); closeChoices(); pointer = null;
     // Do not mix the original pan coordinates with a changed zoom transform.
-    if (drag) clear();
+    if (drag) resetInput();
     wheelDelta += event.deltaY; wheelX = event.clientX; wheelY = event.clientY;
     schedule();
   };
   const down = (event: PointerEvent) => {
     if (event.button !== 0 || drag) return;
-    clear();
+    resetInput();
     const box = viewBoxOf(svg);
-    drag = { x: event.clientX, y: event.clientY, box, scale: scaleOf(box, svg.getBoundingClientRect()),
+    drag = { x: event.clientX, y: event.clientY, box, scale: scaleOf(box, motion.bounds()),
       moved: false, pointerId: event.pointerId };
     svg.setPointerCapture?.(event.pointerId);
   };
   const move = (event: PointerEvent) => {
     if (drag && drag.pointerId !== event.pointerId) return;
-    if (!drag && (choicesOpen || event.pointerType === 'touch')) return;
-    if (!drag) motion?.finish();
+    if (!drag && (wheelDelta || motion.active || choicesOpen || event.pointerType === 'touch')) return;
     pointer = { x: event.clientX, y: event.clientY, target: event.target instanceof Element ? event.target : null };
     if (drag) drag.moved ||= Math.hypot(pointer.x - drag.x, pointer.y - drag.y) > 4;
     schedule();
@@ -170,9 +161,10 @@ export function mapInteraction(svg: SVGSVGElement, host: HTMLElement, tooltip: H
     pointer = { x: event.clientX, y: event.clientY, target: null };
     drag.moved ||= Math.hypot(pointer.x - drag.x, pointer.y - drag.y) > 4;
     const moved = drag.moved;
-    if (moved) pan();
+    if (moved) {
+      pan(); resetInput(); motion.settle(); return;
+    }
     clear();
-    if (moved) return;
     const ids = clickTargets(svg, elements, event.clientX, event.clientY);
     if (ids.length <= 1) { onSelect(ids[0] ?? null); return; }
     const box = host.getBoundingClientRect();
@@ -184,6 +176,9 @@ export function mapInteraction(svg: SVGSVGElement, host: HTMLElement, tooltip: H
     if (!drag) { pointer = null; if (!wheelDelta) cancelFrame(); }
     // A chooser preview belongs to the chooser, not to the underlying SVG.
     if (!choicesOpen) hideHover();
+  };
+  const lostCapture = (event: PointerEvent) => {
+    if (drag?.pointerId === event.pointerId) clear();
   };
   const outside = (event: PointerEvent) => {
     if (choicesOpen && !(event.target instanceof Element && event.target.closest('.map-picker'))) clear();
@@ -199,29 +194,33 @@ export function mapInteraction(svg: SVGSVGElement, host: HTMLElement, tooltip: H
   };
   const resize = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(clear);
   resize?.observe(host);
-  svg.addEventListener('wheel', wheel, { passive: false });
-  svg.addEventListener('pointerdown', down);
-  svg.addEventListener('pointermove', move);
-  svg.addEventListener('pointerup', up);
+  host.addEventListener('wheel', wheel, { passive: false, capture: true });
+  host.addEventListener('pointerdown', down, true);
+  host.addEventListener('pointermove', move, true);
+  host.addEventListener('pointerup', up, true);
+  host.addEventListener('pointerleave', leave);
   svg.addEventListener('pointerleave', leave);
-  svg.addEventListener('pointercancel', clear);
-  svg.addEventListener('lostpointercapture', leave);
+  host.addEventListener('pointercancel', clear, true);
+  svg.addEventListener('lostpointercapture', lostCapture);
   document.addEventListener('pointerdown', outside);
   document.addEventListener('keydown', key);
   window.addEventListener('blur', clear);
   window.addEventListener('scroll', scroll, true);
   return {
-    clear,
+    clear, resetInput,
+    zoom(factor: number) { resetInput(); motion.zoom(factor); },
+    fit() { resetInput(); motion.preview(fullView(svg)); },
     preview: highlight,
     destroy() {
-      clear(); motion?.destroy(); resize?.disconnect();
-      svg.removeEventListener('wheel', wheel);
-      svg.removeEventListener('pointerdown', down);
-      svg.removeEventListener('pointermove', move);
-      svg.removeEventListener('pointerup', up);
+      clear(); motion.destroy(); resize?.disconnect();
+      host.removeEventListener('wheel', wheel, true);
+      host.removeEventListener('pointerdown', down, true);
+      host.removeEventListener('pointermove', move, true);
+      host.removeEventListener('pointerup', up, true);
+      host.removeEventListener('pointerleave', leave);
       svg.removeEventListener('pointerleave', leave);
-      svg.removeEventListener('pointercancel', clear);
-      svg.removeEventListener('lostpointercapture', leave);
+      host.removeEventListener('pointercancel', clear, true);
+      svg.removeEventListener('lostpointercapture', lostCapture);
       document.removeEventListener('pointerdown', outside);
       document.removeEventListener('keydown', key);
       window.removeEventListener('blur', clear);

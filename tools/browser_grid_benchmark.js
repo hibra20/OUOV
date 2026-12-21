@@ -39,10 +39,12 @@ async () => {
   } catch { result.environment.gpu = 'unavailable'; }
   const box = () => document.querySelector('.map-canvas svg');
   const writeBox = (svg, values) => {
+    svg.dispatchEvent(new Event('map-before-viewport'));
     svg.setAttribute('viewBox', values.join(' '));
     const [x, y, w, h] = values;
     svg.dispatchEvent(new CustomEvent('map-viewport', { detail: { x, y, w, h } }));
   };
+  let endInput;
   window.gridBenchmark = {
     result,
     async open() {
@@ -123,7 +125,7 @@ async () => {
         }
         if (mode === 'pan') svg.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0, pointerId: 31,
           clientX: centre.x + Math.sin((frames - 1) / 12) * 90, clientY: centre.y + Math.cos((frames - 1) / 12) * 55 }));
-        await frame(); await frame(); await delay(180);
+        await frame(); await frame(); await delay(1100); await frame(); await frame();
       } finally {
         if (mode === 'pan' || mode === 'pick') { svg.setPointerCapture = capture; svg.hasPointerCapture = held; }
       }
@@ -140,6 +142,157 @@ async () => {
       if (mode === 'pan' || mode === 'zoom') writeBox(svg, initialBox.split(/[\s,]+/).map(Number));
       svg.dispatchEvent(new PointerEvent('pointerleave'));
       return report;
+    },
+    // Include the first input, inter-step pauses, idle commit, and restored labels.
+    async navigation(mode) {
+      const svg = box(), host = svg.closest('.map-canvas'), surface = svg.parentElement;
+      const config = configuration(), bounds = host.getBoundingClientRect();
+      const x = bounds.left + bounds.width / 2, y = bounds.top + bounds.height / 2;
+      const button = dir => document.querySelector(`button[aria-label="Zoom ${dir}"]`);
+      const mouse = (type, dx = 0, dy = 0) => svg.dispatchEvent(new PointerEvent(type, {
+        bubbles: true, button: 0, buttons: type === 'pointerup' ? 0 : 1,
+        pointerType: 'mouse', pointerId: 31, clientX: x + dx, clientY: y + dy,
+      }));
+      const wheel = dy => svg.dispatchEvent(new WheelEvent('wheel', {
+        bubbles: true, cancelable: true, clientX: x, clientY: y, deltaY: dy,
+      }));
+      const capture = svg.setPointerCapture;
+      let writes = 0, starts = 0;
+      const observer = new MutationObserver(records => {
+        for (const change of records) {
+          if (change.attributeName === 'viewBox') writes++;
+          else if (change.oldValue === null) starts++;
+        }
+      });
+      observer.observe(svg, { attributes: true, attributeFilter: ['viewBox'] });
+      observer.observe(surface, { attributes: true, attributeOldValue: true, attributeFilter: ['data-moving'] });
+      if (mode === 'pan') svg.setPointerCapture = () => {};
+      const intervals = [];
+      let previous = await frame(), raf;
+      const sample = now => {
+        intervals.push(now - previous); previous = now; raf = requestAnimationFrame(sample);
+      };
+      raf = requestAnimationFrame(sample);
+      const start = performance.now(), commits = boot.commits;
+      let released;
+      try {
+        if (mode === 'pan') mouse('pointerdown');
+        const spaced = ['wheel_steps', 'wheel_mouse', 'buttons'].includes(mode);
+        for (let i = 0; i < (spaced ? 8 : 90); i++) {
+          if (mode === 'pan') mouse('pointermove', Math.sin(i / 12) * 90, Math.cos(i / 12) * 55);
+          else if (mode === 'buttons') button(i % 2 ? 'out' : 'in').click();
+          else wheel((i % 2 ? 1 : -1) * (spaced ? 80 : 6));
+          if (mode === 'wheel_mouse') {
+            await frame(); mouse('pointermove', i + 1);
+          }
+          if (spaced && i < 7) await delay(240); else await frame();
+        }
+        if (mode === 'pan') mouse('pointerup', Math.sin(89 / 12) * 90, Math.cos(89 / 12) * 55);
+        released = performance.now();
+        await delay(1100); await frame(); await frame();
+      } finally {
+        cancelAnimationFrame(raf); observer.disconnect();
+        if (mode === 'pan') svg.setPointerCapture = capture;
+      }
+      const end = performance.now();
+      await delay(60); // allow the longtask observer to deliver boundary entries
+      const tasks = boot.longTasks.filter(t => t.at >= start && t.at < end);
+      const report = { mode, configuration: config, frame_intervals: summary(intervals),
+        long_tasks: tasks.map(t => ({ offset_ms: t.at - start, duration_ms: t.duration })),
+        release_ms: released - start, measured_ms: end - start, viewbox_writes: writes,
+        preview_starts: starts, react_commits: boot.commits === null ? null : boot.commits - commits };
+      result.phases.push(report);
+      return report;
+    },
+    async startInput(mode) {
+      const config = configuration(), intervals = [], start = await frame(), commits = boot.commits;
+      let previous = start, raf;
+      const sample = now => {
+        intervals.push(now - previous); previous = now; raf = requestAnimationFrame(sample);
+      };
+      raf = requestAnimationFrame(sample);
+      endInput = async () => {
+        const release = performance.now();
+        await delay(1100); await frame(); await frame();
+        cancelAnimationFrame(raf);
+        const end = performance.now();
+        await delay(60);
+        result.phases.push({ mode, configuration: config, frame_intervals: summary(intervals),
+          release_ms: release - start, measured_ms: end - start,
+          long_tasks: boot.longTasks.filter(t => t.at >= start && t.at < end)
+            .map(t => ({ offset_ms: t.at - start, duration_ms: t.duration })),
+          react_commits: boot.commits === null ? null : boot.commits - commits });
+      };
+    },
+    endInput() { return endInput(); },
+    async verifyNavigation() {
+      const svg = box(), surface = svg.parentElement, host = surface.parentElement;
+      const label = svg.querySelector('text[data-map-name="station"]');
+      const toggle = document.querySelector('.map-names'), mini = document.querySelector('.map-overview > svg');
+      const check = (condition, message) => { if (!condition) throw new Error(message); };
+      const hidden = () => getComputedStyle(label).display === 'none';
+      const moving = () => surface.hasAttribute('data-moving');
+      const rect = host.getBoundingClientRect(), x = Math.round(rect.left + rect.width * .42), y = Math.round(rect.top + rect.height * .61);
+      const anchor = new DOMPoint(x, y).matrixTransform(svg.getScreenCTM().inverse());
+      const error = () => {
+        const p = anchor.matrixTransform(svg.getScreenCTM());
+        return Math.hypot(p.x - x, p.y - y);
+      };
+      const wheel = () => svg.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, clientX: x, clientY: y, deltaY: -45 }));
+      wheel(); await frame(); await frame();
+      const during = error();
+      check(moving() && hidden(), 'Wheel labels still rendered');
+      await delay(240);
+      svg.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: x+3, clientY: y }));
+      check(moving() && hidden(), 'Mouse movement interrupted the wheel gesture');
+      wheel(); await delay(950);
+      const after = error();
+      check(!moving() && !hidden() && Math.max(during, after) < .1, `Zoom anchor or idle restore failed: ${during} / ${after} px, moving=${moving()}, hidden=${hidden()}`);
+      document.querySelector('button[aria-label="Zoom in"]').click(); await frame();
+      check(moving() && hidden(), 'Button did not suppress labels');
+      const mark = svg.querySelector('#highlights path');
+      toggle.click(); await delay(950);
+      const switches = [...document.querySelectorAll('label.check')].filter(e => /names/i.test(e.textContent));
+      check(toggle.getAttribute('aria-pressed') === 'false' && hidden() && switches.every(e => !e.querySelector('input').checked), 'Manual visibility lost');
+      check(mark && svg.querySelector('#highlights path') === mark, 'Name change rebuilt highlights');
+      const saved = JSON.parse(localStorage.getItem('outage-visualisation.visibility.v1'));
+      check(saved.stationNames === false && saved.lineNames === false, 'Names were not persisted');
+      mini.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' })); await frame();
+      check(moving() && hidden(), 'Overview key bypassed navigation');
+      await delay(950); check(!moving() && hidden(), 'Overview overrode manual visibility');
+      const circle = svg.querySelector('g[data-type="UA"][data-operator="OSM country DE"] circle');
+      const station = circle.closest('g[data-code]'), cx = Number(circle.getAttribute('cx')), cy = Number(circle.getAttribute('cy'));
+      const full = originalBox;
+      writeBox(svg, [cx - full[2]/100, cy - full[3]/100, full[2]/50, full[3]/50]); await frame();
+      document.querySelector('button[aria-label="Zoom in"]').click(); await delay(950);
+      const p = new DOMPoint(cx, cy).matrixTransform(circle.getScreenCTM());
+      circle.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: p.x, clientY: p.y }));
+      await delay(250);
+      const title = document.querySelector('.map-tooltip b').textContent;
+      check(!document.querySelector('.map-tooltip').hidden && title === station.getAttribute('data-name'), 'Full station tooltip missing');
+      const capture = svg.setPointerCapture;
+      svg.setPointerCapture = () => {};
+      try {
+        for (const type of ['pointerdown', 'pointerup']) svg.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, pointerId: 37, clientX: p.x, clientY: p.y }));
+      } finally { svg.setPointerCapture = capture; }
+      await frame();
+      const choice = [...document.querySelectorAll('.map-picker [data-choice]')].find(e => e.querySelector('b').textContent === title && e.querySelector('small').textContent.includes(station.getAttribute('data-code')));
+      if (choice) { choice.click(); await frame(); }
+      check(svg.querySelector('#outage-visualisation-selection')?.childElementCount > 0, 'Selection failed');
+      switches[0].querySelector('input').click(); await frame();
+      check(toggle.getAttribute('aria-pressed') === 'mixed', 'Panel and button disagree');
+      switches[1].querySelector('input').click(); await frame();
+      check(toggle.getAttribute('aria-pressed') === 'true' && !hidden(), 'Labels did not return');
+      const r = mini.getBoundingClientRect(), captureMini = mini.setPointerCapture;
+      mini.setPointerCapture = () => {};
+      try {
+        mini.dispatchEvent(new PointerEvent('pointerdown', { button: 0, pointerId: 38, clientX: r.left+r.width/2, clientY: r.top+r.height/2 }));
+        await delay(850); check(moving() && hidden(), 'Overview drag ended while held');
+        mini.dispatchEvent(new PointerEvent('pointerup', { button: 0, pointerId: 38, clientX: r.left+r.width/2+5, clientY: r.top+r.height/2 }));
+      } finally { mini.setPointerCapture = captureMini; }
+      await delay(950); check(!moving() && !hidden(), 'Overview release did not restore labels');
+      return result.navigation_checks = { preview_anchor_error_px: during, settled_anchor_error_px: after,
+        selected_station: station.id, hover_title: title, panel_persistence_highlight_identity_overview: 'passed' };
     },
     async pick() {
       const svg = box(), capture = svg.setPointerCapture, held = svg.hasPointerCapture;

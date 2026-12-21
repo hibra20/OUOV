@@ -24,24 +24,17 @@ These counts describe the code, not grid assets.
 
 ```sh
 graphify chain mapInteraction mapMotion
-graphify callers zoomMap
+graphify callers setMapNames
 graphify callers frontend/src/map/motion.ts:finish --depth 2
-graphify chain applyScene switchNames
+graphify callers preview
 graphify query "zoom navigation" --seed frontend/src/map/interaction.ts --depth 1 --budget 1200
 ```
 
-Graph queries and source verification identify three paths that merit runtime profiling:
-
-- `MapView.zoom` clears the current interaction and calls `zoomMap`, which commits through `showBox`. Toolbar zoom
-  therefore follows a different path from the composited wheel handler.
-- `mapInteraction.move` calls `motion.finish()` whenever no drag is active. Pointer movement during wheel zoom can
-  interrupt the composited preview. `motion.preview` also schedules a commit after 160 ms of inactivity.
-- `App` includes station and line name flags in `drawing`. `MapView` reapplies the scene whenever `drawing` changes,
-  and `applyScene` clears and rebuilds highlight layers as well as switching names.
-
-These are source-level findings, not timing measurements. Use the large public fixture and
-[performance probes](PERFORMANCE.md) to measure their actual cost before and after changes.
+Wheel, toolbar and overview navigation share the motion controller. The interaction layer coalesces wheel and
+drag input before previewing the logical viewport. During a preview, pointer movement skips hover picking.
+The map component applies name settings independently of scene overlays. See the [production measurements](PERFORMANCE.md)
+for gesture boundaries, overscan and the costs of restoring a settled view.
 
 Graphify's `callers` command reports source cross-checks where dynamic edges are missing. For example,
-`motion?.finish()` is not fully represented in the call graph. A `tests` query can report no tests even though
+a call through the controller returned by `motionFor` is not fully represented in the call graph. A `tests` query can report no tests even though
 `frontend/src/map/motion.test.ts` exercises the function. Confirm test coverage in source and run Vitest.

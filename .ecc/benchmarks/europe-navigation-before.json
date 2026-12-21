@@ -1,0 +1,615 @@
+{
+  "environment": {
+    "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+    "hardwareConcurrency": 10,
+    "deviceMemoryGiB": 16,
+    "width": 1920,
+    "height": 1200,
+    "dpr": 1,
+    "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5, Unspecified Version)"
+  },
+  "method": "Production OUOV bundle. Synthetic pointer events use native painted targets; drag pointer capture is disabled only during synthetic drags. rAF intervals measure main-thread scheduling, not guaranteed displayed FPS. Application auxiliary hit queries exclude the harness target lookup. JS heap excludes native SVG/GPU allocations.",
+  "phases": [
+    {
+      "mode": "zoom",
+      "configuration": {
+        "viewport": {
+          "width": 1920,
+          "height": 1200,
+          "dpr": 1
+        },
+        "canvas": {
+          "x": 297,
+          "y": 216.5,
+          "width": 1238,
+          "height": 628,
+          "top": 216.5,
+          "right": 1535,
+          "bottom": 844.5,
+          "left": 297
+        },
+        "viewbox": "473.72 512.5 5248.7 5722.34",
+        "mode": "Measures",
+        "overview_visible": true,
+        "highlights": 658,
+        "switches": [
+          {
+            "name": "Substation names",
+            "checked": true
+          },
+          {
+            "name": "Line and point names",
+            "checked": true
+          },
+          {
+            "name": "Outage4500",
+            "checked": true
+          },
+          {
+            "name": "×Decommissioning250",
+            "checked": true
+          },
+          {
+            "name": "Commissioning250",
+            "checked": true
+          },
+          {
+            "name": "Project50",
+            "checked": false
+          }
+        ]
+      },
+      "frame_intervals": {
+        "samples": 148,
+        "p50_ms": 16.69999999999891,
+        "p95_ms": 16.799999999999272,
+        "p99_ms": 150,
+        "max_ms": 183.3000000000011
+      },
+      "long_tasks": [
+        {
+          "offset_ms": 15,
+          "duration_ms": 151
+        },
+        {
+          "offset_ms": 1799,
+          "duration_ms": 185
+        }
+      ],
+      "release_ms": 1632.300000000745,
+      "measured_ms": 2766.2000000001863,
+      "viewbox_writes": 2,
+      "preview_starts": 1,
+      "react_commits": 0
+    },
+    {
+      "mode": "wheel_steps",
+      "configuration": {
+        "viewport": {
+          "width": 1920,
+          "height": 1200,
+          "dpr": 1
+        },
+        "canvas": {
+          "x": 297,
+          "y": 216.5,
+          "width": 1238,
+          "height": 628,
+          "top": 216.5,
+          "right": 1535,
+          "bottom": 844.5,
+          "left": 297
+        },
+        "viewbox": "473.72 512.5 5248.7 5722.34",
+        "mode": "Measures",
+        "overview_visible": true,
+        "highlights": 658,
+        "switches": [
+          {
+            "name": "Substation names",
+            "checked": true
+          },
+          {
+            "name": "Line and point names",
+            "checked": true
+          },
+          {
+            "name": "Outage4500",
+            "checked": true
+          },
+          {
+            "name": "×Decommissioning250",
+            "checked": true
+          },
+          {
+            "name": "Commissioning250",
+            "checked": true
+          },
+          {
+            "name": "Project50",
+            "checked": false
+          }
+        ]
+      },
+      "frame_intervals": {
+        "samples": 84,
+        "p50_ms": 16.700000000000728,
+        "p95_ms": 166.60000000000036,
+        "p99_ms": 183.39999999999964,
+        "max_ms": 183.39999999999964
+      },
+      "long_tasks": [
+        {
+          "offset_ms": 14.200000000186265,
+          "duration_ms": 148
+        },
+        {
+          "offset_ms": 180.79999999981374,
+          "duration_ms": 173
+        },
+        {
+          "offset_ms": 364.09999999962747,
+          "duration_ms": 158
+        },
+        {
+          "offset_ms": 529.7999999998137,
+          "duration_ms": 170
+        },
+        {
+          "offset_ms": 714.0999999996275,
+          "duration_ms": 148
+        },
+        {
+          "offset_ms": 880.3999999994412,
+          "duration_ms": 174
+        },
+        {
+          "offset_ms": 1063.8999999994412,
+          "duration_ms": 167
+        },
+        {
+          "offset_ms": 1249.5999999996275,
+          "duration_ms": 192
+        },
+        {
+          "offset_ms": 1448.2000000001863,
+          "duration_ms": 140
+        },
+        {
+          "offset_ms": 1614.7000000001863,
+          "duration_ms": 158
+        },
+        {
+          "offset_ms": 1784.7999999998137,
+          "duration_ms": 166
+        },
+        {
+          "offset_ms": 1967.8999999994412,
+          "duration_ms": 181
+        },
+        {
+          "offset_ms": 2149.7999999998137,
+          "duration_ms": 146
+        },
+        {
+          "offset_ms": 2313.5,
+          "duration_ms": 164
+        },
+        {
+          "offset_ms": 2480,
+          "duration_ms": 152
+        },
+        {
+          "offset_ms": 2646.7999999998137,
+          "duration_ms": 164
+        }
+      ],
+      "release_ms": 2480.2999999998137,
+      "measured_ms": 3613.2999999998137,
+      "viewbox_writes": 16,
+      "preview_starts": 8,
+      "react_commits": 0
+    },
+    {
+      "mode": "wheel_mouse",
+      "configuration": {
+        "viewport": {
+          "width": 1920,
+          "height": 1200,
+          "dpr": 1
+        },
+        "canvas": {
+          "x": 297,
+          "y": 216.5,
+          "width": 1238,
+          "height": 628,
+          "top": 216.5,
+          "right": 1535,
+          "bottom": 844.5,
+          "left": 297
+        },
+        "viewbox": "473.72 512.5 5248.7 5722.34",
+        "mode": "Measures",
+        "overview_visible": true,
+        "highlights": 658,
+        "switches": [
+          {
+            "name": "Substation names",
+            "checked": true
+          },
+          {
+            "name": "Line and point names",
+            "checked": true
+          },
+          {
+            "name": "Outage4500",
+            "checked": true
+          },
+          {
+            "name": "×Decommissioning250",
+            "checked": true
+          },
+          {
+            "name": "Commissioning250",
+            "checked": true
+          },
+          {
+            "name": "Project50",
+            "checked": false
+          }
+        ]
+      },
+      "frame_intervals": {
+        "samples": 115,
+        "p50_ms": 16.700000000000728,
+        "p95_ms": 133.39999999999964,
+        "p99_ms": 150.09999999999854,
+        "max_ms": 166.60000000000218
+      },
+      "long_tasks": [
+        {
+          "offset_ms": 17.799999999813735,
+          "duration_ms": 141
+        },
+        {
+          "offset_ms": 267.79999999981374,
+          "duration_ms": 141
+        },
+        {
+          "offset_ms": 517.4000000003725,
+          "duration_ms": 149
+        },
+        {
+          "offset_ms": 767.7999999998137,
+          "duration_ms": 182
+        },
+        {
+          "offset_ms": 1017.4000000003725,
+          "duration_ms": 158
+        },
+        {
+          "offset_ms": 1267.7999999998137,
+          "duration_ms": 161
+        },
+        {
+          "offset_ms": 1517.2000000001863,
+          "duration_ms": 161
+        },
+        {
+          "offset_ms": 1767.5,
+          "duration_ms": 163
+        },
+        {
+          "offset_ms": 2082.2999999998137,
+          "duration_ms": 83
+        }
+      ],
+      "release_ms": 1930.7999999998137,
+      "measured_ms": 3050.4000000003725,
+      "viewbox_writes": 16,
+      "preview_starts": 8,
+      "react_commits": 0
+    },
+    {
+      "mode": "buttons",
+      "configuration": {
+        "viewport": {
+          "width": 1920,
+          "height": 1200,
+          "dpr": 1
+        },
+        "canvas": {
+          "x": 297,
+          "y": 216.5,
+          "width": 1238,
+          "height": 628,
+          "top": 216.5,
+          "right": 1535,
+          "bottom": 844.5,
+          "left": 297
+        },
+        "viewbox": "473.72 512.5 5248.7 5722.34",
+        "mode": "Measures",
+        "overview_visible": true,
+        "highlights": 658,
+        "switches": [
+          {
+            "name": "Substation names",
+            "checked": true
+          },
+          {
+            "name": "Line and point names",
+            "checked": true
+          },
+          {
+            "name": "Outage4500",
+            "checked": true
+          },
+          {
+            "name": "×Decommissioning250",
+            "checked": true
+          },
+          {
+            "name": "Commissioning250",
+            "checked": true
+          },
+          {
+            "name": "Project50",
+            "checked": false
+          }
+        ]
+      },
+      "frame_intervals": {
+        "samples": 126,
+        "p50_ms": 16.700000000000728,
+        "p95_ms": 100,
+        "p99_ms": 116.70000000000073,
+        "max_ms": 150
+      },
+      "long_tasks": [
+        {
+          "offset_ms": 0,
+          "duration_ms": 158
+        },
+        {
+          "offset_ms": 264.69999999925494,
+          "duration_ms": 114
+        },
+        {
+          "offset_ms": 515.0999999996275,
+          "duration_ms": 108
+        },
+        {
+          "offset_ms": 749,
+          "duration_ms": 124
+        },
+        {
+          "offset_ms": 998.6999999992549,
+          "duration_ms": 124
+        },
+        {
+          "offset_ms": 1231.699999999255,
+          "duration_ms": 113
+        },
+        {
+          "offset_ms": 1482,
+          "duration_ms": 104
+        },
+        {
+          "offset_ms": 1715.5999999996275,
+          "duration_ms": 115
+        }
+      ],
+      "release_ms": 1715.5999999996275,
+      "measured_ms": 2849.0999999996275,
+      "viewbox_writes": 8,
+      "preview_starts": 0,
+      "react_commits": 0
+    },
+    {
+      "mode": "pan",
+      "configuration": {
+        "viewport": {
+          "width": 1920,
+          "height": 1200,
+          "dpr": 1
+        },
+        "canvas": {
+          "x": 297,
+          "y": 216.5,
+          "width": 1238,
+          "height": 628,
+          "top": 216.5,
+          "right": 1535,
+          "bottom": 844.5,
+          "left": 297
+        },
+        "viewbox": "473.72 512.5 5248.7 5722.34",
+        "mode": "Measures",
+        "overview_visible": true,
+        "highlights": 658,
+        "switches": [
+          {
+            "name": "Substation names",
+            "checked": true
+          },
+          {
+            "name": "Line and point names",
+            "checked": true
+          },
+          {
+            "name": "Outage4500",
+            "checked": true
+          },
+          {
+            "name": "×Decommissioning250",
+            "checked": true
+          },
+          {
+            "name": "Commissioning250",
+            "checked": true
+          },
+          {
+            "name": "Project50",
+            "checked": false
+          }
+        ]
+      },
+      "frame_intervals": {
+        "samples": 149,
+        "p50_ms": 16.69999999999709,
+        "p95_ms": 16.799999999999272,
+        "p99_ms": 149.89999999999782,
+        "max_ms": 166.59999999999854
+      },
+      "long_tasks": [
+        {
+          "offset_ms": 13,
+          "duration_ms": 159
+        },
+        {
+          "offset_ms": 1630.5,
+          "duration_ms": 173
+        }
+      ],
+      "release_ms": 1636,
+      "measured_ms": 2763,
+      "viewbox_writes": 2,
+      "preview_starts": 1,
+      "react_commits": 0
+    }
+  ],
+  "manual_open_at_ms": 1303.199999999255,
+  "map_dom_ready_ms": 1351.4000000003725,
+  "map_two_frames_ms": 1453.300000000745,
+  "open_commits": 3,
+  "overview_bitmap_size": {
+    "width": 470,
+    "height": 512
+  },
+  "overview_ready_ms": 2842.100000000559,
+  "svg": {
+    "equipment_groups": 33073,
+    "nodes": 79949,
+    "paths": 9901,
+    "geometry_characters": 14646570,
+    "source_viewbox": [
+      473.72,
+      512.5,
+      5248.7,
+      5722.34
+    ],
+    "canvas_width": 1238,
+    "canvas_height": 628
+  },
+  "boot": {
+    "home_ready_ms": 1217.0999999996275,
+    "home_lcp_ms": 1264,
+    "home_cls": 0.06383141704135471,
+    "long_tasks": [
+      {
+        "at": 1011.1999999992549,
+        "duration": 74
+      },
+      {
+        "at": 1303,
+        "duration": 1351
+      },
+      {
+        "at": 2654.5,
+        "duration": 67
+      },
+      {
+        "at": 2924.5999999996275,
+        "duration": 70
+      },
+      {
+        "at": 3009.7999999998137,
+        "duration": 1107
+      }
+    ],
+    "overview_loads": [
+      {
+        "tag": "SVG image",
+        "at": 4128
+      }
+    ],
+    "js_heap_bytes": 83579055
+  },
+  "resources": [
+    {
+      "path": "/assets/index-B68wxG_B.js",
+      "duration_ms": 15.800000000745058,
+      "encoded_bytes": 152214,
+      "decoded_bytes": 412192
+    },
+    {
+      "path": "/assets/index-CD3TiF5b.css",
+      "duration_ms": 8,
+      "encoded_bytes": 15544,
+      "decoded_bytes": 55529
+    },
+    {
+      "path": "/api/settings",
+      "duration_ms": 2.900000000372529,
+      "encoded_bytes": 2,
+      "decoded_bytes": 2
+    },
+    {
+      "path": "/api/meta",
+      "duration_ms": 1.6000000005587935,
+      "encoded_bytes": 297,
+      "decoded_bytes": 297
+    },
+    {
+      "path": "/api/map",
+      "duration_ms": 864.5,
+      "encoded_bytes": 10242088,
+      "decoded_bytes": 45485147
+    },
+    {
+      "path": "/assets/manrope-latin-BmzK5LJ9.woff2",
+      "duration_ms": 475.5,
+      "encoded_bytes": 24436,
+      "decoded_bytes": 24436
+    },
+    {
+      "path": "/api/settings",
+      "duration_ms": 184.80000000074506,
+      "encoded_bytes": 0,
+      "decoded_bytes": 0
+    },
+    {
+      "path": "/api/plan",
+      "duration_ms": 119.09999999962747,
+      "encoded_bytes": 824574,
+      "decoded_bytes": 4606156
+    },
+    {
+      "path": "/api/scene",
+      "duration_ms": 79.79999999981374,
+      "encoded_bytes": 23336,
+      "decoded_bytes": 94313
+    },
+    {
+      "path": "/api/settings",
+      "duration_ms": 3.6000000005587935,
+      "encoded_bytes": 0,
+      "decoded_bytes": 0
+    },
+    {
+      "path": "/api/scene",
+      "duration_ms": 70.70000000018626,
+      "encoded_bytes": 23336,
+      "decoded_bytes": 94313
+    }
+  ],
+  "observed_interactions": [],
+  "navigation": [
+    {
+      "ttfb_ms": 60.89999999944121,
+      "load_ms": 109.29999999981374
+    }
+  ],
+  "js_heap_bytes": 68184344
+}

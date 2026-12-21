@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Kind, Scene } from '../types';
-import { applyScene, blend, boundsOf, byId, createMap, drawComparison, drawContext, drawHover, drawSelection, equipmentAt, exportSvg } from './mapScene';
+import { applyScene, setMapNames, blend, boundsOf, byId, createMap, drawComparison, drawContext, drawHover, drawSelection, equipmentAt, exportSvg } from './mapScene';
 import { around, toMap, zoomAt } from './viewbox';
 
 const MAP = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 200" width="400" height="200" data-line-width="3">
@@ -18,7 +18,7 @@ const MAP = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 200" width
 const scene = (over: Partial<Scene>): Scene =>
   ({ highlights: [], hidden: [], absent: [], active: [], active_projects: [], hints: [], ...over });
 const ring = (kind: Kind, color: string) => ({ kind, color, sources: ['x'] });
-const options = { ghost: false, manuallyHidden: [], filtered: [], stationNames: true, lineNames: true };
+const options = { ghost: false, manuallyHidden: [], filtered: [] };
 
 describe('map drawing', () => {
   let svg: SVGSVGElement;
@@ -65,10 +65,11 @@ describe('map drawing', () => {
 
   it('draws no shadow for parts that are switched off, and can switch off names', () => {
     applyScene(svg, scene({ highlights: [{ element_id: 'SK-1', rings: [ring('FS', '#F59E0B')] }] }),
-      { ...options, ghost: true, filtered: ['SK-1_B2'], lineNames: false });
+      { ...options, ghost: true, filtered: ['SK-1_B2'] });
+    setMapNames(svg, true, false);
     expect(layer().querySelectorAll('path')).toHaveLength(1);
     expect(byId(svg, 'SK-1_B2')!.getAttribute('display')).toBe('none'); // switched off is never just faded
-    expect(svg.querySelectorAll('text[display="none"]')).toHaveLength(2);
+    expect(exportSvg(svg).text).not.toContain('<text');
   });
 
   it('finds equipment from a clicked shape or name and measures it', () => {
@@ -356,13 +357,34 @@ describe('Figma paint layers and logical parents', () => {
     applyScene(svg, scene({ highlights: [{ element_id: '_station', rings: [ring('FS', '#F59E0B')] }] }), { ...options, filtered: ['trafo'] });
     expect(byId(svg, 'highlights')!.querySelectorAll('circle')).toHaveLength(0);
   });
+  it('exports the chosen categories for frame text, outlined names and bare nested text', () => {
+    const svg = createMap(FIGMA.replace('</svg>', `
+      <g data-for="uuid-station"><rect id="station-frame"/><text id="frame-name"><tspan>Full name</tspan></text></g>
+      <g data-code="L" data-type="SK"><g data-part="label"><path id="outlined"/></g>
+        <text id="inline">Circuit</text><path id="conductor"/></g></svg>`));
+    const exported = () => new DOMParser().parseFromString(exportSvg(svg).text, 'image/svg+xml');
+    setMapNames(svg, true, false);
+    const stations = exported();
+    expect(stations.getElementById('frame-name')?.textContent).toBe('Full name');
+    expect(stations.getElementById('inline')).toBeNull();
+    expect(stations.getElementById('outlined')).toBeNull();
+    expect(stations.getElementById('conductor')).not.toBeNull();
+    setMapNames(svg, false, true);
+    const lines = exported();
+    expect(lines.getElementById('outlined')).not.toBeNull();
+    expect(lines.getElementById('frame-name')).toBeNull();
+    expect(lines.getElementById('station-frame')).not.toBeNull();
+    expect(lines.querySelector('[data-map-name]')).toBeNull();
+  });
   it('resolves frame and label references by code and UUID even when the SVG id differs', () => {
     const svg = createMap(FIGMA);
     for (const id of ['frame', 'name', 'uuid-label']) expect(equipmentAt(svg, byId(svg, id)!.querySelector('rect') ?? byId(svg, id))).toBe('_station');
-    applyScene(svg, null, { ...options, lineNames: false });
+    applyScene(svg, null, options);
+    setMapNames(svg, true, false);
     expect(byId(svg, 'name')!.hasAttribute('display')).toBe(false);
-    applyScene(svg, null, { ...options, stationNames: false });
-    expect(byId(svg, 'name')!.getAttribute('display')).toBe('none');
+    setMapNames(svg, false, true);
+    expect(exportSvg(svg).text).not.toContain('id="name"');
+    expect(exportSvg(svg).text).toContain('id="frame"');
   });
 });
 

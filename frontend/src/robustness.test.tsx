@@ -6,13 +6,13 @@ import { api, takeSession } from './api';
 import { Recovery } from './components/Recovery';
 import { Timeline } from './components/Timeline';
 import { dayNumber, isoDay, typeName } from './format';
-import { applyScene, boundsOf, createMap, exportSvg } from './map/mapScene';
+import { applyScene, setMapNames, boundsOf, createMap, exportSvg } from './map/mapScene';
 import { axisRange, defaultWindow, extent, ticks, weekends } from './timescale';
 import type { Meta, Plan, ViewFilter } from './types';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const options = { ghost: false, manuallyHidden: [] as string[], filtered: [], stationNames: true, lineNames: true };
+const options = { ghost: false, manuallyHidden: [] as string[], filtered: [] };
 const svgText = (inner: string, root = '') =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" ${root}>${inner}</svg>`;
 const line = '<g id="L" data-code="L" data-type="SK"><path d="M0 0 L10 10" stroke="#D62027"/></g>';
@@ -63,7 +63,8 @@ describe('maps', () => {
 
   it('copes with a name that refers to something with a line break', () => {
     const svg = createMap(svgText(`${line}<text data-for="a&#10;b">Name</text>`));
-    expect(() => applyScene(svg, null, { ...options, lineNames: false })).not.toThrow();
+    setMapNames(svg, true, false);
+    expect(exportSvg(svg).text).not.toContain('>Name</text>');
   });
 
   it('copes with a background that is not a direct child', () => {

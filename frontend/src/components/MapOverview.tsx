@@ -4,7 +4,7 @@ import { fullView, showBox } from '../map/interaction';
 import { viewBoxOf } from '../map/mapScene';
 import { toMap } from '../map/viewbox';
 import { overviewImage } from '../map/overviewImage';
-import { finishMotion, previewMotion } from '../map/motion';
+import { motionFor } from '../map/motion';
 
 /** The overview uses a cached bitmap; moving the viewport updates only its rectangle. */
 export function MapOverview({ map, svgRef, ready, onNavigate }: {
@@ -34,12 +34,14 @@ export function MapOverview({ map, svgRef, ready, onNavigate }: {
     };
     const idle = typeof requestIdleCallback === 'function' ? requestIdleCallback(load, { timeout: 1000 }) : window.setTimeout(load, 0);
     let frame = 0, point: { x: number; y: number } | null = null, dragging = false;
+    let bounds: DOMRect;
+    const motion = motionFor(main);
     const jump = () => {
       frame = 0;
       if (!point) return;
-      const [x, y] = toMap(full, mini.getBoundingClientRect(), point.x, point.y), box = viewBoxOf(main);
+      const [x, y] = toMap(full, bounds, point.x, point.y), box = viewBoxOf(main);
       const target = { ...box, x: x - box.w / 2, y: y - box.h / 2 };
-      if (!previewMotion(main, target)) showBox(main, target);
+      if (motion) motion.preview(target, true); else showBox(main, target);
     };
     const move = (event: PointerEvent) => {
       if (!dragging) return;
@@ -49,20 +51,22 @@ export function MapOverview({ map, svgRef, ready, onNavigate }: {
     const down = (event: PointerEvent) => {
       if (event.button !== 0) return;
       navigate.current();
+      bounds = mini.getBoundingClientRect();
       dragging = true; mini.setPointerCapture?.(event.pointerId); move(event);
     };
     const up = (event: PointerEvent) => {
       if (!dragging) return;
-      point = { x: event.clientX, y: event.clientY }; cancelAnimationFrame(frame); jump(); dragging = false; finishMotion(main);
+      point = { x: event.clientX, y: event.clientY }; cancelAnimationFrame(frame); jump(); dragging = false; motion?.settle();
     };
-    const cancel = () => { dragging = false; point = null; cancelAnimationFrame(frame); frame = 0; finishMotion(main); };
+    const cancel = () => { if (!dragging) return; dragging = false; point = null; cancelAnimationFrame(frame); frame = 0; motion?.settle(); };
     const key = (event: KeyboardEvent) => {
       const box = viewBoxOf(main);
       const directions: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
       if (event.key !== 'Home' && !directions[event.key]) return;
       event.preventDefault(); navigate.current();
       const [dx, dy] = directions[event.key] ?? [0, 0];
-      showBox(main, event.key === 'Home' ? full : { ...box, x: box.x + dx * box.w / 10, y: box.y + dy * box.h / 10 });
+      const target = event.key === 'Home' ? full : { ...box, x: box.x + dx * box.w / 10, y: box.y + dy * box.h / 10 };
+      if (motion) motion.preview(target); else showBox(main, target);
     };
     mini.addEventListener('pointerdown', down); mini.addEventListener('pointermove', move); mini.addEventListener('pointerup', up);
     mini.addEventListener('pointercancel', cancel); mini.addEventListener('lostpointercapture', cancel); mini.addEventListener('keydown', key);

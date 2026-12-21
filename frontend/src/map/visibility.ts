@@ -68,7 +68,7 @@ export function stationParts(elements: Map<string, Equipment>) {
 }
 
 /** The ids of the groups to take out of the picture. */
-export function hiddenIds(elements: Map<string, Equipment>, view: Visibility): string[] {
+export function hiddenIds(elements: Map<string, Equipment>, view: Omit<Visibility, 'stationNames' | 'lineNames'>): string[] {
   const operatorShown = (e: Equipment) => operatorsOf(e).some((o) => !view.hiddenOperators.includes(o));
   const levelShown = (voltage: number | null) => voltage === null || view.levels[voltage === 220 ? '220' : '380'];
   const hidden: string[] = [];

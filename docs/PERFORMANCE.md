@@ -1,11 +1,8 @@
 # European network performance
 
-Composited gestures reduce the median pan/zoom frame interval from **125 ms to 8.3 ms** in the paired local test.
-The cached bitmap overview no longer replays the complete SVG on every viewport update. Exact SVG redraws at
-gesture boundaries, initial map loading and dense click picking remain expensive.
-
-The paired test uses the same corrected SVG and plan for the unmodified frontend from `5831127` and the optimized
-frontend. The earlier December 18 baseline used a different SVG structure and is retained separately.
+The December 21 comparison covers the first input, pauses between wheel steps, and the final exact redraw.
+The baseline is the existing composited production frontend at the start of this change (Vite bundle
+`index-B68wxG_B.js`). Earlier results for the transition from per-frame SVG redraws to compositing appear below.
 
 ## Dataset and conversion
 
@@ -46,7 +43,66 @@ loading this map, then import the matching synthetic plan. Existing plans are no
 
 ![European public-grid fixture in the production planning view](screenshots/17-performance-europe.jpg)
 
-## Environment and method
+![Same viewport with both name categories disabled](screenshots/18-map-labels-hidden.jpg)
+
+## December 21 navigation comparison
+
+Each cell shows **before → after**. Frame intervals and task durations are in milliseconds.
+
+| Input | p50 | p95 | p99 | Maximum | Long Tasks | Longest task |
+|---|---:|---:|---:|---:|---:|---:|
+| Continuous fine wheel deltas | 16.7 → 16.7 | 16.8 → 16.8 | 150.0 → 33.3 | 183.3 → 150.0 | 2 → 1 | 185 → 162 |
+| Spaced wheel steps | 16.7 → 16.7 | 166.6 → 16.8 | 183.4 → 66.7 | 183.4 → 150.0 | 16 → 2 | 192 → 153 |
+| Spaced wheel with pointer moves | 16.7 → 16.7 | 133.4 → 16.8 | 150.1 → 66.5 | 166.6 → 116.7 | 9 → 2 | 182 → 130 |
+| Alternating zoom buttons | 16.7 → 16.7 | 100.0 → 16.8 | 116.7 → 49.9 | 150.0 → 133.4 | 8 → 2 | 158 → 147 |
+| Continuous drag | 16.7 → 16.7 | 16.8 → 16.8 | 149.9 → 66.7 | 166.6 → 133.3 | 2 → 2 | 173 → 147 |
+| CDP wheel with mouse moves | 16.7 → 16.7 | 166.7 → 16.8 | 183.3 → 66.7 | 200.1 → 150.0 | 21 → 2 | 200 → 155 |
+| CDP four clicks in, four out | 16.7 → 16.7 | 66.6 → 16.8 | 100.1 → 50.0 | 116.7 → 166.7 | 8 → 2 | 85 → 179 |
+| CDP drag with capture | 16.7 → 16.7 | 16.8 → 16.8 | 183.4 → 50.0 | 183.4 → 133.3 | 5 → 2 | 187 → 146 |
+
+Both production builds used the packaged Europa example pair in a separate workspace. The full import validator
+returned zero errors and zero notices for each file. The January 1–30 Measures view had 429 active measures,
+658 highlight paths, both name categories enabled, all voltages visible, the overview open and project colours off.
+Each phase began at the same full-network viewBox. Chrome 158 ran headless on an Apple M5 with Metal, a 1920 × 1200
+CSS viewport, DPR 1 and a 1238 × 628 map. There was no throttling.
+
+The DOM probes sent 90 successive small wheel deltas or drag positions, or eight individual inputs separated by
+240 ms. The mixed probe sent a pointer move one frame after each wheel event. The separate Chrome DevTools
+Protocol (CDP) probes used browser hit testing and real pointer capture. They sent eight wheel-and-move pairs with
+240 ms pauses, four zoom-in followed by four zoom-out clicks with 160 ms pauses, or a 100 × 50 pixel drag in
+50 steps. CDP waits for input dispatch before the next pause. A physical mouse or trackpad was not instrumented.
+
+Each phase sampled rAF from immediately before input through at least 1.1 seconds after the last input, including
+the idle commit. Long Tasks are browser main-thread entries of at least 50 ms. Percentiles span the whole window,
+including quiet frames. Each cell represents one run on this machine. Refresh scheduling, display presentation
+and physical input latency are different measurements.
+
+The eight spaced wheel inputs started eight previews and wrote the SVG viewBox 16 times in the baseline. The
+updated build started one preview and wrote the viewBox once. All recorded navigation phases had zero React
+commits. With Chrome-routed wheel and mouse movement, p95 fell from 166.7 to 16.8 ms and the Long Task count
+from 21 to 2. The remaining two tasks lasted 75 ms near the first input and 155 ms at the idle redraw.
+
+The button sequence shows the trade-off at the boundary. Eight browser-routed clicks produced two Long Tasks,
+down from eight, while the maximum frame interval increased from 116.7 to 166.7 ms. The longest task lasted
+179 ms at settle. In the native drag, p99 fell from 183.4 to 50.0 ms. Initial DOM mounting took 1.35 s before
+and 1.61 s after in the corresponding DOM-probe runs. Label classification now occurs at mount. Individual load
+samples cannot isolate its contribution.
+
+The zoom anchor differed by less than 0.001 CSS pixels both during preview and after the exact commit.
+The browser checked hidden SVG text during a
+wheel pause and a held overview drag, the two panel switches, stored preferences, full station hover text and
+equipment selection after zoom. It verified that the same highlight path stayed mounted across a manual label
+change. Regression tests cover both label categories in vector exports, preview coordinates, rebasing and external
+viewport restoration. PNG export consumes the same standalone SVG.
+
+Raw runs include input-release offsets, per-task start times and durations, viewport configuration and build
+resources. [DOM baseline](../.ecc/benchmarks/europe-navigation-before.json) ·
+[CDP baseline](../.ecc/benchmarks/europe-navigation-native-before.json) ·
+[updated build and functional checks](../.ecc/benchmarks/europe-navigation-after.json).
+
+## Earlier compositing benchmark
+
+### Environment and method
 
 - Apple M5, 10 logical CPUs, 24 GiB RAM; macOS 27.2.1 arm64.
 - Python 3.14.5; Chrome 158.0.0.0, Metal renderer on the M5.
@@ -65,7 +121,7 @@ loading this map, then import the matching synthetic plan. Existing plans are no
 - Backend timings use FastAPI TestClient with production parsing and API serialization. Each scene has 100 samples;
   the concurrent probe sends 100 requests through ten workers. These timings exclude TCP and browser rendering.
 
-## Browser results
+### Earlier browser results
 
 | Phase | Before median | After median | Before p95 | After p95 |
 |---|---:|---:|---:|---:|
@@ -99,11 +155,16 @@ GPU and other browser allocations are excluded.
 
 ## Rendering strategy
 
-Maps with at least 2,000 selectable groups or 500,000 SVG characters use an HTML surface for gesture previews.
-It draws a bounded 25% margin on each side, then applies CSS translation/scaling instead of rewriting the SVG
-viewBox on every frame. Before movement can expose an empty edge, it rebases. Names are hidden during movement
-and return when the exact SVG viewport is committed on release or after 160 ms of inactivity. Saved views read
-the logical viewport during a preview. Selection and exports retain the original vector geometry.
+All navigation shares a 700 ms idle period. Dragging holds the preview through release. Imported name text and
+label drawing groups are classified once at mount. During movement they use `display: none`. At rest, the two
+stored visibility flags decide which categories render. The toolbar updates these same flags. Updating them
+preserves the scene geometry, highlight paths, equipment filters and selection.
+
+Maps with at least 2,000 selectable groups or 500,000 SVG characters keep a composited surface with a 25% margin
+on every side. The SVG stays the size of the map canvas and can paint into the margin. Starting a gesture within
+that margin needs no viewBox write. Motion transforms the surface and rebases before exposing an empty edge.
+The logical viewport stays available to the overview and saved views. On idle the renderer commits the exact box
+and restores the enabled labels. The original drawing and manual visibility determine vector and raster exports.
 
 The overview caches a bitmap with a maximum dimension of 512 pixels per loaded map; this fixture produces
 470 × 512 pixels. Showing the overview again reuses it. Object URLs are released when no longer needed. Browsers
@@ -181,6 +242,22 @@ JSON.stringify(gridBenchmark.collect(), null, 2);
 gridBenchmark.destroy();
 ```
 
+For the December 21 phases, start with the preparation view and call `gridBenchmark.open()`, select **Measures**,
+then use the following in the page context. Each run starts with both name categories enabled.
+
+```js
+for (const mode of ['zoom', 'wheel_steps', 'wheel_mouse', 'buttons', 'pan']) {
+  gridBenchmark.full();
+  await new Promise(resolve => setTimeout(resolve, 850));
+  await gridBenchmark.navigation(mode);
+}
+```
+
+With a CDP session attached to the same page, call `nativeNavigation(send)` from
+`tools/browser_grid_input.mjs`, where `send(method, params)` sends a command to that page and returns its result.
+For the updated frontend, call `gridBenchmark.verifyNavigation()` in the page, then save `gridBenchmark.collect()`.
+The functional probe exercises the switches and ends with both name categories enabled.
+
 Record actual viewport, browser zoom, selected range, highlight switches and overview visibility with the result.
 For the isolation probes, change only the named controls and allow the new scene to finish loading. Restore names,
 overview and FS/ABN/IBN highlighting afterwards; keep project highlighting off. Manual interaction while a probe is
@@ -188,7 +265,7 @@ running can invalidate it.
 
 ## Remaining work
 
-Continuous pan/zoom meet the 16.7 ms p95 target in this local run. Redraws at gesture boundaries, initial SVG parsing,
-overview generation and dense click picking remain the largest visible costs. Future work should profile those
-separately, along with map JSON duplication and native SVG/GPU memory, and repeat the same paired measurements
-before accepting another optimization. There is no cross-device or arbitrary-network frame-rate guarantee.
+Restoring thousands of names and repainting the exact viewport still produces visible pauses. Initial SVG
+mounting, overview generation, dense click picking and large overscan rebases also do work proportional to the
+drawing. The older load and click probes above quantify separate costs. Further comparisons should retain the
+same input sequences, physical canvas dimensions and post-release sampling window.

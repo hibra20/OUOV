@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { mapMotion } from './motion';
+import { mapMotion, NAVIGATION_IDLE_MS } from './motion';
 import { showBox } from './interaction';
 import { viewBoxOf } from './mapScene';
 import { movingViewport, scaleOf, toMap, type Box } from './viewbox';
@@ -20,8 +20,7 @@ afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 // Reconstruct the screen mapping independently from the painted SVG and CSS surface.
 function paintedPoint(x: number, y: number): [number, number] {
   const [vx, vy, w, h] = svg.getAttribute('viewBox')!.split(' ').map(Number);
-  const overscan = surface.style.inset === '-25%' ? 1.5 : 1;
-  const scale = Math.min(rect.width * overscan / w, rect.height * overscan / h);
+  const scale = Math.min(rect.width / w, rect.height / h);
   const values = surface.style.transform.match(/[-+]?\d*\.?\d+(?:e[-+]?\d+)?/g)?.map(Number);
   const dx = values?.[1] ?? 0, dy = values?.[2] ?? 0, ratio = values?.[4] ?? 1; // translate3d's name contains 3
   return [rect.left + rect.width / 2 + dx + (x - vx - w / 2) * scale * ratio,
@@ -38,7 +37,7 @@ it('composites repeated pans without rewriting the SVG and commits the exact log
   const motion = mapMotion(svg, surface, host, full), writes = vi.spyOn(svg, 'setAttribute');
   motion.preview({ ...full, x: -40, y: 30 });
   motion.preview({ ...full, x: -80, y: 40 });
-  expect(writes.mock.calls.filter(([key]) => key === 'viewBox')).toHaveLength(1);
+  expect(writes.mock.calls.filter(([key]) => key === 'viewBox')).toHaveLength(0);
   expect(viewBoxOf(svg)).toEqual({ ...full, x: -80, y: 40 });
   expectAligned(viewBoxOf(svg));
   motion.finish();
@@ -56,7 +55,9 @@ it('keeps the cursor anchor through accumulated zoom, then commits after idle', 
   expect(toMap(viewBoxOf(svg), rect, cursor.x, cursor.y)[0]).toBeCloseTo(anchor[0]);
   expect(toMap(viewBoxOf(svg), rect, cursor.x, cursor.y)[1]).toBeCloseTo(anchor[1]);
   expectAligned(viewBoxOf(svg));
-  vi.advanceTimersByTime(160);
+  vi.advanceTimersByTime(NAVIGATION_IDLE_MS - 1);
+  expect(movingViewport.has(svg)).toBe(true);
+  vi.advanceTimersByTime(1);
   expect(movingViewport.has(svg)).toBe(false);
   motion.destroy();
 });

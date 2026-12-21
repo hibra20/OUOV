@@ -13,7 +13,7 @@ const item = (id: string, type: string, name: string, parent: string | null = nu
 const elements = new Map([item('line', 'SK', 'Nordhafen – Weidenfeld'), item('part', 'SKZ', "Section", 'line')].map((e) => [e.id, e]));
 const map: MapData = { title: 'Testkarte', schema_id: 'gridplanner-svg/1', revision: null, line_width: 3,
   elements: [...elements.values()], svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 200"><g id="line" data-type="SK" data-code="line"><g id="part" data-type="SKZ" data-code="part"><path d="M10 50 L300 50" stroke="#D62027" stroke-width="3"/></g></g></svg>' };
-const drawing = { ghost: false, manuallyHidden: [], filtered: [], stationNames: true, lineNames: true };
+const drawing = { ghost: false, manuallyHidden: [], filtered: [] };
 let root: Root, host: HTMLDivElement;
 beforeEach(() => {
   vi.useFakeTimers();
@@ -33,7 +33,7 @@ const denseElements = new Map([...elements, [other.id, other]]);
 const denseMap = { ...map, svg: map.svg.replace('</svg>', '<g id="other" data-code="other" data-type="SK"><path d="M10 52 L300 52" stroke="red"/></g></svg>') };
 const svgRef = createRef<SVGSVGElement>();
 function render(data = map, items = elements, onSelect = select) {
-  act(() => root.render(<Profiler id="map" onRender={commit}><MapView map={data} caption="Plan" elements={items} scene={null} drawing={drawing}
+  act(() => root.render(<Profiler id="map" onRender={commit}><MapView stationNames lineNames onToggleNames={vi.fn()} map={data} caption="Plan" elements={items} scene={null} drawing={drawing}
     selected={null} focus={null} onSelect={onSelect} svgRef={svgRef} /></Profiler>));
   vi.spyOn(host.querySelector('.map-canvas')!, 'getBoundingClientRect').mockReturnValue({ x: 0, y: 0, left: 0, top: 0, width: 400, height: 200 } as DOMRect);
 }
@@ -115,12 +115,14 @@ describe('map hover', () => {
     act(() => svg.dispatchEvent(new WheelEvent('wheel', { deltaY: 1 }))); advance();
     expect(tooltip().hidden).toBe(true);
     move(path); advance();
+    expect(tooltip().hidden).toBe(true);
+    advance(700); move(path); advance();
     expect(tooltip().hidden).toBe(false);
     act(() => svg.dispatchEvent(new MouseEvent('pointerdown'))); advance();
     expect(tooltip().hidden).toBe(true);
     act(() => svg.dispatchEvent(new MouseEvent('pointercancel')));
     move(path); advance();
-    act(() => root.render(<MapView map={map} caption="Plan" elements={elements} scene={null}
+    act(() => root.render(<MapView stationNames lineNames onToggleNames={vi.fn()} map={map} caption="Plan" elements={elements} scene={null}
       drawing={{ ...drawing, filtered: ['line'] }} selected={null} focus={null} onSelect={select} svgRef={svgRef} />));
     expect(tooltip().hidden).toBe(true);
     move(host.querySelector('#part path')!); advance(16);
@@ -197,6 +199,24 @@ describe('map hover', () => {
     expect(document.elementsFromPoint).not.toHaveBeenCalled();
   });
 
+  it('keeps one preview across wheel gaps, mouse moves and toolbar clicks, including on small maps', () => {
+    render();
+    const svg = svgRef.current!, surface = svg.parentElement!;
+    const wheel = () => svg.dispatchEvent(new WheelEvent('wheel', { deltaY: -10, clientX: 45, clientY: 30 }));
+    const zoom = host.querySelector<HTMLButtonElement>('[aria-label="Zoom in"]')!;
+    const bounds = vi.mocked(host.querySelector('.map-canvas')!.getBoundingClientRect);
+    commit.mockClear();
+    act(wheel); advance(250); move(svg); advance(200);
+    expect(surface.hasAttribute('data-moving')).toBe(true);
+    act(wheel); advance(250); act(() => zoom.click()); advance(690);
+    expect(surface.hasAttribute('data-moving')).toBe(true);
+    expect(tooltip().hidden).toBe(true);
+    expect(bounds).toHaveBeenCalledTimes(1);
+    expect(commit).not.toHaveBeenCalled();
+    advance(20);
+    expect(surface.hasAttribute('data-moving')).toBe(false);
+  });
+
   it('commits large-map gestures before selecting and keeps exports free of preview state', () => {
     const many = new Map([...elements, ...Array.from({ length: 2000 }, (_, i) => {
       const e = item(`extra-${i}`, 'SK', `Circuit ${i}`); return [e.id, e] as const;
@@ -211,6 +231,8 @@ describe('map hover', () => {
     expect(exported).toContain('viewBox="0 0 400 200"');
     expect(exported).not.toContain('data-moving');
     act(() => svg.dispatchEvent(new MouseEvent('pointerup', { clientX: 130, clientY: 70 })));
+    expect(surface.hasAttribute('data-moving')).toBe(true);
+    advance(700);
     expect(svg.getAttribute('viewBox')).toBe('-60 -20 400 200');
     expect(surface.hasAttribute('data-moving')).toBe(false);
     expect(select).not.toHaveBeenCalled();

@@ -44,15 +44,19 @@ const INDEX = new WeakMap<Element, Map<string, Element>>();
 const REFERENCES = new WeakMap<Element, Map<string, Element>>();
 const PARENTS = new WeakMap<Element, Map<string, Element[]>>();
 
-export function byId(svg: Element, id: string): Element | null {
+function byIdFromIndex(svg: Element, id: string): Element | undefined {
   let index = INDEX.get(svg);
   if (!index) {
     index = new Map(Array.from(svg.querySelectorAll('[id]'), (e) => [e.id, e]));
     INDEX.set(svg, index);
   }
   const found = index.get(id);
-  // added or removed since the index was built
-  return found && svg.contains(found) ? found : svg.querySelector(`[id="${CSS_ESCAPE(id)}"]`);
+  return found && svg.contains(found) ? found : undefined;
+}
+
+export function byId(svg: Element, id: string): Element | null {
+  // Interaction/rendering layers can be added after indexing.
+  return byIdFromIndex(svg, id) ?? svg.querySelector(`[id="${CSS_ESCAPE(id)}"]`);
 }
 
 /** For a quoted attribute selector: quotes, backslashes and line breaks would end it. */
@@ -68,7 +72,8 @@ function referenced(svg: Element, value: string): Element | null {
     }
     REFERENCES.set(svg, aliases);
   }
-  return byId(svg, value) ?? aliases.get(value) ?? null;
+  // Equipment aliases include IDs. Avoid a full SVG selector miss for every code/UUID.
+  return byIdFromIndex(svg, value) ?? aliases.get(value) ?? null;
 }
 
 /** A logical parent may live in another paint layer, for example a transformer above its station. */
@@ -145,6 +150,16 @@ export function createMap(text: string): SVGSVGElement {
   defs.appendChild(filter);
   svg.insertBefore(defs, svg.firstChild);
   INDEX.delete(svg); // include the newly created interaction/rendering layers on the first lookup
+  // Imported labels can be outlined shapes, nested text, or text in a station frame.
+  // Classify once while detached. A linked frame remains selectable with its text off.
+  for (const label of svg.querySelectorAll('text, [data-part="label"], [data-part="text"]')) {
+    const link = label.closest('[data-for]') ?? label.querySelector('[data-for]');
+    const owner = (link && referenced(svg, link.getAttribute('data-for')!)) ?? label.closest('[data-type]');
+    const station = owner?.getAttribute('data-type') === 'UA' ||
+      (owner?.getAttribute('data-type') === 'SS' && !!owner.closest('[data-type="UA"]')) ||
+      (!owner && !!label.closest('[data-layer="station-frames"]'));
+    label.setAttribute('data-map-name', station ? 'station' : 'line');
+  }
   return svg;
 }
 
@@ -340,21 +355,15 @@ export interface DrawOptions {
   ghost: boolean; // fade instead of removing what the plan or the user took out
   manuallyHidden: string[];
   filtered: string[]; // switched off in the visibility settings
-  stationNames: boolean;
-  lineNames: boolean; // names of circuits and junctions
   overhead?: boolean;
   cable?: boolean;
   junctions?: boolean;
   transitions?: boolean;
 }
 
-function switchNames(svg: Element, options: DrawOptions) {
-  if (options.stationNames && options.lineNames) return;
-  for (const label of Array.from(svg.querySelectorAll('text[data-for]'))) {
-    const target = referenced(svg, label.getAttribute('data-for')!);
-    const shown = target?.getAttribute('data-type') === 'UA' ? options.stationNames : options.lineNames;
-    if (!shown) conceal(label, false);
-  }
+export function setMapNames(svg: Element, stationNames: boolean, lineNames: boolean) {
+  svg.toggleAttribute('data-hide-station-names', !stationNames);
+  svg.toggleAttribute('data-hide-line-names', !lineNames);
 }
 
 export function applyScene(svg: Element, scene: Scene | null, options: DrawOptions) {
@@ -373,7 +382,6 @@ export function applyScene(svg: Element, scene: Scene | null, options: DrawOptio
         (symbol === 'junction' && options.junctions === false) ||
         (symbol === 'transition' && options.transitions === false)) conceal(shape, false);
   }
-  switchNames(svg, options);
   hide(svg, [...(scene?.hidden.map((h) => h.element_id) ?? []), ...options.manuallyHidden], options.ghost);
   grey(svg, scene?.absent.map((a) => a.element_id) ?? []);
   const scale = lineScale(svg);
@@ -536,6 +544,12 @@ export function exportSvg(svg: Element): { text: string; width: number; height: 
   // a picture of the view: what is not shown does not travel along with its names and data
   for (const node of copy.querySelectorAll('[data-outage-visualisation-hidden][display="none"]')) node.remove();
   for (const node of copy.querySelectorAll('[data-sources]')) node.removeAttribute('data-sources');
+  for (const label of copy.querySelectorAll('[data-map-name]')) {
+    if (svg.hasAttribute(`data-hide-${label.getAttribute('data-map-name')}-names`)) label.remove();
+    else label.removeAttribute('data-map-name');
+  }
+  copy.removeAttribute('data-hide-station-names');
+  copy.removeAttribute('data-hide-line-names');
   copy.setAttribute('viewBox', copy.getAttribute('data-full-view')!);
   const box = viewBoxOf(copy);
   const given = Number((copy.getAttribute('data-size') ?? '').split(' ')[0]);

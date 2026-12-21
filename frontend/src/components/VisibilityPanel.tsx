@@ -41,11 +41,25 @@ export function VisibilityPanel({ elements, visibility, manual, onChange, onRese
     return { levels, lines, operators: [...operators].sort((a, b) => a.localeCompare(b, 'de')) };
   }, [elements]);
   const changed = manual > 0 || JSON.stringify(visibility) !== JSON.stringify(EVERYTHING);
+  // Quick filters use the existing switches, so saved views and exports keep working unchanged.
+  const lines = visibility.overhead || visibility.cable || visibility.junctions || visibility.transitions;
+  const substationsOnly = !lines;
+  const quick = (on: boolean) => ({ overhead: on, cable: on, junctions: on, transitions: on, lineNames: on });
   const only = (level: Level) => onChange({ ...visibility, levels: { '380': false, '380/220': false, '220': false, [level]: true } });
 
   return (
     <Section id="show" title="Show on map" badge={changed ? "restricted" : undefined}>
       {changed && <button className="link reset" onClick={onReset}>Show all</button>}
+      <div className="chips quick" role="group" aria-label="Quick filters">
+        <button aria-pressed={substationsOnly} title="Hide all lines, cables, junctions and line names; keep the substations"
+          onClick={() => onChange({ ...visibility, ...quick(substationsOnly) })}>Substations only</button>
+        <button aria-pressed={!visibility.transformers} title="Hide all transformers"
+          onClick={() => onChange({ ...visibility, transformers: !visibility.transformers })}>No transformers</button>
+        <button aria-pressed={!visibility.levels['380']} title="Hide all 380 kV lines and substations"
+          onClick={() => onChange({ ...visibility, levels: { ...visibility.levels, '380': !visibility.levels['380'] } })}>No 380 kV</button>
+        <button aria-pressed={!visibility.levels['220']} title="Hide all 220 kV lines and substations"
+          onClick={() => onChange({ ...visibility, levels: { ...visibility.levels, '220': !visibility.levels['220'] } })}>No 220 kV</button>
+      </div>
       {LEVELS.map(([level, label, hint]) => (
         <div key={level} className="level" title={hint}>
           <label className="check">

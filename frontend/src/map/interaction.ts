@@ -3,6 +3,7 @@ import { hoverInfo } from './hover';
 import { drawHover, viewBoxOf } from './mapScene';
 import { clickTargets, directTarget, hoverTarget } from './picking';
 import { scaleOf, toMap, zoomAt, type Box } from './viewbox';
+import { mapMotion } from './motion';
 
 export interface Choices { ids: string[]; x: number; y: number }
 interface Pointer { x: number; y: number; target: Element | null }
@@ -13,6 +14,7 @@ export function fullView(svg: SVGSVGElement): Box {
 }
 
 export function showBox(svg: SVGSVGElement, box: Box) {
+  svg.dispatchEvent(new Event('map-before-viewport'));
   svg.setAttribute('viewBox', `${box.x} ${box.y} ${box.w} ${box.h}`);
   svg.dispatchEvent(new CustomEvent('map-viewport', { detail: box }));
 }
@@ -27,7 +29,9 @@ export function zoomMap(svg: SVGSVGElement, factor: number, x?: number, y?: numb
 /** Install once per map. Pointer coordinates, tooltip movement and panning never enter
  * React state. Only opening/closing the explicit equipment chooser renders React. */
 export function mapInteraction(svg: SVGSVGElement, host: HTMLElement, tooltip: HTMLElement,
-  elements: Map<string, Equipment>, onSelect: (id: string | null) => void, onChoices: (choices: Choices | null) => void) {
+  elements: Map<string, Equipment>, onSelect: (id: string | null) => void, onChoices: (choices: Choices | null) => void,
+  surface?: HTMLElement) {
+  const motion = surface ? mapMotion(svg, surface, host, fullView(svg)) : null;
   let frame = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let pointer: Pointer | null = null;
@@ -60,6 +64,7 @@ export function mapInteraction(svg: SVGSVGElement, host: HTMLElement, tooltip: H
   const cancelFrame = () => { cancelAnimationFrame(frame); frame = 0; };
   const clear = () => {
     cancelFrame(); pointer = null; wheelDelta = 0;
+    motion?.finish();
     if (drag && svg.hasPointerCapture?.(drag.pointerId)) svg.releasePointerCapture(drag.pointerId);
     drag = null;
     hideHover(); closeChoices();
@@ -119,15 +124,17 @@ export function mapInteraction(svg: SVGSVGElement, host: HTMLElement, tooltip: H
   };
   const pan = () => {
     if (!drag?.moved || !pointer) return;
-    showBox(svg, { ...drag.box, x: drag.box.x - (pointer.x - drag.x) / drag.scale,
-      y: drag.box.y - (pointer.y - drag.y) / drag.scale });
+    const box = { ...drag.box, x: drag.box.x - (pointer.x - drag.x) / drag.scale,
+      y: drag.box.y - (pointer.y - drag.y) / drag.scale };
+    if (motion) motion.preview(box); else showBox(svg, box);
   };
   const schedule = () => {
     if (frame) return;
     frame = requestAnimationFrame(() => {
       frame = 0;
       if (wheelDelta) {
-        zoomMap(svg, Math.exp(wheelDelta * 0.0015), wheelX, wheelY);
+        if (motion) motion.zoom(Math.exp(wheelDelta * 0.0015), wheelX, wheelY);
+        else zoomMap(svg, Math.exp(wheelDelta * 0.0015), wheelX, wheelY);
         wheelDelta = 0;
       } else if (drag) pan();
       else if (pointer && !choicesOpen) hover(pointer);
@@ -152,6 +159,7 @@ export function mapInteraction(svg: SVGSVGElement, host: HTMLElement, tooltip: H
   const move = (event: PointerEvent) => {
     if (drag && drag.pointerId !== event.pointerId) return;
     if (!drag && (choicesOpen || event.pointerType === 'touch')) return;
+    if (!drag) motion?.finish();
     pointer = { x: event.clientX, y: event.clientY, target: event.target instanceof Element ? event.target : null };
     if (drag) drag.moved ||= Math.hypot(pointer.x - drag.x, pointer.y - drag.y) > 4;
     schedule();
@@ -206,7 +214,7 @@ export function mapInteraction(svg: SVGSVGElement, host: HTMLElement, tooltip: H
     clear,
     preview: highlight,
     destroy() {
-      clear(); resize?.disconnect();
+      clear(); motion?.destroy(); resize?.disconnect();
       svg.removeEventListener('wheel', wheel);
       svg.removeEventListener('pointerdown', down);
       svg.removeEventListener('pointermove', move);

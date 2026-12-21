@@ -1,0 +1,635 @@
+{
+  "environment": {
+    "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+    "hardwareConcurrency": 10,
+    "deviceMemoryGiB": 16,
+    "width": 2133,
+    "height": 1333,
+    "dpr": 0.75,
+    "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5, Unspecified Version)"
+  },
+  "method": "Production OUOV bundle. Synthetic pointer events use native painted targets; drag pointer capture is disabled only during synthetic drags. rAF intervals measure main-thread scheduling, not guaranteed displayed FPS. Application auxiliary hit queries exclude the harness target lookup. JS heap excludes native SVG/GPU allocations.",
+  "phases": [
+    {
+      "name": "global_pan",
+      "mode": "pan",
+      "configuration": {
+        "viewport": {
+          "width": 2133,
+          "height": 1333,
+          "dpr": 0.75
+        },
+        "canvas": {
+          "x": 297,
+          "y": 216.5,
+          "width": 1453,
+          "height": 761,
+          "top": 216.5,
+          "right": 1750,
+          "bottom": 977.5,
+          "left": 297
+        },
+        "viewbox": "473.72 512.5 5248.7 5722.34",
+        "mode": "Measures",
+        "overview_visible": true,
+        "highlights": 658,
+        "switches": [
+          {
+            "name": "Substation names",
+            "checked": true
+          },
+          {
+            "name": "Line and point names",
+            "checked": true
+          },
+          {
+            "name": "Outage4500",
+            "checked": true
+          },
+          {
+            "name": "×Decommissioning250",
+            "checked": true
+          },
+          {
+            "name": "Commissioning250",
+            "checked": true
+          },
+          {
+            "name": "Project50",
+            "checked": false
+          }
+        ]
+      },
+      "frame_intervals": {
+        "samples": 120,
+        "p50_ms": 8.300000000001091,
+        "p95_ms": 16.600000000000364,
+        "p99_ms": 149.04199999999946,
+        "max_ms": 159.3000000000011
+      },
+      "measured_ms": 1843.8000000002794,
+      "intervals_over_16_7ms": 6,
+      "intervals_over_50ms": 3,
+      "long_tasks": 4,
+      "longest_task_ms": 289,
+      "react_commits": 0,
+      "auxiliary_hit_calls": 0,
+      "auxiliary_hit_ms": 0,
+      "stack_calls": 0,
+      "stack_ms": 0,
+      "js_heap_peak_bytes": 93930368
+    },
+    {
+      "name": "global_zoom",
+      "mode": "zoom",
+      "configuration": {
+        "viewport": {
+          "width": 2133,
+          "height": 1333,
+          "dpr": 0.75
+        },
+        "canvas": {
+          "x": 297,
+          "y": 216.5,
+          "width": 1453,
+          "height": 761,
+          "top": 216.5,
+          "right": 1750,
+          "bottom": 977.5,
+          "left": 297
+        },
+        "viewbox": "473.72 512.5 5248.7 5722.34",
+        "mode": "Measures",
+        "overview_visible": true,
+        "highlights": 658,
+        "switches": [
+          {
+            "name": "Substation names",
+            "checked": true
+          },
+          {
+            "name": "Line and point names",
+            "checked": true
+          },
+          {
+            "name": "Outage4500",
+            "checked": true
+          },
+          {
+            "name": "×Decommissioning250",
+            "checked": true
+          },
+          {
+            "name": "Commissioning250",
+            "checked": true
+          },
+          {
+            "name": "Project50",
+            "checked": false
+          }
+        ]
+      },
+      "frame_intervals": {
+        "samples": 120,
+        "p50_ms": 8.300000000001091,
+        "p95_ms": 9.400000000001455,
+        "p99_ms": 133.29999999999927,
+        "max_ms": 175.10000000000036
+      },
+      "measured_ms": 1834,
+      "intervals_over_16_7ms": 5,
+      "intervals_over_50ms": 3,
+      "long_tasks": 3,
+      "longest_task_ms": 174,
+      "react_commits": 0,
+      "auxiliary_hit_calls": 0,
+      "auxiliary_hit_ms": 0,
+      "stack_calls": 0,
+      "stack_ms": 0,
+      "js_heap_peak_bytes": 63746117
+    },
+    {
+      "name": "global_hover",
+      "mode": "hover",
+      "configuration": {
+        "viewport": {
+          "width": 2133,
+          "height": 1333,
+          "dpr": 0.75
+        },
+        "canvas": {
+          "x": 297,
+          "y": 216.5,
+          "width": 1453,
+          "height": 761,
+          "top": 216.5,
+          "right": 1750,
+          "bottom": 977.5,
+          "left": 297
+        },
+        "viewbox": "473.72 512.5 5248.7 5722.34",
+        "mode": "Measures",
+        "overview_visible": true,
+        "highlights": 658,
+        "switches": [
+          {
+            "name": "Substation names",
+            "checked": true
+          },
+          {
+            "name": "Line and point names",
+            "checked": true
+          },
+          {
+            "name": "Outage4500",
+            "checked": true
+          },
+          {
+            "name": "×Decommissioning250",
+            "checked": true
+          },
+          {
+            "name": "Commissioning250",
+            "checked": true
+          },
+          {
+            "name": "Project50",
+            "checked": false
+          }
+        ]
+      },
+      "frame_intervals": {
+        "samples": 120,
+        "p50_ms": 8.300000000001091,
+        "p95_ms": 9.399999999999636,
+        "p99_ms": 40.80000000000109,
+        "max_ms": 115.70000000000073
+      },
+      "measured_ms": 1342.3999999999069,
+      "intervals_over_16_7ms": 6,
+      "intervals_over_50ms": 1,
+      "long_tasks": 1,
+      "longest_task_ms": 63,
+      "react_commits": 0,
+      "auxiliary_hit_calls": 0,
+      "auxiliary_hit_ms": 0,
+      "stack_calls": 0,
+      "stack_ms": 0,
+      "js_heap_peak_bytes": 64312368
+    },
+    {
+      "name": "regional_pan",
+      "mode": "pan",
+      "configuration": {
+        "viewport": {
+          "width": 2133,
+          "height": 1333,
+          "dpr": 0.75
+        },
+        "canvas": {
+          "x": 297,
+          "y": 216.5,
+          "width": 1453,
+          "height": 761,
+          "top": 216.5,
+          "right": 1750,
+          "bottom": 977.5,
+          "left": 297
+        },
+        "viewbox": "1869.500849609375 3426.658822265625 1049.74 1144.468",
+        "mode": "Measures",
+        "overview_visible": true,
+        "highlights": 658,
+        "switches": [
+          {
+            "name": "Substation names",
+            "checked": true
+          },
+          {
+            "name": "Line and point names",
+            "checked": true
+          },
+          {
+            "name": "Outage4500",
+            "checked": true
+          },
+          {
+            "name": "×Decommissioning250",
+            "checked": true
+          },
+          {
+            "name": "Commissioning250",
+            "checked": true
+          },
+          {
+            "name": "Project50",
+            "checked": false
+          }
+        ]
+      },
+      "frame_intervals": {
+        "samples": 120,
+        "p50_ms": 8.30000000000291,
+        "p95_ms": 9.30000000000291,
+        "p99_ms": 83.30000000000291,
+        "max_ms": 216.6999999999971
+      },
+      "measured_ms": 1800,
+      "intervals_over_16_7ms": 2,
+      "intervals_over_50ms": 2,
+      "long_tasks": 2,
+      "longest_task_ms": 334,
+      "react_commits": 0,
+      "auxiliary_hit_calls": 0,
+      "auxiliary_hit_ms": 0,
+      "stack_calls": 0,
+      "stack_ms": 0,
+      "js_heap_peak_bytes": 63284394
+    },
+    {
+      "name": "regional_hover",
+      "mode": "hover",
+      "configuration": {
+        "viewport": {
+          "width": 2133,
+          "height": 1333,
+          "dpr": 0.75
+        },
+        "canvas": {
+          "x": 297,
+          "y": 216.5,
+          "width": 1453,
+          "height": 761,
+          "top": 216.5,
+          "right": 1750,
+          "bottom": 977.5,
+          "left": 297
+        },
+        "viewbox": "1869.500849609375 3426.658822265625 1049.74 1144.468",
+        "mode": "Measures",
+        "overview_visible": true,
+        "highlights": 658,
+        "switches": [
+          {
+            "name": "Substation names",
+            "checked": true
+          },
+          {
+            "name": "Line and point names",
+            "checked": true
+          },
+          {
+            "name": "Outage4500",
+            "checked": true
+          },
+          {
+            "name": "×Decommissioning250",
+            "checked": true
+          },
+          {
+            "name": "Commissioning250",
+            "checked": true
+          },
+          {
+            "name": "Project50",
+            "checked": false
+          }
+        ]
+      },
+      "frame_intervals": {
+        "samples": 120,
+        "p50_ms": 8.30000000000291,
+        "p95_ms": 9.19999999999709,
+        "p99_ms": 49.099999999998545,
+        "max_ms": 108.2719999999972
+      },
+      "measured_ms": 1289.1999999997206,
+      "intervals_over_16_7ms": 2,
+      "intervals_over_50ms": 1,
+      "long_tasks": 1,
+      "longest_task_ms": 99,
+      "react_commits": 0,
+      "auxiliary_hit_calls": 0,
+      "auxiliary_hit_ms": 0,
+      "stack_calls": 0,
+      "stack_ms": 0,
+      "js_heap_peak_bytes": 63421759
+    }
+  ],
+  "manual_open_at_ms": 6905.600000000093,
+  "map_dom_ready_ms": 1437.8999999999069,
+  "map_two_frames_ms": 1801.6999999997206,
+  "open_commits": 3,
+  "overview_bitmap_size": {
+    "width": 470,
+    "height": 512
+  },
+  "overview_ready_ms": 3032.1999999997206,
+  "svg": {
+    "equipment_groups": 33073,
+    "nodes": 79949,
+    "paths": 9901,
+    "geometry_characters": 14646570,
+    "source_viewbox": [
+      473.72,
+      512.5,
+      5248.7,
+      5722.34
+    ],
+    "canvas_width": 1453,
+    "canvas_height": 761
+  },
+  "boot": {
+    "home_ready_ms": 1719.2999999998137,
+    "home_lcp_ms": 1752,
+    "home_cls": 0.05748476418903741,
+    "long_tasks": [
+      {
+        "at": 1461.1000000000931,
+        "duration": 128
+      },
+      {
+        "at": 6905.100000000093,
+        "duration": 1437
+      },
+      {
+        "at": 8343.399999999907,
+        "duration": 338
+      },
+      {
+        "at": 8715,
+        "duration": 59
+      },
+      {
+        "at": 8790.399999999907,
+        "duration": 1119
+      }
+    ],
+    "overview_loads": [
+      {
+        "tag": "SVG image",
+        "at": 9926.600000000093
+      }
+    ],
+    "js_heap_bytes": 93882795
+  },
+  "settled_hover": {
+    "configuration": {
+      "viewport": {
+        "width": 2133,
+        "height": 1333,
+        "dpr": 0.75
+      },
+      "canvas": {
+        "x": 297,
+        "y": 216.5,
+        "width": 1453,
+        "height": 761,
+        "top": 216.5,
+        "right": 1750,
+        "bottom": 977.5,
+        "left": 297
+      },
+      "viewbox": "1869.500849609375 3426.658822265625 1049.74 1144.468",
+      "mode": "Measures",
+      "overview_visible": true,
+      "highlights": 658,
+      "switches": [
+        {
+          "name": "Substation names",
+          "checked": true
+        },
+        {
+          "name": "Line and point names",
+          "checked": true
+        },
+        {
+          "name": "Outage4500",
+          "checked": true
+        },
+        {
+          "name": "×Decommissioning250",
+          "checked": true
+        },
+        {
+          "name": "Commissioning250",
+          "checked": true
+        },
+        {
+          "name": "Project50",
+          "checked": false
+        }
+      ]
+    },
+    "to_visible_ms": 163.5,
+    "visible": true,
+    "text": "DE · way/152973139-380 · 380 kV · transformer · way/152973139-380-220TR-transformers:way/152973139-380-220 · 380 kV"
+  },
+  "pick": {
+    "configuration": {
+      "viewport": {
+        "width": 2133,
+        "height": 1333,
+        "dpr": 0.75
+      },
+      "canvas": {
+        "x": 297,
+        "y": 216.5,
+        "width": 1453,
+        "height": 761,
+        "top": 216.5,
+        "right": 1750,
+        "bottom": 977.5,
+        "left": 297
+      },
+      "viewbox": "1869.500849609375 3426.658822265625 1049.74 1144.468",
+      "mode": "Measures",
+      "overview_visible": true,
+      "highlights": 658,
+      "switches": [
+        {
+          "name": "Substation names",
+          "checked": true
+        },
+        {
+          "name": "Line and point names",
+          "checked": true
+        },
+        {
+          "name": "Outage4500",
+          "checked": true
+        },
+        {
+          "name": "×Decommissioning250",
+          "checked": true
+        },
+        {
+          "name": "Commissioning250",
+          "checked": true
+        },
+        {
+          "name": "Project50",
+          "checked": false
+        }
+      ]
+    },
+    "to_two_frames_ms": 259.39999999990687,
+    "candidates": 19,
+    "stack_calls": 17,
+    "stack_ms": 156.49999999953434
+  },
+  "geometry_check": {
+    "pan_alignment_error_px": 0.00002954602132945357,
+    "release_alignment_error_px": 0.00004146125501776132,
+    "zoom_anchor_error_px": 0.030874546764925053,
+    "overscan_covers_canvas": true,
+    "preview_bitmap": {
+      "width": 470,
+      "height": 512
+    },
+    "preview_cleared": true,
+    "equipment_groups": 33073
+  },
+  "resources": [
+    {
+      "path": "/assets/index-B68wxG_B.js",
+      "duration_ms": 10.800000000279397,
+      "encoded_bytes": 152214,
+      "decoded_bytes": 412192
+    },
+    {
+      "path": "/assets/index-CD3TiF5b.css",
+      "duration_ms": 5.7999999998137355,
+      "encoded_bytes": 15544,
+      "decoded_bytes": 55529
+    },
+    {
+      "path": "/api/settings",
+      "duration_ms": 2.8000000002793968,
+      "encoded_bytes": 422,
+      "decoded_bytes": 422
+    },
+    {
+      "path": "/assets/manrope-latin-BmzK5LJ9.woff2",
+      "duration_ms": 3.5,
+      "encoded_bytes": 24436,
+      "decoded_bytes": 24436
+    },
+    {
+      "path": "/api/meta",
+      "duration_ms": 3,
+      "encoded_bytes": 331,
+      "decoded_bytes": 331
+    },
+    {
+      "path": "/api/map",
+      "duration_ms": 833.6000000000931,
+      "encoded_bytes": 10242088,
+      "decoded_bytes": 45485147
+    },
+    {
+      "path": "/api/settings",
+      "duration_ms": 140.10000000009313,
+      "encoded_bytes": 0,
+      "decoded_bytes": 0
+    },
+    {
+      "path": "/api/plan",
+      "duration_ms": 116.39999999990687,
+      "encoded_bytes": 824580,
+      "decoded_bytes": 4606156
+    },
+    {
+      "path": "/api/scene",
+      "duration_ms": 75.8000000002794,
+      "encoded_bytes": 23336,
+      "decoded_bytes": 94313
+    },
+    {
+      "path": "/api/settings",
+      "duration_ms": 2.6999999997206032,
+      "encoded_bytes": 0,
+      "decoded_bytes": 0
+    }
+  ],
+  "observed_interactions": [],
+  "navigation": [
+    {
+      "ttfb_ms": 5.199999999720603,
+      "load_ms": 594.8999999999069
+    }
+  ],
+  "js_heap_bytes": 68199937,
+  "dataset": "PyPSA-Eur v0.7, corrected SVG",
+  "renderer": "Composited gestures, cached raster overview",
+  "fixture": {
+    "svg_bytes": 29979988,
+    "equipment": 33073,
+    "geometry_points": 808922,
+    "measures": 5000,
+    "validation_notices": 0
+  },
+  "settings": {
+    "cpu_throttling": 1,
+    "network_throttling": false,
+    "reduced_motion": true,
+    "range": "2027-01-01 / 2027-01-30",
+    "mode": "Measures",
+    "project_highlights": false
+  },
+  "overview_navigation_check": {
+    "preview_active_during_drag": true,
+    "viewport_changed": true,
+    "preview_cleared_on_release": true,
+    "bitmap_url_reused": true,
+    "home_restores_full_map": true
+  },
+  "caveats": [
+    "Synthetic input events and rAF scheduling intervals are not an official INP or displayed-FPS measurement.",
+    "One run per phase on a local Apple M5; boundary SVG redraws still produce long tasks.",
+    "Matched before/after use the corrected fixture and the same CSS viewport, DPR, map canvas, viewBox and highlight switches.",
+    "The earlier December 18 baseline used a different fixture layout; use the paired before/after reports for the renderer comparison.",
+    "Map mounting starts from an already downloaded workspace and excludes backend startup and map network transfer.",
+    "Heap samples exclude native SVG/DOM, GPU and other browser allocations."
+  ]
+}

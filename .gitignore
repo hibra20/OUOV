@@ -223,6 +223,7 @@ __marimo__/
 .streamlit/secrets.toml
 
 # GridHorizon
+graphify-out/
 .DS_Store
 .env.*
 !.env.example
@@ -249,6 +250,7 @@ data/backups/
 *.pfx
 *.xlsx
 !examples/*.xlsx
+!/example networks/europe-synthetic-plan.xlsx
 # nor other formats of plans, or maps: excepted are the examples and drawings of this project
 *.xls
 *.xlsm
@@ -257,6 +259,7 @@ data/backups/
 *.csv
 *.svg
 !examples/*.svg
+!/example networks/europe-pypsa-v0.7.svg
 !docs/*.svg
 !/equipment-library.svg
 !release/icons/*.svg

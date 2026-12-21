@@ -59,6 +59,7 @@ Loaded files are kept in `%LOCALAPPDATA%\GridHorizon`, `~/Library/Application Su
 or `~/.local/share/GridHorizon`, and in `var/` when started from the sources.
 
 To try it: **Load example** (an entirely fictional network) or the files in `examples/`.
+For a large test case, use the public [European network and matching plan](<example networks/README.md>).
 
 ### From the sources
 
@@ -262,6 +263,11 @@ coalesced to animation frames. Full overlap enumeration happens on click; no sec
 hover. Network adjacency is indexed once per loaded map, and full-plan notice results are reused until the loaded
 data changes. Long plan and graph lists reveal further rows as they are scrolled into view.
 
+Large drawings use a composited preview during dragging and wheel zoom, including dragging in the overview.
+Names briefly disappear during the gesture and return when the exact SVG view is committed, on release or after
+160 ms of zoom inactivity. The preview has a bounded drawing margin and refreshes before movement can expose an
+empty edge. The overview keeps a small cached bitmap. Equipment geometry and the exported SVG remain exact.
+
 Actual speed depends on SVG geometry, file size, browser and hardware. There is no guarantee of a particular frame
 rate for an arbitrary ENTSO-E drawing. For dense regions, combine a saved regional view, voltage filters, the overview
 and surroundings focus.
@@ -272,10 +278,10 @@ A reproducible performance fixture converts the public **PyPSA-Eur v0.7** networ
 808,922 geometry points** and **33,073 selectable display objects**, with 5,000 synthetic planning measures. The
 object count includes separate station/busbar and circuit/section groups; it is not a count of physical assets.
 
-On an Apple M5, the production browser test measured a median hover frame interval of **8.3 ms**, but **83.3 ms**
-while panning or zooming with labels and the overview visible. Large SVG repainting remains a performance limitation.
-Hiding names and the overview reduced the median pan interval to **25 ms** in the same run. Frame intervals are
-scheduling measurements, not guaranteed displayed FPS.
+On an Apple M5, the paired production test measured a median pan/zoom frame interval of **125 ms before** and
+**8.3 ms after** optimization, using the same corrected example and browser settings. Pan p95 is 16.6 ms and zoom
+p95 is 9.4 ms. Exact redraws at gesture boundaries still produce longer pauses. Frame intervals are scheduling
+measurements, not guaranteed displayed FPS; see the report for the complete results and limitations.
 
 ![Public European network loaded with 5,000 synthetic planning measures](docs/screenshots/17-performance-europe.jpg)
 
@@ -283,17 +289,24 @@ Network data: Xiong, Fioriti, Neumann, Riepin and Brown,
 [PyPSA-Eur v0.7](https://zenodo.org/records/18619025), © OpenStreetMap contributors, ODbL 1.0.
 The outage dates are test data. This is a geographic performance fixture, not an operational network model.
 
+The ready-to-load files are in **[example networks](<example networks/README.md>)**:
+[European SVG](<example networks/europe-pypsa-v0.7.svg>) and
+[matching synthetic plan](<example networks/europe-synthetic-plan.xlsx>).
+**Choose Close plan first if a demo or other network's plan is loaded.** Its equipment codes do not match this map.
+Then load and apply the SVG, followed by its matching Excel plan. The corrected pair passes import validation
+without errors or notices in an empty workspace.
+
 See [the measurement report](docs/PERFORMANCE.md) for timings, hardware, limitations, raw results and reproduction
-commands. Generate the example SVG and Excel file with:
+commands. Regenerate the example SVG and Excel file with:
 
 ```sh
 .venv/bin/python tools/prepare_performance_grid.py --download
 ```
 
-The files appear in `data/exports/performance-europe/`. Load `europe-pypsa-v0.7.svg`, followed by
-`europe-synthetic-plan.xlsx`, through the normal import workflow. Keep every voltage level enabled: the existing
-visibility categories do not distinguish every voltage present in this public dataset. Downloaded and generated
-network files stay outside Git.
+The generator writes to `data/exports/performance-europe/`. Keep every voltage level enabled. The drawing maps
+nominal voltages up to 225 kV into the schema's 220 display family and higher values into 380. Original nominal
+values remain in `data-source-voltage` and station names. Raw downloads and working files stay outside Git;
+the public example pair is included under `example networks/` with its attribution and manifest.
 
 ## Comparing plan states
 
@@ -613,12 +626,24 @@ Example: `examples/example-network.svg`. `equipment-library.svg` shows all symbo
 | `backend/` | Python (FastAPI, package `outage_visualisation`): reading map and Excel, planning rules, local server, window, tests |
 | `frontend/` | React and TypeScript (Vite): interface, tests |
 | `examples/` | example map and example plan |
+| `example networks/` | public European performance network, matching synthetic plan and data attribution |
 | `docs/` | SVG format guide, sample drawings and screenshots embedded in this README |
 | `release/` | building packages (`build.py`), pinned versions, instructions for recipients |
 | `.github/` | checks, package build and release on GitHub |
 | `var/` | the map and plan loaded last, older states under `history/` |
 
 ## Developing and checking
+
+Use [Graphify for codebase navigation](docs/CODE-GRAPH.md). Build the local code graph with:
+
+```sh
+graphify extract . --code-only --no-cluster --max-workers 4
+graphify cluster-only . --no-label
+```
+
+Open `graphify-out/graph.html` to explore dependencies. For targeted questions, use commands such as
+`graphify callers zoomMap` or `graphify chain mapInteraction mapMotion`. Refresh after source changes;
+the graph supports source navigation while browser measurements establish performance.
 
 ```sh
 (cd backend && ../.venv/bin/python -m pytest -q)

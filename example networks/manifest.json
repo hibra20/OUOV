@@ -1,0 +1,100 @@
+{
+  "source": "https://zenodo.org/records/18619025",
+  "version": "0.7",
+  "license": "ODbL-1.0",
+  "attribution": "\u00a9 OpenStreetMap contributors; Xiong, Fioriti, Neumann, Riepin, Brown",
+  "source_files": {
+    "buses.csv": {
+      "bytes": 805469,
+      "md5": "031c30f04dc24e99210b3f5ad8a01c94",
+      "sha256": "f50c75ea0339f5578ae383b47a1c0564b371c5d0d60fd4181ed626c7f3a5a523"
+    },
+    "lines.csv": {
+      "bytes": 19806938,
+      "md5": "04d1e7cb33835de9c7d8be4716c6a8bf",
+      "sha256": "d3ee4f45a0d9889eee9e27376cb9cfc877514964f77ba406bea3b6eb336531cb"
+    },
+    "links.csv": {
+      "bytes": 322916,
+      "md5": "2ddd515a30cfc19205e6681def579fbd",
+      "sha256": "2c7b4769fecc68bb1887f5ea3b3c259a61145fb0a3ac50dec0d3b2ed10b16832"
+    },
+    "transformers.csv": {
+      "bytes": 121972,
+      "md5": "b6730b52097d2691d49231bdd53c7bd4",
+      "sha256": "65ac747f623da832c5d6c1046e106f4b3bba0cc72c443dfbb567a83d4da4a7c0"
+    },
+    "converters.csv": {
+      "bytes": 9288,
+      "md5": "fe13a4f336fdc273c808cdfc485b4753",
+      "sha256": "7564f11e58604a013b3fae28fa71637f84ff7e0c3555be71fc8c5523790cdc17"
+    }
+  },
+  "buses": 6863,
+  "connections": {
+    "lines": 9162,
+    "links": 39,
+    "transformers": 878,
+    "converters": 67
+  },
+  "countries": [
+    "AL",
+    "AT",
+    "BA",
+    "BE",
+    "BG",
+    "CH",
+    "CZ",
+    "DE",
+    "DK",
+    "EE",
+    "ES",
+    "FI",
+    "FR",
+    "GB",
+    "GR",
+    "HR",
+    "HU",
+    "IE",
+    "IT",
+    "LT",
+    "LU",
+    "LV",
+    "MD",
+    "ME",
+    "MK",
+    "NL",
+    "NO",
+    "PL",
+    "PT",
+    "RO",
+    "RS",
+    "SE",
+    "SI",
+    "SK",
+    "UA",
+    "XK"
+  ],
+  "geometry_points": 808922,
+  "equipment": 33073,
+  "types": {
+    "SK": 9201,
+    "SKZ": 9201,
+    "UA": 6863,
+    "SS": 6863,
+    "TR": 945
+  },
+  "measures": 5000,
+  "projects": 50,
+  "svg_bytes": 29979988,
+  "svg_validation_notices": 0,
+  "xlsx_bytes": 2839737,
+  "map_parse_seconds": 2.6371,
+  "generation_seconds": 12.0144,
+  "limitations": [
+    "Synthetic outage/project dates, not real network states.",
+    "UA/SS and SK/SKZ groups are separate selectable display objects, not extra physical assets.",
+    "data-voltage is a display family: nominal voltages up to 225 kV use 220, higher values use 380. Original nominal values remain in data-source-voltage. All voltage filters should be enabled for this fixture.",
+    "Equirectangular projection; coordinates rounded to 0.01 map units; no vertex simplification."
+  ]
+}

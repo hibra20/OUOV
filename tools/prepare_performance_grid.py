@@ -59,10 +59,15 @@ def identifier(kind: str, source: str) -> str:
     return '_' + str(uuid5(NAMESPACE_URL, f'pypsa-eur:0.7:{kind}:{source}'))
 
 
+def display_voltage(voltage: int) -> int:
+    """The SVG planning schema has two display families; preserve nominal values separately."""
+    return 220 if voltage <= 225 else 380
+
+
 def group(container: ET.Element, kind: str, source: str, name: str, voltage: int, **extra) -> ET.Element:
     attrs = {'id': identifier(kind, source), 'data-uuid': identifier(kind, source)[1:],
              'data-type': kind, 'data-code': f'{kind}-{source}', 'data-name': name,
-             'data-voltage': str(voltage), 'data-source-id': source}
+             'data-voltage': str(display_voltage(voltage)), 'data-source-voltage': str(voltage), 'data-source-id': source}
     attrs.update({f'data-{k.replace("_", "-")}': str(v) for k, v in extra.items()})
     return ET.SubElement(container, 'g', attrs)
 
@@ -93,7 +98,8 @@ def make(source: Path, output: Path, measures: int, download: bool = False) -> d
     ET.SubElement(root, 'title').text = 'European high-voltage network · PyPSA-Eur v0.7 · performance fixture'
     ET.SubElement(root, 'desc').text = ('Source: Xiong, Fioriti, Neumann, Riepin, Brown, PyPSA-Eur v0.7; '
         f'{SOURCE}; © OpenStreetMap contributors; ODbL 1.0. Geographic display conversion for performance testing. '
-        'Voltage values retained. Added busbars and sections are display/model groups. Outage plan is synthetic.')
+        'Nominal voltages retained in data-source-voltage; data-voltage uses 220/380 display families. '
+        'Added busbars and sections are display/model groups. Outage plan is synthetic.')
     ET.SubElement(root, 'rect', {'id': 'background', 'x': f'{xmin:.2f}', 'y': f'{ymin:.2f}',
         'width': f'{xmax-xmin:.2f}', 'height': f'{ymax-ymin:.2f}', 'fill': '#FFFFFF'})
     ET.SubElement(root, 'g', {'id': 'highlights'})
@@ -106,12 +112,13 @@ def make(source: Path, output: Path, measures: int, download: bool = False) -> d
         x, y = locations[key]
         colour = '#008A45' if voltage in (220, 225) else '#D62027' if voltage >= 380 else '#7C3AED'
         name = f'{bus["country"]} · {key} · {voltage} kV'
-        station = group(layers['Stations_220' if voltage == 220 else 'Stations_380'], 'UA', key, name, voltage,
+        station = group(layers[f'Stations_{display_voltage(voltage)}'], 'UA', key, name, voltage,
                         operator=f'OSM country {bus["country"]}', source_dc=bus['dc'])
-        ET.SubElement(station, 'circle', {'cx': f'{x:.2f}', 'cy': f'{y:.2f}', 'r': '3', 'fill': '#FFFFFF', 'stroke': colour, 'stroke-width': '1.2'})
+        symbol = ET.SubElement(station, 'g', {'data-name': 'substation-small', 'data-part': 'substation'})
+        ET.SubElement(symbol, 'circle', {'cx': f'{x:.2f}', 'cy': f'{y:.2f}', 'r': '3', 'fill': '#FFFFFF', 'stroke': colour, 'stroke-width': '1.2'})
         bar = group(station, 'SS', key, name, voltage)
         ET.SubElement(bar, 'line', {'x1': f'{x-4:.2f}', 'y1': f'{y:.2f}', 'x2': f'{x+4:.2f}', 'y2': f'{y:.2f}', 'stroke': colour, 'stroke-width': '2'})
-        label = ET.SubElement(station, 'g', {'data-part': 'label'})
+        label = ET.SubElement(symbol, 'g', {'data-name': 'label', 'data-part': 'label'})
         ET.SubElement(label, 'text', {'x': f'{x+5:.2f}', 'y': f'{y-4:.2f}', 'font-size': '7', 'fill': '#334155',
             'data-for': station.get('id')}).text = f'{bus["country"]} {key}'
     edge_counts, geometry_points = {}, 0
@@ -128,13 +135,14 @@ def make(source: Path, output: Path, measures: int, download: bool = False) -> d
             key = family + ':' + item[id_column]
             colour = '#008A45' if volt in (220, 225) else '#D62027' if volt >= 380 else '#7C3AED'
             if family in ('lines', 'links'):
-                line = group(layers['Lines_220' if volt == 220 else 'Lines_380'], 'SK', key,
-                             f'{item[id_column]} · {stations[a]["country"]}–{stations[b]["country"]}', volt,
+                line = group(layers[f'Lines_{display_voltage(volt)}'], 'SK', key,
+                             f'{item[id_column]} · {stations[a]["country"]}–{stations[b]["country"]} · {volt} kV', volt,
                              **{'from': 'SS-' + a, 'to': 'SS-' + b, 'operator': ';'.join(sorted({f'OSM country {stations[s]["country"]}' for s in (a, b)}))})
                 section = group(line, 'SKZ', key, key, volt, circuit=line.get('id'),
                                 **{'from': 'SS-' + a, 'to': 'SS-' + b,
                                    'conductor': 'cable' if item.get('underground') == 't' else 'overhead'})
-                attrs = {'d': 'M' + ' L'.join(f'{x:.2f} {y:.2f}' for x, y in points), 'fill': 'none', 'stroke': colour, 'stroke-width': '1.4'}
+                attrs = {'d': 'M' + ' L'.join(f'{x:.2f} {y:.2f}' for x, y in points), 'fill': 'none', 'stroke': colour,
+                         'stroke-width': '1.4', 'data-name': f'.{display_voltage(volt)}kV', 'data-part': 'voltage'}
                 if item.get('underground') == 't':
                     attrs['stroke-dasharray'] = '5 3'
                 ET.SubElement(section, 'path', attrs)
@@ -154,6 +162,10 @@ def make(source: Path, output: Path, measures: int, download: bool = False) -> d
     parse_start = time.perf_counter()
     _, index = load_map(svg_path.read_bytes())
     parse_seconds = time.perf_counter() - parse_start
+    from outage_visualisation.svg_structure import warnings
+    map_issues = warnings(svg_path.read_bytes())
+    if map_issues:
+        raise ValueError(f'Fixture SVG validation messages ({len(map_issues)}): {map_issues[:3]}')
     circuits = [e for e in index.elements.values() if e.type == 'SK']
     base = datetime(2027, 1, 1, 7, tzinfo=TIMEZONE)
     projects = [Project(id=f'PERF-P{i:03}', name=f'Synthetic project {i}', color=['#7C3AED', '#0891B2', '#BE123C'][i%3],
@@ -176,10 +188,11 @@ def make(source: Path, output: Path, measures: int, download: bool = False) -> d
                'countries': sorted({r['country'] for r in buses}), 'geometry_points': geometry_points,
                'equipment': len(index.elements), 'types': dict(Counter(e.type for e in index.elements.values())),
                'measures': len(checked.measures), 'projects': len(checked.projects), 'svg_bytes': svg_path.stat().st_size,
+               'svg_validation_notices': len(map_issues),
                'xlsx_bytes': plan_path.stat().st_size, 'map_parse_seconds': round(parse_seconds, 4),
                'generation_seconds': round(time.perf_counter()-started, 4),
                'limitations': ['Synthetic outage/project dates, not real network states.', 'UA/SS and SK/SKZ groups are separate selectable display objects, not extra physical assets.',
-                              'Voltage values are retained; OUOV visibility currently groups non-220 kV values with its 380 kV category. All voltage filters should be enabled for this fixture.',
+                              'data-voltage is a display family: nominal voltages up to 225 kV use 220, higher values use 380. Original nominal values remain in data-source-voltage. All voltage filters should be enabled for this fixture.',
                               'Equirectangular projection; coordinates rounded to 0.01 map units; no vertex simplification.']}
     (output / 'manifest.json').write_text(json.dumps(summary, indent=2) + '\n')
     print(json.dumps({k:v for k,v in summary.items() if k != 'source_files'}, indent=2), flush=True)

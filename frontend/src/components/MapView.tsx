@@ -43,18 +43,21 @@ export function MapView({ map, caption, elements, scene, drawing, selected, focu
 
   useEffect(() => {
     const svg = createMap(map.svg);
-    host.current!.replaceChildren(svg);
+    const surface = document.createElement('div');
+    surface.className = 'map-surface'; surface.appendChild(svg);
+    host.current!.replaceChildren(surface);
     svgRef.current = svg;
     svg.setAttribute('tabindex', '0');
     svg.setAttribute('aria-label', 'Network map');
     svg.setAttribute('aria-description', 'Drag to pan, scroll to zoom, click to select. Overlapping equipment opens a selection list.');
-    const controls = mapInteraction(svg, host.current!, tooltip.current!, elements, select, setChoices);
+    const complex = elements.size >= 2000 || map.svg.length >= 500_000;
+    const controls = mapInteraction(svg, host.current!, tooltip.current!, elements, select, setChoices, complex ? surface : undefined);
     interaction.current = controls;
     setReady((n) => n + 1);
     return () => {
       controls.destroy();
       interaction.current = null;
-      svg.remove();
+      surface.remove();
       svgRef.current = null;
     };
     // the handlers only use refs and state setters; a new map builds a new element

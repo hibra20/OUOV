@@ -5,7 +5,7 @@
  */
 import { bounds } from '../timescale';
 import type { Scene } from '../types';
-import type { Box } from './viewbox';
+import { movingViewport, type Box } from './viewbox';
 
 const NS = 'http://www.w3.org/2000/svg';
 const DRAWABLE = 'path,line,circle,rect,polygon,polyline,ellipse';
@@ -32,6 +32,8 @@ function make(tag: string, attributes: Record<string, string>): SVGElement {
 }
 
 export function viewBoxOf(svg: Element): Box {
+  const moving = movingViewport.get(svg);
+  if (moving) return moving;
   const [x, y, w, h] = (svg.getAttribute('viewBox') ?? '0 0 100 100').trim().split(/[\s,]+/).map(Number);
   return { x, y, w, h };
 }

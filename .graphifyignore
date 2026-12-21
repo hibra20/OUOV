@@ -1,0 +1,13 @@
+.git/
+.venv/
+node_modules/
+frontend/node_modules/
+frontend/dist/
+build/
+dist/
+data/
+var/
+example networks/
+docs/screenshots/
+.ecc/
+graphify-out/

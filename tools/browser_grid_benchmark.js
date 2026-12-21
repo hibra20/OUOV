@@ -16,10 +16,11 @@ async () => {
     const v = [...values].sort((a, b) => a - b), n = v.length;
     return { samples: n, p50_ms: v[Math.floor(n / 2)], p95_ms: v[Math.ceil(n * .95) - 1], p99_ms: v[Math.ceil(n * .99) - 1], max_ms: v[n - 1] };
   };
-  let originalBox = document.querySelector('.map-canvas > svg')?.getAttribute('data-full-view')?.split(/[\s,]+/).map(Number) ?? null;
+  let originalBox = document.querySelector('.map-canvas svg')?.getAttribute('data-full-view')?.split(/[\s,]+/).map(Number) ?? null;
   const configuration = () => ({
     viewport: { width: innerWidth, height: innerHeight, dpr: devicePixelRatio },
     canvas: box()?.getBoundingClientRect().toJSON(),
+    viewbox: box()?.getAttribute('viewBox'),
     mode: document.querySelector('[role="radio"][aria-checked="true"]')?.textContent,
     overview_visible: document.querySelector('.map-overview > button')?.getAttribute('aria-expanded') === 'true',
     highlights: document.querySelector('#highlights')?.querySelectorAll('path').length,
@@ -36,7 +37,7 @@ async () => {
     result.environment.gpu = extension ? gl.getParameter(extension.UNMASKED_RENDERER_WEBGL) : 'not exposed';
     gl?.getExtension('WEBGL_lose_context')?.loseContext();
   } catch { result.environment.gpu = 'unavailable'; }
-  const box = () => document.querySelector('.map-canvas > svg');
+  const box = () => document.querySelector('.map-canvas svg');
   const writeBox = (svg, values) => {
     svg.setAttribute('viewBox', values.join(' '));
     const [x, y, w, h] = values;
@@ -57,8 +58,19 @@ async () => {
       result.map_two_frames_ms = performance.now() - start;
       result.open_commits = boot.commits === null ? null : boot.commits - commits;
       await delay(1200);
+      const deadline = performance.now() + 15000;
+      const mini = document.querySelector('.map-overview image');
+      while (mini && !mini.getAttribute('href') && performance.now() < deadline) await frame();
+      if (mini?.getAttribute('href')) {
+        const preview = new Image(); preview.src = mini.getAttribute('href');
+        await preview.decode();
+        result.overview_bitmap_size = { width: preview.naturalWidth, height: preview.naturalHeight };
+        result.overview_ready_ms = performance.now() - start;
+      }
+      await delay(500);
       const svg = box();
-      originalBox = svg.getAttribute('viewBox').split(/[\s,]+/).map(Number);
+      originalBox = svg.getAttribute('data-full-view').split(/[\s,]+/).map(Number);
+      writeBox(svg, originalBox);
       result.svg = { equipment_groups: svg.querySelectorAll('g[data-code]').length, nodes: svg.querySelectorAll('*').length,
         paths: svg.querySelectorAll('path').length, geometry_characters: [...svg.querySelectorAll('path')].reduce((n, p) => n + p.getAttribute('d').length, 0),
         source_viewbox: originalBox, canvas_width: svg.clientWidth, canvas_height: svg.clientHeight };

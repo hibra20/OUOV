@@ -5,6 +5,9 @@ export interface Box {
   h: number;
 }
 
+// The logical viewport remains available while a gesture moves a composited surface.
+export const movingViewport = new WeakMap<Element, Box>();
+
 interface Size {
   left: number;
   top: number;

@@ -99,7 +99,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--fixture', type=Path, default=ROOT / 'data/exports/performance-europe')
     parser.add_argument('--workspace', type=Path, default=ROOT / 'data/processed/performance-workspace')
-    parser.add_argument('--output', type=Path, default=ROOT / '.ecc/benchmarks/europe-v0.7-backend.json')
+    parser.add_argument('--output', type=Path, default=ROOT / '.ecc/benchmarks/europe-v0.7-backend-current.json')
     parser.add_argument('--samples', type=int, default=100)
     args = parser.parse_args()
     if args.samples < 1:

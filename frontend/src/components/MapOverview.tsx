@@ -3,9 +3,10 @@ import type { MapData } from '../types';
 import { fullView, showBox } from '../map/interaction';
 import { viewBoxOf } from '../map/mapScene';
 import { toMap } from '../map/viewbox';
+import { overviewImage } from '../map/overviewImage';
+import { finishMotion, previewMotion } from '../map/motion';
 
-/** The original drawing is an image, not another interactive copy of the SVG DOM.
- * Moving the viewport changes one rectangle and does not render React or the image. */
+/** The overview uses a cached bitmap; moving the viewport updates only its rectangle. */
 export function MapOverview({ map, svgRef, ready, onNavigate }: {
   map: MapData; svgRef: React.RefObject<SVGSVGElement | null>; ready: number; onNavigate: () => void;
 }) {
@@ -25,9 +26,10 @@ export function MapOverview({ map, svgRef, ready, onNavigate }: {
     };
     update(); main.addEventListener('map-viewport', update);
     let url: string | null = null, disposed = false;
-    const load = () => {
+    const load = async () => {
+      const bitmap = await overviewImage(map, full);
       if (disposed) return;
-      url = URL.createObjectURL(new Blob([map.svg], { type: 'image/svg+xml' }));
+      url = URL.createObjectURL(bitmap);
       image.current!.setAttribute('href', url);
     };
     const idle = typeof requestIdleCallback === 'function' ? requestIdleCallback(load, { timeout: 1000 }) : window.setTimeout(load, 0);
@@ -36,7 +38,8 @@ export function MapOverview({ map, svgRef, ready, onNavigate }: {
       frame = 0;
       if (!point) return;
       const [x, y] = toMap(full, mini.getBoundingClientRect(), point.x, point.y), box = viewBoxOf(main);
-      navigate.current(); showBox(main, { ...box, x: x - box.w / 2, y: y - box.h / 2 });
+      const target = { ...box, x: x - box.w / 2, y: y - box.h / 2 };
+      if (!previewMotion(main, target)) showBox(main, target);
     };
     const move = (event: PointerEvent) => {
       if (!dragging) return;
@@ -45,13 +48,14 @@ export function MapOverview({ map, svgRef, ready, onNavigate }: {
     };
     const down = (event: PointerEvent) => {
       if (event.button !== 0) return;
+      navigate.current();
       dragging = true; mini.setPointerCapture?.(event.pointerId); move(event);
     };
     const up = (event: PointerEvent) => {
       if (!dragging) return;
-      point = { x: event.clientX, y: event.clientY }; cancelAnimationFrame(frame); jump(); dragging = false;
+      point = { x: event.clientX, y: event.clientY }; cancelAnimationFrame(frame); jump(); dragging = false; finishMotion(main);
     };
-    const cancel = () => { dragging = false; point = null; cancelAnimationFrame(frame); frame = 0; };
+    const cancel = () => { dragging = false; point = null; cancelAnimationFrame(frame); frame = 0; finishMotion(main); };
     const key = (event: KeyboardEvent) => {
       const box = viewBoxOf(main);
       const directions: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };

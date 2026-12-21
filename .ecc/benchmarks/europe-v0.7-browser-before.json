@@ -1,0 +1,3553 @@
+{
+  "environment": {
+    "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+    "hardwareConcurrency": 10,
+    "deviceMemoryGiB": 16,
+    "width": 2133,
+    "height": 1333,
+    "dpr": 0.75,
+    "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5, Unspecified Version)"
+  },
+  "method": "Production OUOV bundle. Synthetic pointer events use native painted targets; drag pointer capture is disabled only during synthetic drags. rAF intervals measure main-thread scheduling, not guaranteed displayed FPS. Application auxiliary hit queries exclude the harness target lookup. JS heap excludes native SVG/GPU allocations.",
+  "phases": [
+    {
+      "name": "global_pan",
+      "mode": "pan",
+      "configuration": {
+        "viewport": {
+          "width": 2133,
+          "height": 1333,
+          "dpr": 0.75
+        },
+        "canvas": {
+          "x": 297,
+          "y": 216.5,
+          "width": 1453,
+          "height": 761,
+          "top": 216.5,
+          "right": 1750,
+          "bottom": 977.5,
+          "left": 297
+        },
+        "viewbox": "473.72 512.5 5248.7 5722.34",
+        "mode": "Measures",
+        "overview_visible": true,
+        "highlights": 658,
+        "switches": [
+          {
+            "name": "Substation names",
+            "checked": true
+          },
+          {
+            "name": "Line and point names",
+            "checked": true
+          },
+          {
+            "name": "Outage4500",
+            "checked": true
+          },
+          {
+            "name": "×Decommissioning250",
+            "checked": true
+          },
+          {
+            "name": "Commissioning250",
+            "checked": true
+          },
+          {
+            "name": "Project50",
+            "checked": false
+          }
+        ]
+      },
+      "frame_intervals": {
+        "samples": 120,
+        "p50_ms": 125,
+        "p95_ms": 183.3000000000029,
+        "p99_ms": 191.6999999999971,
+        "max_ms": 208.39999999999418
+      },
+      "measured_ms": 16757.799999999814,
+      "intervals_over_16_7ms": 118,
+      "intervals_over_50ms": 118,
+      "long_tasks": 119,
+      "longest_task_ms": 198,
+      "react_commits": 0,
+      "auxiliary_hit_calls": 0,
+      "auxiliary_hit_ms": 0,
+      "stack_calls": 0,
+      "stack_ms": 0,
+      "js_heap_peak_bytes": 62259980
+    },
+    {
+      "name": "global_zoom",
+      "mode": "zoom",
+      "configuration": {
+        "viewport": {
+          "width": 2133,
+          "height": 1333,
+          "dpr": 0.75
+        },
+        "canvas": {
+          "x": 297,
+          "y": 216.5,
+          "width": 1453,
+          "height": 761,
+          "top": 216.5,
+          "right": 1750,
+          "bottom": 977.5,
+          "left": 297
+        },
+        "viewbox": "473.72 512.5 5248.7 5722.34",
+        "mode": "Measures",
+        "overview_visible": true,
+        "highlights": 658,
+        "switches": [
+          {
+            "name": "Substation names",
+            "checked": true
+          },
+          {
+            "name": "Line and point names",
+            "checked": true
+          },
+          {
+            "name": "Outage4500",
+            "checked": true
+          },
+          {
+            "name": "×Decommissioning250",
+            "checked": true
+          },
+          {
+            "name": "Commissioning250",
+            "checked": true
+          },
+          {
+            "name": "Project50",
+            "checked": false
+          }
+        ]
+      },
+      "frame_intervals": {
+        "samples": 120,
+        "p50_ms": 125,
+        "p95_ms": 191.6999999999971,
+        "p99_ms": 200,
+        "max_ms": 200.10000000000582
+      },
+      "measured_ms": 17027.400000000373,
+      "intervals_over_16_7ms": 120,
+      "intervals_over_50ms": 119,
+      "long_tasks": 121,
+      "longest_task_ms": 199,
+      "react_commits": 0,
+      "auxiliary_hit_calls": 0,
+      "auxiliary_hit_ms": 0,
+      "stack_calls": 0,
+      "stack_ms": 0,
+      "js_heap_peak_bytes": 62258970
+    }
+  ],
+  "svg": {
+    "equipment_groups": 33073,
+    "nodes": 79949,
+    "paths": 9901,
+    "geometry_characters": 14646570,
+    "source_viewbox": [
+      473.72,
+      512.5,
+      5248.7,
+      5722.34
+    ],
+    "canvas_width": 1453,
+    "canvas_height": 761
+  },
+  "boot": {
+    "home_ready_ms": 1252.5999999996275,
+    "home_lcp_ms": 1292,
+    "home_cls": 0.05748476418903741,
+    "long_tasks": [
+      {
+        "at": 1050.6999999997206,
+        "duration": 69
+      },
+      {
+        "at": 7172.699999999721,
+        "duration": 1503
+      },
+      {
+        "at": 8676.69999999972,
+        "duration": 455
+      },
+      {
+        "at": 9241.899999999907,
+        "duration": 69
+      },
+      {
+        "at": 9328.899999999907,
+        "duration": 965
+      }
+    ],
+    "overview_loads": [
+      {
+        "tag": "SVG image",
+        "at": 10425.899999999907
+      }
+    ],
+    "js_heap_bytes": 75738364
+  },
+  "manual_open_at_ms": 7173,
+  "map_dom_ready_ms": 1543.6999999997206,
+  "map_two_frames_ms": 1987.5999999996275,
+  "overview_ready_ms": 3254.5999999996275,
+  "overview_bitmap_size": {
+    "width": 138,
+    "height": 150
+  },
+  "open_commits": 3,
+  "resources": [
+    {
+      "path": "/assets/index-DsufFgc6.js",
+      "duration_ms": 14.299999999813735,
+      "encoded_bytes": 151189,
+      "decoded_bytes": 409959
+    },
+    {
+      "path": "/assets/index-2PU9IYTy.css",
+      "duration_ms": 7.800000000279397,
+      "encoded_bytes": 15469,
+      "decoded_bytes": 55356
+    },
+    {
+      "path": "/api/settings",
+      "duration_ms": 2.2000000001862645,
+      "encoded_bytes": 422,
+      "decoded_bytes": 422
+    },
+    {
+      "path": "/assets/manrope-latin-BmzK5LJ9.woff2",
+      "duration_ms": 11.700000000186265,
+      "encoded_bytes": 24436,
+      "decoded_bytes": 24436
+    },
+    {
+      "path": "/api/meta",
+      "duration_ms": 2.5,
+      "encoded_bytes": 331,
+      "decoded_bytes": 331
+    },
+    {
+      "path": "/api/map",
+      "duration_ms": 929.8999999999069,
+      "encoded_bytes": 10242088,
+      "decoded_bytes": 45485147
+    },
+    {
+      "path": "/api/settings",
+      "duration_ms": 241.59999999962747,
+      "encoded_bytes": 0,
+      "decoded_bytes": 0
+    },
+    {
+      "path": "/api/plan",
+      "duration_ms": 119.5,
+      "encoded_bytes": 824580,
+      "decoded_bytes": 4606156
+    },
+    {
+      "path": "/api/scene",
+      "duration_ms": 72.5,
+      "encoded_bytes": 23336,
+      "decoded_bytes": 94313
+    },
+    {
+      "path": "/api/settings",
+      "duration_ms": 3,
+      "encoded_bytes": 0,
+      "decoded_bytes": 0
+    }
+  ],
+  "observed_interactions": [
+    {
+      "type": "pointerover",
+      "duration": 224
+    },
+    {
+      "type": "pointerenter",
+      "duration": 224
+    },
+    {
+      "type": "pointerenter",
+      "duration": 224
+    },
+    {
+      "type": "pointerenter",
+      "duration": 224
+    },
+    {
+      "type": "pointerenter",
+      "duration": 224
+    },
+    {
+      "type": "pointerenter",
+      "duration": 224
+    },
+    {
+      "type": "pointerenter",
+      "duration": 224
+    },
+    {
+      "type": "pointerenter",
+      "duration": 224
+    },
+    {
+      "type": "pointerenter",
+      "duration": 224
+    },
+    {
+      "type": "mouseover",
+      "duration": 224
+    },
+    {
+      "type": "pointerout",
+      "duration": 192
+    },
+    {
+      "type": "pointerleave",
+      "duration": 192
+    },
+    {
+      "type": "pointerover",
+      "duration": 192
+    },
+    {
+      "type": "pointerenter",
+      "duration": 192
+    },
+    {
+      "type": "pointerenter",
+      "duration": 192
+    },
+    {
+      "type": "pointerenter",
+      "duration": 192
+    },
+    {
+      "type": "pointerenter",
+      "duration": 192
+    },
+    {
+      "type": "pointerenter",
+      "duration": 192
+    },
+    {
+      "type": "pointerenter",
+      "duration": 192
+    },
+    {
+      "type": "mouseout",
+      "duration": 192
+    },
+    {
+      "type": "mouseover",
+      "duration": 192
+    },
+    {
+      "type": "pointerout",
+      "duration": 184
+    },
+    {
+      "type": "pointerleave",
+      "duration": 184
+    },
+    {
+      "type": "pointerleave",
+      "duration": 184
+    },
+    {
+      "type": "pointerleave",
+      "duration": 184
+    },
+    {
+      "type": "pointerleave",
+      "duration": 184
+    },
+    {
+      "type": "pointerleave",
+      "duration": 184
+    },
+    {
+      "type": "pointerleave",
+      "duration": 184
+    },
+    {
+      "type": "pointerover",
+      "duration": 184
+    },
+    {
+      "type": "pointerenter",
+      "duration": 184
+    },
+    {
+      "type": "mouseout",
+      "duration": 184
+    },
+    {
+      "type": "mouseover",
+      "duration": 184
+    },
+    {
+      "type": "pointerout",
+      "duration": 192
+    },
+    {
+      "type": "pointerleave",
+      "duration": 192
+    },
+    {
+      "type": "pointerover",
+      "duration": 192
+    },
+    {
+      "type": "pointerenter",
+      "duration": 192
+    },
+    {
+      "type": "pointerenter",
+      "duration": 192
+    },
+    {
+      "type": "pointerenter",
+      "duration": 192
+    },
+    {
+      "type": "pointerenter",
+      "duration": 192
+    },
+    {
+      "type": "pointerenter",
+      "duration": 192
+    },
+    {
+      "type": "pointerenter",
+      "duration": 192
+    },
+    {
+      "type": "mouseout",
+      "duration": 192
+    },
+    {
+      "type": "mouseover",
+      "duration": 192
+    },
+    {
+      "type": "pointerout",
+      "duration": 192
+    },
+    {
+      "type": "pointerleave",
+      "duration": 192
+    },
+    {
+      "type": "pointerleave",
+      "duration": 192
+    },
+    {
+      "type": "pointerleave",
+      "duration": 192
+    },
+    {
+      "type": "pointerleave",
+      "duration": 192
+    },
+    {
+      "type": "pointerover",
+      "duration": 192
+    },
+    {
+      "type": "pointerenter",
+      "duration": 192
+    },
+    {
+      "type": "pointerenter",
+      "duration": 192
+    },
+    {
+      "type": "pointerenter",
+      "duration": 192
+    },
+    {
+      "type": "pointerenter",
+      "duration": 192
+    },
+    {
+      "type": "mouseout",
+      "duration": 192
+    },
+    {
+      "type": "mouseover",
+      "duration": 192
+    },
+    {
+      "type": "pointerout",
+      "duration": 192
+    },
+    {
+      "type": "pointerleave",
+      "duration": 192
+    },
+    {
+      "type": "pointerleave",
+      "duration": 192
+    },
+    {
+      "type": "pointerleave",
+      "duration": 192
+    },
+    {
+      "type": "pointerleave",
+      "duration": 192
+    },
+    {
+      "type": "pointerleave",
+      "duration": 192
+    },
+    {
+      "type": "pointerleave",
+      "duration": 192
+    },
+    {
+      "type": "pointerover",
+      "duration": 192
+    },
+    {
+      "type": "pointerenter",
+      "duration": 192
+    },
+    {
+      "type": "mouseout",
+      "duration": 192
+    },
+    {
+      "type": "mouseover",
+      "duration": 192
+    },
+    {
+      "type": "pointerout",
+      "duration": 200
+    },
+    {
+      "type": "pointerleave",
+      "duration": 200
+    },
+    {
+      "type": "pointerover",
+      "duration": 200
+    },
+    {
+      "type": "pointerenter",
+      "duration": 200
+    },
+    {
+      "type": "pointerenter",
+      "duration": 200
+    },
+    {
+      "type": "pointerenter",
+      "duration": 200
+    },
+    {
+      "type": "pointerenter",
+      "duration": 200
+    },
+    {
+      "type": "pointerenter",
+      "duration": 200
+    },
+    {
+      "type": "pointerenter",
+      "duration": 200
+    },
+    {
+      "type": "mouseout",
+      "duration": 200
+    },
+    {
+      "type": "mouseover",
+      "duration": 200
+    },
+    {
+      "type": "pointerout",
+      "duration": 208
+    },
+    {
+      "type": "pointerleave",
+      "duration": 208
+    },
+    {
+      "type": "pointerleave",
+      "duration": 208
+    },
+    {
+      "type": "pointerleave",
+      "duration": 208
+    },
+    {
+      "type": "pointerleave",
+      "duration": 208
+    },
+    {
+      "type": "pointerleave",
+      "duration": 208
+    },
+    {
+      "type": "pointerleave",
+      "duration": 208
+    },
+    {
+      "type": "pointerover",
+      "duration": 208
+    },
+    {
+      "type": "pointerenter",
+      "duration": 208
+    },
+    {
+      "type": "mouseout",
+      "duration": 208
+    },
+    {
+      "type": "mouseover",
+      "duration": 208
+    },
+    {
+      "type": "pointerout",
+      "duration": 176
+    },
+    {
+      "type": "pointerleave",
+      "duration": 176
+    },
+    {
+      "type": "pointerover",
+      "duration": 176
+    },
+    {
+      "type": "pointerenter",
+      "duration": 176
+    },
+    {
+      "type": "pointerenter",
+      "duration": 176
+    },
+    {
+      "type": "pointerenter",
+      "duration": 176
+    },
+    {
+      "type": "pointerenter",
+      "duration": 176
+    },
+    {
+      "type": "pointerenter",
+      "duration": 176
+    },
+    {
+      "type": "pointerenter",
+      "duration": 176
+    },
+    {
+      "type": "mouseout",
+      "duration": 176
+    },
+    {
+      "type": "mouseover",
+      "duration": 176
+    },
+    {
+      "type": "pointerout",
+      "duration": 216
+    },
+    {
+      "type": "pointerleave",
+      "duration": 216
+    },
+    {
+      "type": "pointerleave",
+      "duration": 216
+    },
+    {
+      "type": "pointerleave",
+      "duration": 216
+    },
+    {
+      "type": "pointerleave",
+      "duration": 216
+    },
+    {
+      "type": "pointerover",
+      "duration": 216
+    },
+    {
+      "type": "pointerenter",
+      "duration": 216
+    },
+    {
+      "type": "pointerenter",
+      "duration": 216
+    },
+    {
+      "type": "pointerenter",
+      "duration": 216
+    },
+    {
+      "type": "pointerenter",
+      "duration": 216
+    },
+    {
+      "type": "mouseout",
+      "duration": 216
+    },
+    {
+      "type": "mouseover",
+      "duration": 216
+    },
+    {
+      "type": "pointerout",
+      "duration": 208
+    },
+    {
+      "type": "pointerleave",
+      "duration": 208
+    },
+    {
+      "type": "pointerleave",
+      "duration": 208
+    },
+    {
+      "type": "pointerleave",
+      "duration": 208
+    },
+    {
+      "type": "pointerleave",
+      "duration": 208
+    },
+    {
+      "type": "pointerleave",
+      "duration": 208
+    },
+    {
+      "type": "pointerleave",
+      "duration": 208
+    },
+    {
+      "type": "pointerover",
+      "duration": 208
+    },
+    {
+      "type": "pointerenter",
+      "duration": 208
+    },
+    {
+      "type": "mouseout",
+      "duration": 208
+    },
+    {
+      "type": "mouseover",
+      "duration": 208
+    },
+    {
+      "type": "pointerout",
+      "duration": 200
+    },
+    {
+      "type": "pointerleave",
+      "duration": 200
+    },
+    {
+      "type": "pointerover",
+      "duration": 200
+    },
+    {
+      "type": "pointerenter",
+      "duration": 200
+    },
+    {
+      "type": "pointerenter",
+      "duration": 200
+    },
+    {
+      "type": "pointerenter",
+      "duration": 200
+    },
+    {
+      "type": "pointerenter",
+      "duration": 200
+    },
+    {
+      "type": "pointerenter",
+      "duration": 200
+    },
+    {
+      "type": "mouseout",
+      "duration": 200
+    },
+    {
+      "type": "mouseover",
+      "duration": 200
+    },
+    {
+      "type": "pointerout",
+      "duration": 184
+    },
+    {
+      "type": "pointerleave",
+      "duration": 184
+    },
+    {
+      "type": "pointerleave",
+      "duration": 184
+    },
+    {
+      "type": "pointerleave",
+      "duration": 184
+    },
+    {
+      "type": "pointerleave",
+      "duration": 184
+    },
+    {
+      "type": "pointerover",
+      "duration": 184
+    },
+    {
+      "type": "pointerenter",
+      "duration": 184
+    },
+    {
+      "type": "pointerenter",
+      "duration": 184
+    },
+    {
+      "type": "pointerenter",
+      "duration": 184
+    },
+    {
+      "type": "pointerenter",
+      "duration": 184
+    },
+    {
+      "type": "pointerenter",
+      "duration": 184
+    },
+    {
+      "type": "mouseout",
+      "duration": 184
+    },
+    {
+      "type": "mouseover",
+      "duration": 184
+    },
+    {
+      "type": "pointerout",
+      "duration": 200
+    },
+    {
+      "type": "pointerleave",
+      "duration": 200
+    },
+    {
+      "type": "pointerleave",
+      "duration": 200
+    },
+    {
+      "type": "pointerleave",
+      "duration": 200
+    },
+    {
+      "type": "pointerleave",
+      "duration": 200
+    },
+    {
+      "type": "pointerleave",
+      "duration": 200
+    },
+    {
+      "type": "pointerleave",
+      "duration": 200
+    },
+    {
+      "type": "pointerover",
+      "duration": 200
+    },
+    {
+      "type": "pointerenter",
+      "duration": 200
+    },
+    {
+      "type": "mouseout",
+      "duration": 200
+    },
+    {
+      "type": "mouseover",
+      "duration": 200
+    },
+    {
+      "type": "pointerout",
+      "duration": 232
+    },
+    {
+      "type": "pointerleave",
+      "duration": 232
+    },
+    {
+      "type": "pointerover",
+      "duration": 232
+    },
+    {
+      "type": "pointerenter",
+      "duration": 232
+    },
+    {
+      "type": "pointerenter",
+      "duration": 232
+    },
+    {
+      "type": "pointerenter",
+      "duration": 232
+    },
+    {
+      "type": "pointerenter",
+      "duration": 232
+    },
+    {
+      "type": "pointerenter",
+      "duration": 232
+    },
+    {
+      "type": "pointerenter",
+      "duration": 232
+    },
+    {
+      "type": "mouseout",
+      "duration": 232
+    },
+    {
+      "type": "mouseover",
+      "duration": 232
+    },
+    {
+      "type": "pointerout",
+      "duration": 224
+    },
+    {
+      "type": "pointerleave",
+      "duration": 224
+    },
+    {
+      "type": "pointerleave",
+      "duration": 224
+    },
+    {
+      "type": "pointerleave",
+      "duration": 224
+    },
+    {
+      "type": "pointerleave",
+      "duration": 224
+    },
+    {
+      "type": "pointerleave",
+      "duration": 224
+    },
+    {
+      "type": "pointerleave",
+      "duration": 224
+    },
+    {
+      "type": "pointerover",
+      "duration": 224
+    },
+    {
+      "type": "pointerenter",
+      "duration": 224
+    },
+    {
+      "type": "mouseout",
+      "duration": 224
+    },
+    {
+      "type": "mouseover",
+      "duration": 224
+    },
+    {
+      "type": "pointerout",
+      "duration": 184
+    },
+    {
+      "type": "pointerleave",
+      "duration": 184
+    },
+    {
+      "type": "pointerover",
+      "duration": 184
+    },
+    {
+      "type": "pointerenter",
+      "duration": 184
+    },
+    {
+      "type": "pointerenter",
+      "duration": 184
+    },
+    {
+      "type": "pointerenter",
+      "duration": 184
+    },
+    {
+      "type": "pointerenter",
+      "duration": 184
+    },
+    {
+      "type": "pointerenter",
+      "duration": 184
+    },
+    {
+      "type": "pointerenter",
+      "duration": 184
+    },
+    {
+      "type": "mouseout",
+      "duration": 184
+    },
+    {
+      "type": "mouseover",
+      "duration": 184
+    },
+    {
+      "type": "pointerout",
+      "duration": 176
+    },
+    {
+      "type": "pointerleave",
+      "duration": 176
+    },
+    {
+      "type": "pointerleave",
+      "duration": 176
+    },
+    {
+      "type": "pointerleave",
+      "duration": 176
+    },
+    {
+      "type": "pointerleave",
+      "duration": 176
+    },
+    {
+      "type": "pointerleave",
+      "duration": 176
+    },
+    {
+      "type": "pointerleave",
+      "duration": 176
+    },
+    {
+      "type": "pointerover",
+      "duration": 176
+    },
+    {
+      "type": "pointerenter",
+      "duration": 176
+    },
+    {
+      "type": "mouseout",
+      "duration": 176
+    },
+    {
+      "type": "mouseover",
+      "duration": 176
+    },
+    {
+      "type": "pointerout",
+      "duration": 192
+    },
+    {
+      "type": "pointerleave",
+      "duration": 192
+    },
+    {
+      "type": "pointerover",
+      "duration": 192
+    },
+    {
+      "type": "pointerenter",
+      "duration": 192
+    },
+    {
+      "type": "pointerenter",
+      "duration": 192
+    },
+    {
+      "type": "pointerenter",
+      "duration": 192
+    },
+    {
+      "type": "pointerenter",
+      "duration": 192
+    },
+    {
+      "type": "pointerenter",
+      "duration": 192
+    },
+    {
+      "type": "pointerenter",
+      "duration": 192
+    },
+    {
+      "type": "mouseout",
+      "duration": 192
+    },
+    {
+      "type": "mouseover",
+      "duration": 192
+    },
+    {
+      "type": "pointerout",
+      "duration": 184
+    },
+    {
+      "type": "pointerleave",
+      "duration": 184
+    },
+    {
+      "type": "pointerleave",
+      "duration": 184
+    },
+    {
+      "type": "pointerleave",
+      "duration": 184
+    },
+    {
+      "type": "pointerleave",
+      "duration": 184
+    },
+    {
+      "type": "pointerleave",
+      "duration": 184
+    },
+    {
+      "type": "pointerleave",
+      "duration": 184
+    },
+    {
+      "type": "pointerover",
+      "duration": 184
+    },
+    {
+      "type": "pointerenter",
+      "duration": 184
+    },
+    {
+      "type": "mouseout",
+      "duration": 184
+    },
+    {
+      "type": "mouseover",
+      "duration": 184
+    },
+    {
+      "type": "pointerout",
+      "duration": 184
+    },
+    {
+      "type": "pointerleave",
+      "duration": 184
+    },
+    {
+      "type": "pointerover",
+      "duration": 184
+    },
+    {
+      "type": "pointerenter",
+      "duration": 184
+    },
+    {
+      "type": "pointerenter",
+      "duration": 184
+    },
+    {
+      "type": "pointerenter",
+      "duration": 184
+    },
+    {
+      "type": "pointerenter",
+      "duration": 184
+    },
+    {
+      "type": "pointerenter",
+      "duration": 184
+    },
+    {
+      "type": "pointerenter",
+      "duration": 184
+    },
+    {
+      "type": "mouseout",
+      "duration": 184
+    },
+    {
+      "type": "mouseover",
+      "duration": 184
+    },
+    {
+      "type": "pointerout",
+      "duration": 192
+    },
+    {
+      "type": "pointerleave",
+      "duration": 192
+    },
+    {
+      "type": "pointerleave",
+      "duration": 192
+    },
+    {
+      "type": "pointerleave",
+      "duration": 192
+    },
+    {
+      "type": "pointerleave",
+      "duration": 192
+    },
+    {
+      "type": "pointerleave",
+      "duration": 192
+    },
+    {
+      "type": "pointerleave",
+      "duration": 192
+    },
+    {
+      "type": "pointerover",
+      "duration": 192
+    },
+    {
+      "type": "pointerenter",
+      "duration": 192
+    },
+    {
+      "type": "mouseout",
+      "duration": 192
+    },
+    {
+      "type": "mouseover",
+      "duration": 192
+    },
+    {
+      "type": "pointerout",
+      "duration": 184
+    },
+    {
+      "type": "pointerleave",
+      "duration": 184
+    },
+    {
+      "type": "pointerover",
+      "duration": 184
+    },
+    {
+      "type": "pointerenter",
+      "duration": 184
+    },
+    {
+      "type": "pointerenter",
+      "duration": 184
+    },
+    {
+      "type": "pointerenter",
+      "duration": 184
+    },
+    {
+      "type": "pointerenter",
+      "duration": 184
+    },
+    {
+      "type": "pointerenter",
+      "duration": 184
+    },
+    {
+      "type": "pointerenter",
+      "duration": 184
+    },
+    {
+      "type": "mouseout",
+      "duration": 184
+    },
+    {
+      "type": "mouseover",
+      "duration": 184
+    },
+    {
+      "type": "pointerout",
+      "duration": 168
+    },
+    {
+      "type": "pointerleave",
+      "duration": 168
+    },
+    {
+      "type": "pointerleave",
+      "duration": 168
+    },
+    {
+      "type": "pointerleave",
+      "duration": 168
+    },
+    {
+      "type": "pointerleave",
+      "duration": 168
+    },
+    {
+      "type": "pointerleave",
+      "duration": 168
+    },
+    {
+      "type": "pointerleave",
+      "duration": 168
+    },
+    {
+      "type": "pointerover",
+      "duration": 168
+    },
+    {
+      "type": "pointerenter",
+      "duration": 168
+    },
+    {
+      "type": "mouseout",
+      "duration": 168
+    },
+    {
+      "type": "mouseover",
+      "duration": 168
+    },
+    {
+      "type": "pointerout",
+      "duration": 176
+    },
+    {
+      "type": "pointerleave",
+      "duration": 176
+    },
+    {
+      "type": "pointerover",
+      "duration": 176
+    },
+    {
+      "type": "pointerenter",
+      "duration": 176
+    },
+    {
+      "type": "pointerenter",
+      "duration": 176
+    },
+    {
+      "type": "pointerenter",
+      "duration": 176
+    },
+    {
+      "type": "pointerenter",
+      "duration": 176
+    },
+    {
+      "type": "pointerenter",
+      "duration": 176
+    },
+    {
+      "type": "mouseout",
+      "duration": 176
+    },
+    {
+      "type": "mouseover",
+      "duration": 176
+    },
+    {
+      "type": "pointerout",
+      "duration": 176
+    },
+    {
+      "type": "pointerleave",
+      "duration": 176
+    },
+    {
+      "type": "pointerleave",
+      "duration": 176
+    },
+    {
+      "type": "pointerleave",
+      "duration": 176
+    },
+    {
+      "type": "pointerleave",
+      "duration": 176
+    },
+    {
+      "type": "pointerleave",
+      "duration": 176
+    },
+    {
+      "type": "pointerover",
+      "duration": 176
+    },
+    {
+      "type": "pointerenter",
+      "duration": 176
+    },
+    {
+      "type": "mouseout",
+      "duration": 176
+    },
+    {
+      "type": "mouseover",
+      "duration": 176
+    },
+    {
+      "type": "pointerout",
+      "duration": 184
+    },
+    {
+      "type": "pointerleave",
+      "duration": 184
+    },
+    {
+      "type": "pointerover",
+      "duration": 184
+    },
+    {
+      "type": "pointerenter",
+      "duration": 184
+    },
+    {
+      "type": "pointerenter",
+      "duration": 184
+    },
+    {
+      "type": "pointerenter",
+      "duration": 184
+    },
+    {
+      "type": "pointerenter",
+      "duration": 184
+    },
+    {
+      "type": "pointerenter",
+      "duration": 184
+    },
+    {
+      "type": "pointerenter",
+      "duration": 184
+    },
+    {
+      "type": "mouseout",
+      "duration": 184
+    },
+    {
+      "type": "mouseover",
+      "duration": 184
+    },
+    {
+      "type": "pointerout",
+      "duration": 176
+    },
+    {
+      "type": "pointerleave",
+      "duration": 176
+    },
+    {
+      "type": "pointerleave",
+      "duration": 176
+    },
+    {
+      "type": "pointerleave",
+      "duration": 176
+    },
+    {
+      "type": "pointerleave",
+      "duration": 176
+    },
+    {
+      "type": "pointerover",
+      "duration": 176
+    },
+    {
+      "type": "pointerenter",
+      "duration": 176
+    },
+    {
+      "type": "pointerenter",
+      "duration": 176
+    },
+    {
+      "type": "pointerenter",
+      "duration": 176
+    },
+    {
+      "type": "pointerenter",
+      "duration": 176
+    },
+    {
+      "type": "mouseout",
+      "duration": 176
+    },
+    {
+      "type": "mouseover",
+      "duration": 176
+    },
+    {
+      "type": "pointerout",
+      "duration": 192
+    },
+    {
+      "type": "pointerleave",
+      "duration": 192
+    },
+    {
+      "type": "pointerleave",
+      "duration": 192
+    },
+    {
+      "type": "pointerleave",
+      "duration": 192
+    },
+    {
+      "type": "pointerleave",
+      "duration": 192
+    },
+    {
+      "type": "pointerleave",
+      "duration": 192
+    },
+    {
+      "type": "pointerleave",
+      "duration": 192
+    },
+    {
+      "type": "pointerover",
+      "duration": 192
+    },
+    {
+      "type": "pointerenter",
+      "duration": 192
+    },
+    {
+      "type": "mouseout",
+      "duration": 192
+    },
+    {
+      "type": "mouseover",
+      "duration": 192
+    },
+    {
+      "type": "pointerout",
+      "duration": 176
+    },
+    {
+      "type": "pointerleave",
+      "duration": 176
+    },
+    {
+      "type": "pointerover",
+      "duration": 176
+    },
+    {
+      "type": "pointerenter",
+      "duration": 176
+    },
+    {
+      "type": "pointerenter",
+      "duration": 176
+    },
+    {
+      "type": "pointerenter",
+      "duration": 176
+    },
+    {
+      "type": "pointerenter",
+      "duration": 176
+    },
+    {
+      "type": "pointerenter",
+      "duration": 176
+    },
+    {
+      "type": "pointerenter",
+      "duration": 176
+    },
+    {
+      "type": "mouseout",
+      "duration": 176
+    },
+    {
+      "type": "mouseover",
+      "duration": 176
+    },
+    {
+      "type": "pointerout",
+      "duration": 200
+    },
+    {
+      "type": "pointerleave",
+      "duration": 200
+    },
+    {
+      "type": "pointerleave",
+      "duration": 200
+    },
+    {
+      "type": "pointerleave",
+      "duration": 200
+    },
+    {
+      "type": "pointerleave",
+      "duration": 200
+    },
+    {
+      "type": "pointerleave",
+      "duration": 200
+    },
+    {
+      "type": "pointerover",
+      "duration": 200
+    },
+    {
+      "type": "pointerenter",
+      "duration": 200
+    },
+    {
+      "type": "pointerenter",
+      "duration": 200
+    },
+    {
+      "type": "pointerenter",
+      "duration": 200
+    },
+    {
+      "type": "pointerenter",
+      "duration": 200
+    },
+    {
+      "type": "mouseout",
+      "duration": 200
+    },
+    {
+      "type": "mouseover",
+      "duration": 200
+    },
+    {
+      "type": "pointerout",
+      "duration": 176
+    },
+    {
+      "type": "pointerleave",
+      "duration": 176
+    },
+    {
+      "type": "pointerleave",
+      "duration": 176
+    },
+    {
+      "type": "pointerleave",
+      "duration": 176
+    },
+    {
+      "type": "pointerleave",
+      "duration": 176
+    },
+    {
+      "type": "pointerleave",
+      "duration": 176
+    },
+    {
+      "type": "pointerover",
+      "duration": 176
+    },
+    {
+      "type": "pointerenter",
+      "duration": 176
+    },
+    {
+      "type": "mouseout",
+      "duration": 176
+    },
+    {
+      "type": "mouseover",
+      "duration": 176
+    },
+    {
+      "type": "pointerout",
+      "duration": 192
+    },
+    {
+      "type": "pointerleave",
+      "duration": 192
+    },
+    {
+      "type": "pointerover",
+      "duration": 192
+    },
+    {
+      "type": "pointerenter",
+      "duration": 192
+    },
+    {
+      "type": "pointerenter",
+      "duration": 192
+    },
+    {
+      "type": "pointerenter",
+      "duration": 192
+    },
+    {
+      "type": "pointerenter",
+      "duration": 192
+    },
+    {
+      "type": "pointerenter",
+      "duration": 192
+    },
+    {
+      "type": "pointerenter",
+      "duration": 192
+    },
+    {
+      "type": "mouseout",
+      "duration": 192
+    },
+    {
+      "type": "mouseover",
+      "duration": 192
+    },
+    {
+      "type": "pointerout",
+      "duration": 200
+    },
+    {
+      "type": "pointerleave",
+      "duration": 200
+    },
+    {
+      "type": "pointerleave",
+      "duration": 200
+    },
+    {
+      "type": "pointerleave",
+      "duration": 200
+    },
+    {
+      "type": "pointerleave",
+      "duration": 200
+    },
+    {
+      "type": "pointerleave",
+      "duration": 200
+    },
+    {
+      "type": "pointerleave",
+      "duration": 200
+    },
+    {
+      "type": "pointerover",
+      "duration": 200
+    },
+    {
+      "type": "pointerenter",
+      "duration": 200
+    },
+    {
+      "type": "mouseout",
+      "duration": 200
+    },
+    {
+      "type": "mouseover",
+      "duration": 200
+    },
+    {
+      "type": "pointerout",
+      "duration": 192
+    },
+    {
+      "type": "pointerleave",
+      "duration": 192
+    },
+    {
+      "type": "pointerover",
+      "duration": 192
+    },
+    {
+      "type": "pointerenter",
+      "duration": 192
+    },
+    {
+      "type": "pointerenter",
+      "duration": 192
+    },
+    {
+      "type": "pointerenter",
+      "duration": 192
+    },
+    {
+      "type": "pointerenter",
+      "duration": 192
+    },
+    {
+      "type": "pointerenter",
+      "duration": 192
+    },
+    {
+      "type": "pointerenter",
+      "duration": 192
+    },
+    {
+      "type": "mouseout",
+      "duration": 192
+    },
+    {
+      "type": "mouseover",
+      "duration": 192
+    },
+    {
+      "type": "pointerout",
+      "duration": 200
+    },
+    {
+      "type": "pointerleave",
+      "duration": 200
+    },
+    {
+      "type": "pointerleave",
+      "duration": 200
+    },
+    {
+      "type": "pointerleave",
+      "duration": 200
+    },
+    {
+      "type": "pointerleave",
+      "duration": 200
+    },
+    {
+      "type": "pointerleave",
+      "duration": 200
+    },
+    {
+      "type": "pointerleave",
+      "duration": 200
+    },
+    {
+      "type": "pointerover",
+      "duration": 200
+    },
+    {
+      "type": "pointerenter",
+      "duration": 200
+    },
+    {
+      "type": "mouseout",
+      "duration": 200
+    },
+    {
+      "type": "mouseover",
+      "duration": 200
+    },
+    {
+      "type": "pointerout",
+      "duration": 200
+    },
+    {
+      "type": "pointerleave",
+      "duration": 200
+    },
+    {
+      "type": "pointerover",
+      "duration": 200
+    },
+    {
+      "type": "pointerenter",
+      "duration": 200
+    },
+    {
+      "type": "pointerenter",
+      "duration": 200
+    },
+    {
+      "type": "pointerenter",
+      "duration": 200
+    },
+    {
+      "type": "pointerenter",
+      "duration": 200
+    },
+    {
+      "type": "pointerenter",
+      "duration": 200
+    },
+    {
+      "type": "pointerenter",
+      "duration": 200
+    },
+    {
+      "type": "mouseout",
+      "duration": 200
+    },
+    {
+      "type": "mouseover",
+      "duration": 200
+    },
+    {
+      "type": "pointerout",
+      "duration": 192
+    },
+    {
+      "type": "pointerleave",
+      "duration": 192
+    },
+    {
+      "type": "pointerleave",
+      "duration": 192
+    },
+    {
+      "type": "pointerleave",
+      "duration": 192
+    },
+    {
+      "type": "pointerleave",
+      "duration": 192
+    },
+    {
+      "type": "pointerleave",
+      "duration": 192
+    },
+    {
+      "type": "pointerleave",
+      "duration": 192
+    },
+    {
+      "type": "pointerover",
+      "duration": 192
+    },
+    {
+      "type": "pointerenter",
+      "duration": 192
+    },
+    {
+      "type": "mouseout",
+      "duration": 192
+    },
+    {
+      "type": "mouseover",
+      "duration": 192
+    },
+    {
+      "type": "pointerout",
+      "duration": 232
+    },
+    {
+      "type": "pointerleave",
+      "duration": 232
+    },
+    {
+      "type": "pointerover",
+      "duration": 232
+    },
+    {
+      "type": "pointerenter",
+      "duration": 232
+    },
+    {
+      "type": "pointerenter",
+      "duration": 232
+    },
+    {
+      "type": "pointerenter",
+      "duration": 232
+    },
+    {
+      "type": "pointerenter",
+      "duration": 232
+    },
+    {
+      "type": "pointerenter",
+      "duration": 232
+    },
+    {
+      "type": "pointerenter",
+      "duration": 232
+    },
+    {
+      "type": "mouseout",
+      "duration": 232
+    },
+    {
+      "type": "mouseover",
+      "duration": 232
+    },
+    {
+      "type": "pointerout",
+      "duration": 232
+    },
+    {
+      "type": "pointerleave",
+      "duration": 232
+    },
+    {
+      "type": "pointerleave",
+      "duration": 232
+    },
+    {
+      "type": "pointerleave",
+      "duration": 232
+    },
+    {
+      "type": "pointerleave",
+      "duration": 232
+    },
+    {
+      "type": "pointerleave",
+      "duration": 232
+    },
+    {
+      "type": "pointerleave",
+      "duration": 232
+    },
+    {
+      "type": "pointerover",
+      "duration": 232
+    },
+    {
+      "type": "pointerenter",
+      "duration": 232
+    },
+    {
+      "type": "mouseout",
+      "duration": 232
+    },
+    {
+      "type": "mouseover",
+      "duration": 232
+    },
+    {
+      "type": "pointerout",
+      "duration": 224
+    },
+    {
+      "type": "pointerleave",
+      "duration": 224
+    },
+    {
+      "type": "pointerover",
+      "duration": 224
+    },
+    {
+      "type": "pointerenter",
+      "duration": 224
+    },
+    {
+      "type": "pointerenter",
+      "duration": 224
+    },
+    {
+      "type": "pointerenter",
+      "duration": 224
+    },
+    {
+      "type": "pointerenter",
+      "duration": 224
+    },
+    {
+      "type": "pointerenter",
+      "duration": 224
+    },
+    {
+      "type": "mouseout",
+      "duration": 224
+    },
+    {
+      "type": "mouseover",
+      "duration": 224
+    },
+    {
+      "type": "pointerout",
+      "duration": 192
+    },
+    {
+      "type": "pointerleave",
+      "duration": 192
+    },
+    {
+      "type": "pointerleave",
+      "duration": 192
+    },
+    {
+      "type": "pointerleave",
+      "duration": 192
+    },
+    {
+      "type": "pointerleave",
+      "duration": 192
+    },
+    {
+      "type": "pointerleave",
+      "duration": 192
+    },
+    {
+      "type": "pointerover",
+      "duration": 192
+    },
+    {
+      "type": "pointerenter",
+      "duration": 192
+    },
+    {
+      "type": "mouseout",
+      "duration": 192
+    },
+    {
+      "type": "mouseover",
+      "duration": 192
+    },
+    {
+      "type": "pointerout",
+      "duration": 208
+    },
+    {
+      "type": "pointerleave",
+      "duration": 208
+    },
+    {
+      "type": "pointerover",
+      "duration": 208
+    },
+    {
+      "type": "pointerenter",
+      "duration": 208
+    },
+    {
+      "type": "pointerenter",
+      "duration": 208
+    },
+    {
+      "type": "pointerenter",
+      "duration": 208
+    },
+    {
+      "type": "pointerenter",
+      "duration": 208
+    },
+    {
+      "type": "pointerenter",
+      "duration": 208
+    },
+    {
+      "type": "pointerenter",
+      "duration": 208
+    },
+    {
+      "type": "mouseout",
+      "duration": 208
+    },
+    {
+      "type": "mouseover",
+      "duration": 208
+    },
+    {
+      "type": "pointerout",
+      "duration": 208
+    },
+    {
+      "type": "pointerleave",
+      "duration": 208
+    },
+    {
+      "type": "pointerleave",
+      "duration": 208
+    },
+    {
+      "type": "pointerleave",
+      "duration": 208
+    },
+    {
+      "type": "pointerleave",
+      "duration": 208
+    },
+    {
+      "type": "pointerleave",
+      "duration": 208
+    },
+    {
+      "type": "pointerleave",
+      "duration": 208
+    },
+    {
+      "type": "pointerover",
+      "duration": 208
+    },
+    {
+      "type": "pointerenter",
+      "duration": 208
+    },
+    {
+      "type": "mouseout",
+      "duration": 208
+    },
+    {
+      "type": "mouseover",
+      "duration": 208
+    },
+    {
+      "type": "pointerout",
+      "duration": 192
+    },
+    {
+      "type": "pointerleave",
+      "duration": 192
+    },
+    {
+      "type": "pointerover",
+      "duration": 192
+    },
+    {
+      "type": "pointerenter",
+      "duration": 192
+    },
+    {
+      "type": "pointerenter",
+      "duration": 192
+    },
+    {
+      "type": "pointerenter",
+      "duration": 192
+    },
+    {
+      "type": "pointerenter",
+      "duration": 192
+    },
+    {
+      "type": "pointerenter",
+      "duration": 192
+    },
+    {
+      "type": "mouseout",
+      "duration": 192
+    },
+    {
+      "type": "mouseover",
+      "duration": 192
+    },
+    {
+      "type": "pointerout",
+      "duration": 232
+    },
+    {
+      "type": "pointerleave",
+      "duration": 232
+    },
+    {
+      "type": "pointerleave",
+      "duration": 232
+    },
+    {
+      "type": "pointerleave",
+      "duration": 232
+    },
+    {
+      "type": "pointerleave",
+      "duration": 232
+    },
+    {
+      "type": "pointerleave",
+      "duration": 232
+    },
+    {
+      "type": "pointerover",
+      "duration": 232
+    },
+    {
+      "type": "pointerenter",
+      "duration": 232
+    },
+    {
+      "type": "mouseout",
+      "duration": 232
+    },
+    {
+      "type": "mouseover",
+      "duration": 232
+    },
+    {
+      "type": "pointerout",
+      "duration": 200
+    },
+    {
+      "type": "pointerleave",
+      "duration": 200
+    },
+    {
+      "type": "pointerover",
+      "duration": 200
+    },
+    {
+      "type": "pointerenter",
+      "duration": 200
+    },
+    {
+      "type": "pointerenter",
+      "duration": 200
+    },
+    {
+      "type": "pointerenter",
+      "duration": 200
+    },
+    {
+      "type": "pointerenter",
+      "duration": 200
+    },
+    {
+      "type": "pointerenter",
+      "duration": 200
+    },
+    {
+      "type": "pointerenter",
+      "duration": 200
+    },
+    {
+      "type": "mouseout",
+      "duration": 200
+    },
+    {
+      "type": "mouseover",
+      "duration": 200
+    },
+    {
+      "type": "pointerout",
+      "duration": 232
+    },
+    {
+      "type": "pointerleave",
+      "duration": 232
+    },
+    {
+      "type": "pointerleave",
+      "duration": 232
+    },
+    {
+      "type": "pointerleave",
+      "duration": 232
+    },
+    {
+      "type": "pointerleave",
+      "duration": 232
+    },
+    {
+      "type": "pointerleave",
+      "duration": 232
+    },
+    {
+      "type": "pointerleave",
+      "duration": 232
+    },
+    {
+      "type": "pointerover",
+      "duration": 232
+    },
+    {
+      "type": "pointerenter",
+      "duration": 232
+    },
+    {
+      "type": "mouseout",
+      "duration": 232
+    },
+    {
+      "type": "mouseover",
+      "duration": 232
+    },
+    {
+      "type": "pointerout",
+      "duration": 192
+    },
+    {
+      "type": "pointerleave",
+      "duration": 192
+    },
+    {
+      "type": "pointerover",
+      "duration": 192
+    },
+    {
+      "type": "pointerenter",
+      "duration": 192
+    },
+    {
+      "type": "pointerenter",
+      "duration": 192
+    },
+    {
+      "type": "pointerenter",
+      "duration": 192
+    },
+    {
+      "type": "pointerenter",
+      "duration": 192
+    },
+    {
+      "type": "pointerenter",
+      "duration": 192
+    },
+    {
+      "type": "pointerenter",
+      "duration": 192
+    },
+    {
+      "type": "mouseout",
+      "duration": 192
+    },
+    {
+      "type": "mouseover",
+      "duration": 192
+    },
+    {
+      "type": "pointerout",
+      "duration": 232
+    },
+    {
+      "type": "pointerleave",
+      "duration": 232
+    },
+    {
+      "type": "pointerleave",
+      "duration": 232
+    },
+    {
+      "type": "pointerleave",
+      "duration": 232
+    },
+    {
+      "type": "pointerleave",
+      "duration": 232
+    },
+    {
+      "type": "pointerover",
+      "duration": 232
+    },
+    {
+      "type": "pointerenter",
+      "duration": 232
+    },
+    {
+      "type": "pointerenter",
+      "duration": 232
+    },
+    {
+      "type": "pointerenter",
+      "duration": 232
+    },
+    {
+      "type": "pointerenter",
+      "duration": 232
+    },
+    {
+      "type": "mouseout",
+      "duration": 232
+    },
+    {
+      "type": "mouseover",
+      "duration": 232
+    },
+    {
+      "type": "pointerout",
+      "duration": 200
+    },
+    {
+      "type": "pointerleave",
+      "duration": 200
+    },
+    {
+      "type": "pointerleave",
+      "duration": 200
+    },
+    {
+      "type": "pointerleave",
+      "duration": 200
+    },
+    {
+      "type": "pointerleave",
+      "duration": 200
+    },
+    {
+      "type": "pointerleave",
+      "duration": 200
+    },
+    {
+      "type": "pointerleave",
+      "duration": 200
+    },
+    {
+      "type": "pointerover",
+      "duration": 200
+    },
+    {
+      "type": "pointerenter",
+      "duration": 200
+    },
+    {
+      "type": "mouseout",
+      "duration": 200
+    },
+    {
+      "type": "mouseover",
+      "duration": 200
+    },
+    {
+      "type": "pointerout",
+      "duration": 208
+    },
+    {
+      "type": "pointerleave",
+      "duration": 208
+    },
+    {
+      "type": "pointerover",
+      "duration": 208
+    },
+    {
+      "type": "pointerenter",
+      "duration": 208
+    },
+    {
+      "type": "pointerenter",
+      "duration": 208
+    },
+    {
+      "type": "pointerenter",
+      "duration": 208
+    },
+    {
+      "type": "pointerenter",
+      "duration": 208
+    },
+    {
+      "type": "pointerenter",
+      "duration": 208
+    },
+    {
+      "type": "pointerenter",
+      "duration": 208
+    },
+    {
+      "type": "mouseout",
+      "duration": 208
+    },
+    {
+      "type": "mouseover",
+      "duration": 208
+    },
+    {
+      "type": "pointerout",
+      "duration": 192
+    },
+    {
+      "type": "pointerleave",
+      "duration": 192
+    },
+    {
+      "type": "pointerleave",
+      "duration": 192
+    },
+    {
+      "type": "pointerleave",
+      "duration": 192
+    },
+    {
+      "type": "pointerleave",
+      "duration": 192
+    },
+    {
+      "type": "pointerleave",
+      "duration": 192
+    },
+    {
+      "type": "pointerleave",
+      "duration": 192
+    },
+    {
+      "type": "pointerover",
+      "duration": 192
+    },
+    {
+      "type": "pointerenter",
+      "duration": 192
+    },
+    {
+      "type": "mouseout",
+      "duration": 192
+    },
+    {
+      "type": "mouseover",
+      "duration": 192
+    },
+    {
+      "type": "pointerout",
+      "duration": 192
+    },
+    {
+      "type": "pointerleave",
+      "duration": 192
+    },
+    {
+      "type": "pointerover",
+      "duration": 192
+    },
+    {
+      "type": "pointerenter",
+      "duration": 192
+    },
+    {
+      "type": "pointerenter",
+      "duration": 192
+    },
+    {
+      "type": "pointerenter",
+      "duration": 192
+    },
+    {
+      "type": "pointerenter",
+      "duration": 192
+    },
+    {
+      "type": "pointerenter",
+      "duration": 192
+    },
+    {
+      "type": "pointerenter",
+      "duration": 192
+    },
+    {
+      "type": "mouseout",
+      "duration": 192
+    },
+    {
+      "type": "mouseover",
+      "duration": 192
+    },
+    {
+      "type": "pointerout",
+      "duration": 200
+    },
+    {
+      "type": "pointerleave",
+      "duration": 200
+    },
+    {
+      "type": "pointerleave",
+      "duration": 200
+    },
+    {
+      "type": "pointerleave",
+      "duration": 200
+    },
+    {
+      "type": "pointerleave",
+      "duration": 200
+    },
+    {
+      "type": "pointerleave",
+      "duration": 200
+    },
+    {
+      "type": "pointerleave",
+      "duration": 200
+    },
+    {
+      "type": "pointerover",
+      "duration": 200
+    },
+    {
+      "type": "pointerenter",
+      "duration": 200
+    },
+    {
+      "type": "mouseout",
+      "duration": 200
+    },
+    {
+      "type": "mouseover",
+      "duration": 200
+    },
+    {
+      "type": "pointerout",
+      "duration": 216
+    },
+    {
+      "type": "pointerleave",
+      "duration": 216
+    },
+    {
+      "type": "pointerover",
+      "duration": 216
+    },
+    {
+      "type": "pointerenter",
+      "duration": 216
+    },
+    {
+      "type": "pointerenter",
+      "duration": 216
+    },
+    {
+      "type": "pointerenter",
+      "duration": 216
+    },
+    {
+      "type": "pointerenter",
+      "duration": 216
+    },
+    {
+      "type": "pointerenter",
+      "duration": 216
+    },
+    {
+      "type": "pointerenter",
+      "duration": 216
+    },
+    {
+      "type": "mouseout",
+      "duration": 216
+    },
+    {
+      "type": "mouseover",
+      "duration": 216
+    },
+    {
+      "type": "pointerout",
+      "duration": 208
+    },
+    {
+      "type": "pointerleave",
+      "duration": 208
+    },
+    {
+      "type": "pointerleave",
+      "duration": 208
+    },
+    {
+      "type": "pointerleave",
+      "duration": 208
+    },
+    {
+      "type": "pointerleave",
+      "duration": 208
+    },
+    {
+      "type": "pointerleave",
+      "duration": 208
+    },
+    {
+      "type": "pointerleave",
+      "duration": 208
+    },
+    {
+      "type": "pointerover",
+      "duration": 208
+    },
+    {
+      "type": "pointerenter",
+      "duration": 208
+    },
+    {
+      "type": "mouseout",
+      "duration": 208
+    },
+    {
+      "type": "mouseover",
+      "duration": 208
+    },
+    {
+      "type": "pointerout",
+      "duration": 192
+    },
+    {
+      "type": "pointerleave",
+      "duration": 192
+    },
+    {
+      "type": "pointerover",
+      "duration": 192
+    },
+    {
+      "type": "pointerenter",
+      "duration": 192
+    },
+    {
+      "type": "pointerenter",
+      "duration": 192
+    },
+    {
+      "type": "pointerenter",
+      "duration": 192
+    },
+    {
+      "type": "pointerenter",
+      "duration": 192
+    },
+    {
+      "type": "pointerenter",
+      "duration": 192
+    },
+    {
+      "type": "pointerenter",
+      "duration": 192
+    },
+    {
+      "type": "mouseout",
+      "duration": 192
+    },
+    {
+      "type": "mouseover",
+      "duration": 192
+    },
+    {
+      "type": "pointerout",
+      "duration": 184
+    },
+    {
+      "type": "pointerleave",
+      "duration": 184
+    },
+    {
+      "type": "pointerleave",
+      "duration": 184
+    },
+    {
+      "type": "pointerleave",
+      "duration": 184
+    },
+    {
+      "type": "pointerleave",
+      "duration": 184
+    },
+    {
+      "type": "pointerleave",
+      "duration": 184
+    },
+    {
+      "type": "pointerleave",
+      "duration": 184
+    },
+    {
+      "type": "pointerover",
+      "duration": 184
+    },
+    {
+      "type": "pointerenter",
+      "duration": 184
+    },
+    {
+      "type": "mouseout",
+      "duration": 184
+    },
+    {
+      "type": "mouseover",
+      "duration": 184
+    },
+    {
+      "type": "pointerout",
+      "duration": 192
+    },
+    {
+      "type": "pointerleave",
+      "duration": 192
+    },
+    {
+      "type": "pointerover",
+      "duration": 192
+    },
+    {
+      "type": "pointerenter",
+      "duration": 192
+    },
+    {
+      "type": "pointerenter",
+      "duration": 192
+    },
+    {
+      "type": "pointerenter",
+      "duration": 192
+    },
+    {
+      "type": "pointerenter",
+      "duration": 192
+    },
+    {
+      "type": "pointerenter",
+      "duration": 192
+    },
+    {
+      "type": "pointerenter",
+      "duration": 192
+    },
+    {
+      "type": "mouseout",
+      "duration": 192
+    },
+    {
+      "type": "mouseover",
+      "duration": 192
+    },
+    {
+      "type": "pointerout",
+      "duration": 192
+    },
+    {
+      "type": "pointerleave",
+      "duration": 192
+    },
+    {
+      "type": "pointerleave",
+      "duration": 192
+    },
+    {
+      "type": "pointerleave",
+      "duration": 192
+    },
+    {
+      "type": "pointerleave",
+      "duration": 192
+    },
+    {
+      "type": "pointerleave",
+      "duration": 192
+    },
+    {
+      "type": "pointerleave",
+      "duration": 192
+    },
+    {
+      "type": "pointerover",
+      "duration": 192
+    },
+    {
+      "type": "pointerenter",
+      "duration": 192
+    },
+    {
+      "type": "mouseout",
+      "duration": 192
+    },
+    {
+      "type": "mouseover",
+      "duration": 192
+    },
+    {
+      "type": "pointerout",
+      "duration": 192
+    },
+    {
+      "type": "pointerleave",
+      "duration": 192
+    },
+    {
+      "type": "pointerover",
+      "duration": 192
+    },
+    {
+      "type": "pointerenter",
+      "duration": 192
+    },
+    {
+      "type": "pointerenter",
+      "duration": 192
+    },
+    {
+      "type": "pointerenter",
+      "duration": 192
+    },
+    {
+      "type": "pointerenter",
+      "duration": 192
+    },
+    {
+      "type": "pointerenter",
+      "duration": 192
+    },
+    {
+      "type": "pointerenter",
+      "duration": 192
+    },
+    {
+      "type": "mouseout",
+      "duration": 192
+    },
+    {
+      "type": "mouseover",
+      "duration": 192
+    },
+    {
+      "type": "pointerout",
+      "duration": 184
+    },
+    {
+      "type": "pointerleave",
+      "duration": 184
+    },
+    {
+      "type": "pointerleave",
+      "duration": 184
+    },
+    {
+      "type": "pointerleave",
+      "duration": 184
+    },
+    {
+      "type": "pointerleave",
+      "duration": 184
+    },
+    {
+      "type": "pointerleave",
+      "duration": 184
+    },
+    {
+      "type": "pointerleave",
+      "duration": 184
+    },
+    {
+      "type": "pointerover",
+      "duration": 184
+    },
+    {
+      "type": "pointerenter",
+      "duration": 184
+    },
+    {
+      "type": "mouseout",
+      "duration": 184
+    },
+    {
+      "type": "mouseover",
+      "duration": 184
+    },
+    {
+      "type": "pointerout",
+      "duration": 184
+    },
+    {
+      "type": "pointerleave",
+      "duration": 184
+    },
+    {
+      "type": "pointerover",
+      "duration": 184
+    },
+    {
+      "type": "pointerenter",
+      "duration": 184
+    },
+    {
+      "type": "pointerenter",
+      "duration": 184
+    },
+    {
+      "type": "pointerenter",
+      "duration": 184
+    },
+    {
+      "type": "pointerenter",
+      "duration": 184
+    },
+    {
+      "type": "pointerenter",
+      "duration": 184
+    },
+    {
+      "type": "pointerenter",
+      "duration": 184
+    },
+    {
+      "type": "mouseout",
+      "duration": 184
+    },
+    {
+      "type": "mouseover",
+      "duration": 184
+    },
+    {
+      "type": "pointerout",
+      "duration": 224
+    },
+    {
+      "type": "pointerleave",
+      "duration": 224
+    },
+    {
+      "type": "pointerleave",
+      "duration": 224
+    },
+    {
+      "type": "pointerleave",
+      "duration": 224
+    },
+    {
+      "type": "pointerleave",
+      "duration": 224
+    },
+    {
+      "type": "pointerover",
+      "duration": 224
+    },
+    {
+      "type": "pointerenter",
+      "duration": 224
+    },
+    {
+      "type": "pointerenter",
+      "duration": 224
+    },
+    {
+      "type": "pointerenter",
+      "duration": 224
+    },
+    {
+      "type": "pointerenter",
+      "duration": 224
+    },
+    {
+      "type": "mouseout",
+      "duration": 224
+    },
+    {
+      "type": "mouseover",
+      "duration": 224
+    },
+    {
+      "type": "pointerout",
+      "duration": 216
+    },
+    {
+      "type": "pointerleave",
+      "duration": 216
+    },
+    {
+      "type": "pointerleave",
+      "duration": 216
+    },
+    {
+      "type": "pointerleave",
+      "duration": 216
+    },
+    {
+      "type": "pointerleave",
+      "duration": 216
+    },
+    {
+      "type": "pointerleave",
+      "duration": 216
+    },
+    {
+      "type": "pointerleave",
+      "duration": 216
+    },
+    {
+      "type": "pointerover",
+      "duration": 216
+    },
+    {
+      "type": "pointerenter",
+      "duration": 216
+    },
+    {
+      "type": "mouseout",
+      "duration": 216
+    },
+    {
+      "type": "mouseover",
+      "duration": 216
+    },
+    {
+      "type": "pointerout",
+      "duration": 184
+    },
+    {
+      "type": "pointerleave",
+      "duration": 184
+    },
+    {
+      "type": "pointerover",
+      "duration": 184
+    },
+    {
+      "type": "pointerenter",
+      "duration": 184
+    },
+    {
+      "type": "pointerenter",
+      "duration": 184
+    },
+    {
+      "type": "pointerenter",
+      "duration": 184
+    },
+    {
+      "type": "pointerenter",
+      "duration": 184
+    },
+    {
+      "type": "pointerenter",
+      "duration": 184
+    },
+    {
+      "type": "pointerenter",
+      "duration": 184
+    },
+    {
+      "type": "mouseout",
+      "duration": 184
+    },
+    {
+      "type": "mouseover",
+      "duration": 184
+    },
+    {
+      "type": "pointerout",
+      "duration": 208
+    },
+    {
+      "type": "pointerleave",
+      "duration": 208
+    },
+    {
+      "type": "pointerleave",
+      "duration": 208
+    },
+    {
+      "type": "pointerleave",
+      "duration": 208
+    },
+    {
+      "type": "pointerleave",
+      "duration": 208
+    },
+    {
+      "type": "pointerleave",
+      "duration": 208
+    },
+    {
+      "type": "pointerleave",
+      "duration": 208
+    },
+    {
+      "type": "pointerover",
+      "duration": 208
+    },
+    {
+      "type": "pointerenter",
+      "duration": 208
+    },
+    {
+      "type": "mouseout",
+      "duration": 208
+    },
+    {
+      "type": "mouseover",
+      "duration": 208
+    },
+    {
+      "type": "pointerout",
+      "duration": 224
+    },
+    {
+      "type": "pointerleave",
+      "duration": 224
+    },
+    {
+      "type": "pointerover",
+      "duration": 224
+    },
+    {
+      "type": "pointerenter",
+      "duration": 224
+    },
+    {
+      "type": "pointerenter",
+      "duration": 224
+    },
+    {
+      "type": "pointerenter",
+      "duration": 224
+    },
+    {
+      "type": "pointerenter",
+      "duration": 224
+    },
+    {
+      "type": "pointerenter",
+      "duration": 224
+    },
+    {
+      "type": "pointerenter",
+      "duration": 224
+    },
+    {
+      "type": "mouseout",
+      "duration": 224
+    },
+    {
+      "type": "mouseover",
+      "duration": 224
+    },
+    {
+      "type": "pointerout",
+      "duration": 200
+    },
+    {
+      "type": "pointerleave",
+      "duration": 200
+    },
+    {
+      "type": "pointerleave",
+      "duration": 200
+    },
+    {
+      "type": "pointerleave",
+      "duration": 200
+    },
+    {
+      "type": "pointerleave",
+      "duration": 200
+    },
+    {
+      "type": "pointerleave",
+      "duration": 200
+    },
+    {
+      "type": "pointerleave",
+      "duration": 200
+    },
+    {
+      "type": "pointerover",
+      "duration": 200
+    },
+    {
+      "type": "pointerenter",
+      "duration": 200
+    },
+    {
+      "type": "mouseout",
+      "duration": 200
+    },
+    {
+      "type": "mouseover",
+      "duration": 200
+    },
+    {
+      "type": "pointerout",
+      "duration": 208
+    },
+    {
+      "type": "pointerleave",
+      "duration": 208
+    },
+    {
+      "type": "pointerover",
+      "duration": 208
+    },
+    {
+      "type": "pointerenter",
+      "duration": 208
+    },
+    {
+      "type": "pointerenter",
+      "duration": 208
+    },
+    {
+      "type": "pointerenter",
+      "duration": 208
+    },
+    {
+      "type": "pointerenter",
+      "duration": 208
+    },
+    {
+      "type": "pointerenter",
+      "duration": 208
+    },
+    {
+      "type": "pointerenter",
+      "duration": 208
+    },
+    {
+      "type": "mouseout",
+      "duration": 208
+    },
+    {
+      "type": "mouseover",
+      "duration": 208
+    },
+    {
+      "type": "pointerout",
+      "duration": 200
+    },
+    {
+      "type": "pointerleave",
+      "duration": 200
+    },
+    {
+      "type": "pointerleave",
+      "duration": 200
+    },
+    {
+      "type": "pointerleave",
+      "duration": 200
+    },
+    {
+      "type": "pointerleave",
+      "duration": 200
+    },
+    {
+      "type": "pointerleave",
+      "duration": 200
+    },
+    {
+      "type": "pointerleave",
+      "duration": 200
+    },
+    {
+      "type": "pointerover",
+      "duration": 200
+    },
+    {
+      "type": "pointerenter",
+      "duration": 200
+    },
+    {
+      "type": "mouseout",
+      "duration": 200
+    },
+    {
+      "type": "mouseover",
+      "duration": 200
+    },
+    {
+      "type": "pointerout",
+      "duration": 232
+    },
+    {
+      "type": "pointerleave",
+      "duration": 232
+    },
+    {
+      "type": "pointerover",
+      "duration": 232
+    },
+    {
+      "type": "pointerenter",
+      "duration": 232
+    },
+    {
+      "type": "pointerenter",
+      "duration": 232
+    },
+    {
+      "type": "pointerenter",
+      "duration": 232
+    },
+    {
+      "type": "pointerenter",
+      "duration": 232
+    },
+    {
+      "type": "pointerenter",
+      "duration": 232
+    },
+    {
+      "type": "pointerenter",
+      "duration": 232
+    },
+    {
+      "type": "mouseout",
+      "duration": 232
+    },
+    {
+      "type": "mouseover",
+      "duration": 232
+    },
+    {
+      "type": "pointerout",
+      "duration": 224
+    },
+    {
+      "type": "pointerleave",
+      "duration": 224
+    },
+    {
+      "type": "pointerleave",
+      "duration": 224
+    },
+    {
+      "type": "pointerleave",
+      "duration": 224
+    },
+    {
+      "type": "pointerleave",
+      "duration": 224
+    },
+    {
+      "type": "pointerleave",
+      "duration": 224
+    },
+    {
+      "type": "pointerleave",
+      "duration": 224
+    },
+    {
+      "type": "pointerover",
+      "duration": 224
+    },
+    {
+      "type": "pointerenter",
+      "duration": 224
+    },
+    {
+      "type": "mouseout",
+      "duration": 224
+    },
+    {
+      "type": "mouseover",
+      "duration": 224
+    }
+  ],
+  "navigation": [
+    {
+      "ttfb_ms": 38,
+      "load_ms": 81.59999999962747
+    }
+  ],
+  "js_heap_bytes": 62271950,
+  "dataset": "PyPSA-Eur v0.7, corrected SVG",
+  "renderer": "Unmodified frontend from 5831127",
+  "fixture": {
+    "svg_bytes": 29979988,
+    "equipment": 33073,
+    "geometry_points": 808922,
+    "measures": 5000,
+    "validation_notices": 0
+  },
+  "settings": {
+    "cpu_throttling": 1,
+    "network_throttling": false,
+    "reduced_motion": true,
+    "range": "2027-01-01 / 2027-01-30",
+    "mode": "Measures",
+    "project_highlights": false
+  }
+}

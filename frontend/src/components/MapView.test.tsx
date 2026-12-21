@@ -3,6 +3,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MapView } from './MapView';
 import type { Equipment, MapData } from '../types';
+import { viewBoxOf, exportSvg } from '../map/mapScene';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const item = (id: string, type: string, name: string, parent: string | null = null): Equipment => ({
@@ -194,5 +195,27 @@ describe('map hover', () => {
     expect(select).not.toHaveBeenCalled();
     expect(document.elementFromPoint).not.toHaveBeenCalled();
     expect(document.elementsFromPoint).not.toHaveBeenCalled();
+  });
+
+  it('commits large-map gestures before selecting and keeps exports free of preview state', () => {
+    const many = new Map([...elements, ...Array.from({ length: 2000 }, (_, i) => {
+      const e = item(`extra-${i}`, 'SK', `Circuit ${i}`); return [e.id, e] as const;
+    })]);
+    render(map, many); select.mockClear();
+    const svg = svgRef.current!, surface = host.querySelector<HTMLElement>('.map-surface')!;
+    act(() => svg.dispatchEvent(new MouseEvent('pointerdown', { clientX: 70, clientY: 50 })));
+    move(svg, 130, 70); advance(16);
+    expect(surface.hasAttribute('data-moving')).toBe(true);
+    expect(viewBoxOf(svg)).toEqual({ x: -60, y: -20, w: 400, h: 200 });
+    const exported = exportSvg(svg).text;
+    expect(exported).toContain('viewBox="0 0 400 200"');
+    expect(exported).not.toContain('data-moving');
+    act(() => svg.dispatchEvent(new MouseEvent('pointerup', { clientX: 130, clientY: 70 })));
+    expect(svg.getAttribute('viewBox')).toBe('-60 -20 400 200');
+    expect(surface.hasAttribute('data-moving')).toBe(false);
+    expect(select).not.toHaveBeenCalled();
+    vi.mocked(document.elementsFromPoint).mockReturnValue([host.querySelector('#part path')!]);
+    clickMap(130, 70);
+    expect(select).toHaveBeenCalledWith('line');
   });
 });

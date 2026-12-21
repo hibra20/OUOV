@@ -38,6 +38,6 @@ describe('dense map picking', () => {
     expect(hoverTarget(svg, elements, svg.querySelector('path'), 10, 10)).toBe('line');
     expect(native).not.toHaveBeenCalled();
     expect(hoverTarget(svg, elements, svg, 10, 10)).toBeNull();
-    expect(native).toHaveBeenCalledTimes(17);
+    expect(native).toHaveBeenCalledTimes(25);
   });
 });

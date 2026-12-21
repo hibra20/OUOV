@@ -25,6 +25,7 @@ import { useFullscreen } from './useFullscreen';
 import { ImportReview } from './components/ImportReview';
 import { ImportSteps } from './components/ImportSteps';
 import { LoadedData } from './components/LoadedData';
+import { HeaderMenu } from './components/HeaderMenu';
 import { PaneToggle } from './components/PaneToggle';
 import { GraphExplorer } from './components/GraphExplorer';
 import { Loaded } from './components/Loaded';
@@ -284,6 +285,7 @@ export function App() {
   };
   const reviewExport = (kind: ExportKind) => { simulation.control.pause(); setExportTarget(kind); };
   const exportPlan = () => reviewExport('plan');
+  const mapInput = useRef<HTMLInputElement>(null);
 
   const chooseImport = (label: string, kind: 'map' | 'plan', primary = false, tour?: string) =>
     chooseFile(label, kind === 'map' ? '.svg,image/svg+xml' : '.xlsx', async (file) => setImporting({ file, kind }), primary, tour);
@@ -312,22 +314,35 @@ export function App() {
       <header>
         <Brand onHome={() => { if (map || plan) { setResetError(null); setConfirmHome(true); } }} />
         <div className="actions">
-          {!home && chooseImport("Load map", 'map', false, 'load')}
           {problems.length > 0 && !home && <button className="problem-button" onClick={() => setShowProblems(true)}><Icon name="alert" />{problems.length} cannot be displayed</button>}
-          {map && !home && <button data-tour="template" onClick={() => run(async () => download(await api.template(), 'gridhorizon-plan-template.xlsx'))}>Excel template<Icon name="download" /></button>}
           {map && !home && chooseImport("Import plan", 'plan', true, 'import')}
-          {plan && !home && <button title="A copy is retained in the history folder" onClick={() => run(async () => { await api.closePlan(); showPlan(null); })}>Close plan</button>}
-          {plan && !home && <button onClick={exportPlan} title="Export the Excel table for SharePoint records">Export plan<Icon name="download" /></button>}
-          {plan && !home && <button aria-pressed={comparing} onClick={() => setComparing((v) => !v)}>Compare plans</button>}
-          {plan && !home && <button onClick={() => { setTab('hints'); open('side', true); }}>Review notices</button>}
-          {map && !home && (
-            <div className="group" role="group" aria-label="Export map" data-tour="export">
-              <button onClick={() => reviewExport('svg')} aria-label="Export SVG" title="Review and export the view as SVG"><Icon name="download" />SVG</button>
-              <button onClick={() => reviewExport('png')} aria-label="Export PNG" title="Review and export the view as PNG">PNG</button>
-            </div>
-          )}
-          {map && <button onClick={() => show('graph', !windows.graph)} aria-pressed={windows.graph} title="Explore the SVG map structure as a graph">Network graph</button>}
-          {plan && <button onClick={() => show('table', !windows.table)} aria-pressed={windows.table} title="Open the loaded plan in a table window">Plan table</button>}
+          {!home && <div data-tour="load">
+            <input ref={mapInput} type="file" hidden accept=".svg,image/svg+xml" aria-label="Load map" onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = '';
+              if (file) setImporting({ file, kind: 'map' });
+            }} />
+            <HeaderMenu label="File" tour="template" items={[
+              { label: "Load map", hint: "Choose an SVG network map", run: () => mapInput.current?.click() },
+              map && { label: "Excel template", hint: "Download with the equipment of this map",
+                run: () => run(async () => download(await api.template(), 'gridhorizon-plan-template.xlsx')) },
+              plan && { label: "Close plan", hint: "A copy is retained in the history folder",
+                run: () => run(async () => { await api.closePlan(); showPlan(null); }) },
+            ]} />
+          </div>}
+          {!home && <HeaderMenu label="Review" items={[
+            plan && { label: "Compare plans", hint: "With another file or an earlier state", on: comparing, run: () => setComparing((v) => !v) },
+            plan && { label: "Review notices", hint: "Work through the notices of the plan", run: () => { setTab('hints'); open('side', true); } },
+          ]} />}
+          {!home && <HeaderMenu label="Export" tour="export" items={[
+            plan && { label: "Export plan", hint: "Excel table for SharePoint records", run: exportPlan },
+            map && { label: "Export SVG", hint: "The map view as a vector drawing", run: () => reviewExport('svg') },
+            map && { label: "Export PNG", hint: "The map view as an image", run: () => reviewExport('png') },
+          ]} />}
+          <HeaderMenu label="Windows" items={[
+            map && { label: "Network graph", hint: "The map structure as a graph", on: windows.graph, run: () => show('graph', !windows.graph) },
+            plan && { label: "Plan table", hint: "The loaded plan as a table", on: windows.table, run: () => show('table', !windows.table) },
+          ]} />
           {(map && !home || fullscreen.active) && <button className="fullscreen-button" onClick={fullscreen.toggle} aria-label={fullscreen.active ? "Exit full screen" : "Enter full screen"} title={fullscreen.active ? "Exit full screen · Esc" : "Enter full screen"}><Icon name={fullscreen.active ? 'shrink' : 'expand'} /></button>}
           <button className="help" data-tour="help" onClick={() => { if (map) setHome(false); setTouring(true); }} aria-label="Show introduction" title="Show introduction">?</button>
         </div>

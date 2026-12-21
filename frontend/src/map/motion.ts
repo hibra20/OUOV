@@ -1,16 +1,24 @@
 import { viewBoxOf } from './mapScene';
+import { mapNames } from './names';
 import { movingViewport, scaleOf, toMap, zoomAt, type Box } from './viewbox';
 
 export const NAVIGATION_IDLE_MS = 700;
+const NAMES_AFTER_MS = 50; // the exact view is painted first, the names follow in later frames
 type Motion = ReturnType<typeof mapMotion>;
 const motions = new WeakMap<Element, Motion>();
 export function motionFor(svg: Element) { return motions.get(svg); }
 
 /** All navigation uses the logical box. On dense maps the compositor moves a
  * permanently overscanned surface around an SVG of the exact host dimensions. */
-export function mapMotion(svg: SVGSVGElement, surface: HTMLElement, host: HTMLElement, full: Box, composite = true) {
+export function mapMotion(svg: SVGSVGElement, surface: HTMLElement, host: HTMLElement, full: Box, composite = true, onRest?: () => void) {
   let base: Box | null = null, screen: DOMRect | null = null;
-  let idle: ReturnType<typeof setTimeout> | undefined;
+  let idle: ReturnType<typeof setTimeout> | undefined, naming: ReturnType<typeof setTimeout> | undefined;
+  const names = mapNames(svg);
+  /** Bring the names in line with the view and the switches, unless a gesture is under way. */
+  const refreshNames = () => {
+    clearTimeout(naming);
+    if (!base) naming = setTimeout(() => names.restore(viewBoxOf(svg), host.getBoundingClientRect()), NAMES_AFTER_MS);
+  };
   const publish = (box: Box) => svg.dispatchEvent(new CustomEvent('map-viewport', { detail: box }));
   const write = (box: Box) => {
     const value = `${box.x} ${box.y} ${box.w} ${box.h}`;
@@ -28,14 +36,17 @@ export function mapMotion(svg: SVGSVGElement, surface: HTMLElement, host: HTMLEl
     write(box);
     surface.style.removeProperty('transform');
     surface.removeAttribute('data-moving');
+    refreshNames();
   };
   const settle = () => {
     clearTimeout(idle);
-    idle = setTimeout(finish, NAVIGATION_IDLE_MS);
+    idle = setTimeout(() => { finish(); onRest?.(); }, NAVIGATION_IDLE_MS);
   };
   const preview = (box: Box, held = false) => {
     if (!base) {
       base = viewBoxOf(svg);
+      clearTimeout(naming);
+      names.hide();
       surface.setAttribute('data-moving', '');
     }
     if (composite) {
@@ -56,16 +67,21 @@ export function mapMotion(svg: SVGSVGElement, surface: HTMLElement, host: HTMLEl
     if (held) clearTimeout(idle); else settle();
   };
   const motion = {
-    preview, finish, settle, bounds,
+    preview, finish, settle, bounds, refreshNames,
     get active() { return base !== null; },
     zoom(factor: number, x?: number, y?: number) {
       const box = viewBoxOf(svg), rect = bounds();
       const at = toMap(box, rect, x ?? rect.left + rect.width / 2, y ?? rect.top + rect.height / 2);
       preview(zoomAt(box, at, factor, full));
     },
-    destroy() { finish(); motions.delete(svg); svg.removeEventListener('map-before-viewport', finish); },
+    destroy() {
+      finish(); clearTimeout(naming); names.destroy(); motions.delete(svg);
+      svg.removeEventListener('map-before-viewport', finish);
+      svg.removeEventListener('map-viewport', refreshNames);
+    },
   };
   svg.addEventListener('map-before-viewport', finish);
+  svg.addEventListener('map-viewport', refreshNames); // focus, saved views
   motions.set(svg, motion);
   return motion;
 }

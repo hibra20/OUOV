@@ -230,7 +230,7 @@ async () => {
       const label = svg.querySelector('text[data-map-name="station"]');
       const toggle = document.querySelector('.map-names'), mini = document.querySelector('.map-overview > svg');
       const check = (condition, message) => { if (!condition) throw new Error(message); };
-      const hidden = () => getComputedStyle(label).display === 'none';
+      const hidden = () => getComputedStyle(label).display === 'none' || getComputedStyle(surface).opacity === '0';
       const moving = () => surface.hasAttribute('data-moving');
       const rect = host.getBoundingClientRect(), x = Math.round(rect.left + rect.width * .42), y = Math.round(rect.top + rect.height * .61);
       const anchor = new DOMPoint(x, y).matrixTransform(svg.getScreenCTM().inverse());
@@ -245,7 +245,7 @@ async () => {
       await delay(240);
       svg.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: x+3, clientY: y }));
       check(moving() && hidden(), 'Mouse movement interrupted the wheel gesture');
-      wheel(); await delay(950);
+      wheel(); await delay(1700); // names return in steps after the 700 ms rest
       const after = error();
       check(!moving() && !hidden() && Math.max(during, after) < .1, `Zoom anchor or idle restore failed: ${during} / ${after} px, moving=${moving()}, hidden=${hidden()}`);
       document.querySelector('button[aria-label="Zoom in"]').click(); await frame();
@@ -281,7 +281,7 @@ async () => {
       check(svg.querySelector('#outage-visualisation-selection')?.childElementCount > 0, 'Selection failed');
       switches[0].querySelector('input').click(); await frame();
       check(toggle.getAttribute('aria-pressed') === 'mixed', 'Panel and button disagree');
-      switches[1].querySelector('input').click(); await frame();
+      switches[1].querySelector('input').click(); await delay(1000);
       check(toggle.getAttribute('aria-pressed') === 'true' && !hidden(), 'Labels did not return');
       const r = mini.getBoundingClientRect(), captureMini = mini.setPointerCapture;
       mini.setPointerCapture = () => {};
@@ -290,7 +290,7 @@ async () => {
         await delay(850); check(moving() && hidden(), 'Overview drag ended while held');
         mini.dispatchEvent(new PointerEvent('pointerup', { button: 0, pointerId: 38, clientX: r.left+r.width/2+5, clientY: r.top+r.height/2 }));
       } finally { mini.setPointerCapture = captureMini; }
-      await delay(950); check(!moving() && !hidden(), 'Overview release did not restore labels');
+      await delay(1700); check(!moving() && !hidden(), 'Overview release did not restore labels');
       return result.navigation_checks = { preview_anchor_error_px: during, settled_anchor_error_px: after,
         selected_station: station.id, hover_title: title, panel_persistence_highlight_identity_overview: 'passed' };
     },

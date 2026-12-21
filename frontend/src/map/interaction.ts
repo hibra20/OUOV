@@ -1,7 +1,7 @@
 import type { Equipment } from '../types';
 import { hoverInfo } from './hover';
 import { drawHover, viewBoxOf } from './mapScene';
-import { clickTargets, directTarget, hoverTarget } from './picking';
+import { clickTargets, directTarget, hoverTarget, PROBE_STEPS } from './picking';
 import { scaleOf, type Box } from './viewbox';
 import { mapMotion } from './motion';
 
@@ -24,10 +24,15 @@ export function showBox(svg: SVGSVGElement, box: Box) {
 export function mapInteraction(svg: SVGSVGElement, host: HTMLElement, tooltip: HTMLElement,
   elements: Map<string, Equipment>, onSelect: (id: string | null) => void, onChoices: (choices: Choices | null) => void,
   surface: HTMLElement, composite: boolean) {
-  const motion = mapMotion(svg, surface, host, fullView(svg), composite);
+  const motion = mapMotion(svg, surface, host, fullView(svg), composite, () => {
+    // The mouse may already lie on something: name it without waiting for another movement.
+    if (resting && !drag && !choicesOpen) { pointer = resting; hover(pointer); }
+    resting = null;
+  });
   let frame = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let pointer: Pointer | null = null;
+  let resting: Pointer | null = null; // where the mouse is while a gesture is settling
   let current: string | null = null, pending: string | null = null, highlighted: string | null = null;
   let nearby: Pointer | null = null, miss: Pointer | null = null;
   let anchor = { x: 0, y: 0 };
@@ -56,7 +61,7 @@ export function mapInteraction(svg: SVGSVGElement, host: HTMLElement, tooltip: H
   };
   const cancelFrame = () => { cancelAnimationFrame(frame); frame = 0; };
   const resetInput = () => {
-    cancelFrame(); pointer = null; wheelDelta = 0;
+    cancelFrame(); pointer = null; resting = null; wheelDelta = 0;
     if (drag && svg.hasPointerCapture?.(drag.pointerId)) svg.releasePointerCapture(drag.pointerId);
     drag = null;
     hideHover(); closeChoices();
@@ -93,13 +98,16 @@ export function mapInteraction(svg: SVGSVGElement, host: HTMLElement, tooltip: H
       if (miss && Math.hypot(p.x - miss.x, p.y - miss.y) <= 4) return;
       if (nearby && Math.hypot(p.x - nearby.x, p.y - nearby.y) <= 4) return;
       hideHover(); nearby = p;
-      timer = setTimeout(() => {
-        timer = undefined; nearby = null;
-        if (!pointer || drag || choicesOpen) return;
-        const found = hoverTarget(svg, elements, null, pointer.x, pointer.y);
+      const probe = (step: number) => {
+        timer = undefined;
+        if (!pointer || drag || choicesOpen) { nearby = null; return; }
+        const found = hoverTarget(svg, elements, null, p.x, p.y, step);
+        if (!found && step + 1 < PROBE_STEPS) { timer = setTimeout(() => probe(step + 1), 0); return; }
+        nearby = null;
         if (found) showHover(found);
         else miss = pointer;
-      }, 150);
+      };
+      timer = setTimeout(() => probe(0), 150);
       return;
     }
     miss = null;
@@ -137,6 +145,7 @@ export function mapInteraction(svg: SVGSVGElement, host: HTMLElement, tooltip: H
     hideHover(); closeChoices(); pointer = null;
     // Do not mix the original pan coordinates with a changed zoom transform.
     if (drag) resetInput();
+    resting = { x: event.clientX, y: event.clientY, target: null };
     wheelDelta += event.deltaY; wheelX = event.clientX; wheelY = event.clientY;
     schedule();
   };
@@ -150,6 +159,7 @@ export function mapInteraction(svg: SVGSVGElement, host: HTMLElement, tooltip: H
   };
   const move = (event: PointerEvent) => {
     if (drag && drag.pointerId !== event.pointerId) return;
+    if (!drag && motion.active && event.pointerType !== 'touch') resting = { x: event.clientX, y: event.clientY, target: null };
     if (!drag && (wheelDelta || motion.active || choicesOpen || event.pointerType === 'touch')) return;
     pointer = { x: event.clientX, y: event.clientY, target: event.target instanceof Element ? event.target : null };
     if (drag) drag.moved ||= Math.hypot(pointer.x - drag.x, pointer.y - drag.y) > 4;
@@ -162,7 +172,9 @@ export function mapInteraction(svg: SVGSVGElement, host: HTMLElement, tooltip: H
     drag.moved ||= Math.hypot(pointer.x - drag.x, pointer.y - drag.y) > 4;
     const moved = drag.moved;
     if (moved) {
-      pan(); resetInput(); motion.settle(); return;
+      pan(); resetInput(); motion.settle();
+      if (event.pointerType !== 'touch') resting = { x: event.clientX, y: event.clientY, target: null };
+      return;
     }
     clear();
     const ids = clickTargets(svg, elements, event.clientX, event.clientY);
@@ -172,7 +184,9 @@ export function mapInteraction(svg: SVGSVGElement, host: HTMLElement, tooltip: H
     onChoices({ ids, x: Math.max(12, Math.min(event.clientX - box.left + 12, box.width - 332)),
       y: Math.max(12, Math.min(event.clientY - box.top + 12, box.height - 332)) });
   };
-  const leave = () => {
+  const leave = (event: PointerEvent) => {
+    // The cover shown during a gesture also takes the pointer from the SVG; only the field counts here.
+    if (event.currentTarget === host) resting = null;
     if (!drag) { pointer = null; if (!wheelDelta) cancelFrame(); }
     // A chooser preview belongs to the chooser, not to the underlying SVG.
     if (!choicesOpen) hideHover();
@@ -192,7 +206,7 @@ export function mapInteraction(svg: SVGSVGElement, host: HTMLElement, tooltip: H
     clear();
     if (restoreFocus) { event.preventDefault(); svg.focus({ preventScroll: true }); }
   };
-  const resize = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(clear);
+  const resize = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => { clear(); motion.refreshNames(); });
   resize?.observe(host);
   host.addEventListener('wheel', wheel, { passive: false, capture: true });
   host.addEventListener('pointerdown', down, true);
@@ -207,7 +221,7 @@ export function mapInteraction(svg: SVGSVGElement, host: HTMLElement, tooltip: H
   window.addEventListener('blur', clear);
   window.addEventListener('scroll', scroll, true);
   return {
-    clear, resetInput,
+    clear, resetInput, namesChanged: motion.refreshNames,
     zoom(factor: number) { resetInput(); motion.zoom(factor); },
     fit() { resetInput(); motion.preview(fullView(svg)); },
     preview: highlight,

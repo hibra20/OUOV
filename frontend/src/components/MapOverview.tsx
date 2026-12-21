@@ -39,7 +39,9 @@ export function MapOverview({ map, svgRef, ready, onNavigate }: {
     const jump = () => {
       frame = 0;
       if (!point) return;
-      const [x, y] = toMap(full, bounds, point.x, point.y), box = viewBoxOf(main);
+      // Dragging on past the edge stops there instead of leaving the network behind.
+      const px = Math.min(Math.max(point.x, bounds.left), bounds.left + bounds.width), py = Math.min(Math.max(point.y, bounds.top), bounds.top + bounds.height);
+      const [x, y] = toMap(full, bounds, px, py), box = viewBoxOf(main);
       const target = { ...box, x: x - box.w / 2, y: y - box.h / 2 };
       if (motion) motion.preview(target, true); else showBox(main, target);
     };

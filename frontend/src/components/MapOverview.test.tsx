@@ -23,6 +23,11 @@ it('tracks the viewport without recreating the image and supports keyboard navig
   expect(create).toHaveBeenCalledOnce();
   act(() => host.querySelector('svg')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home' })));
   expect(svg.getAttribute('viewBox')).toBe('0 0 1000 800');
+  // dragging past the edge keeps the map at the edge of the network
+  const mini = host.querySelector('svg')!;
+  vi.spyOn(mini, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, width: 100, height: 80 } as DOMRect);
+  for (const [type, at] of [['pointerdown', 50], ['pointerup', 5000]] as const) act(() => { mini.dispatchEvent(new MouseEvent(type, { clientX: at, clientY: 40 })); });
+  expect(svg.getAttribute('viewBox')).toBe('500 0 1000 800');
   act(() => root.unmount()); expect(revoke).toHaveBeenCalledWith('blob:overview');
   vi.unstubAllGlobals(); vi.useRealTimers();
 });

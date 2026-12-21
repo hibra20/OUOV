@@ -118,7 +118,7 @@ and the Python ZIP only; the windows-browser and Linux packages need those syste
 2. **Plan:** select the Excel file from SharePoint, validate it and apply it with **Import plan · Continue to overview**. This step is unlocked only after the SVG.
 3. **Planning:** check both files in the overview and choose **Open planning view**, or start directly with **Edit plan as a table** or **Open network graph**. With **Back** or the step indicator, files can be replaced without losing the current state.
 
-Without files of your own: **Load example**. If there is no Excel template yet, **Optional: view the map only** opens the map view, where the template can be downloaded. The sheet `Measures` holds one row per measure and piece of equipment.
+Without files of your own: **Load example**. If there is no Excel template yet, **Optional: view the map only** opens the map view, where **File → Excel template** downloads it. The sheet `Measures` holds one row per measure and piece of equipment.
 
 The **Loaded data** bar shows the SVG and Excel file names and the current step or planning state in every view.
 **Storage location** shows the working files stored locally.
@@ -266,10 +266,12 @@ data changes. Long plan and graph lists reveal further rows as they are scrolled
 Use **Labels** beside the zoom buttons to hide long equipment names. **Labels off** persists across sessions.
 Click again to enable both name categories. Under **Show on map → Equipment and names**, choose **Substation
 names** and **Line and point names** independently. **Labels partial** means one category is enabled. Hover over
-equipment at rest to read its full name with any of these settings.
+equipment at rest to read its full name with any of these settings. After zooming it appears for the element under the
+mouse without moving it again.
 
 Wheel and trackpad zoom, the zoom buttons, dragging, and overview navigation temporarily remove names from the
-drawing. Enabled names return after 700 ms of inactivity, measured from release when dragging. Large maps move
+drawing. Enabled names return after 700 ms of inactivity, measured from release when dragging: first the exact view is drawn,
+then the names inside it, in steps that a new movement interrupts. Names outside the view stay out of the drawing. Large maps move
 a composited surface with a 25% margin. Saved views use the logical coordinates even mid-gesture. SVG and PNG
 exports use the manual label settings.
 
@@ -299,7 +301,7 @@ The outage dates are test data. This is a geographic performance fixture, not an
 The ready-to-load files are in **[example networks](<example networks/README.md>)**:
 [European SVG](<example networks/europe-pypsa-v0.7.svg>) and
 [matching synthetic plan](<example networks/europe-synthetic-plan.xlsx>).
-**Choose Close plan first if a demo or other network's plan is loaded.** Its equipment codes do not match this map.
+**Choose File → Close plan first if a demo or other network's plan is loaded.** Its equipment codes do not match this map.
 Then load and apply the SVG, followed by its matching Excel plan. The corrected pair passes import validation
 without errors or notices in an empty workspace.
 
@@ -321,7 +323,7 @@ the public example pair is included under `example networks/` with its attributi
 `history/`. Choose the schedule (**Reported** or **Discussed in MYOP**) before opening the comparison. The selected
 schedule is used on both sides. Reading a comparison does not import it, merge MYOP records or modify either file.
 
-1. Choose **Compare plans**.
+1. Choose **Review → Compare plans**.
 2. Use **Choose comparison file**, or select **Archived plan** and choose **Compare archived plan**.
 3. Search by measure/project ID or changed field, and narrow the list to **Added**, **Removed** or **Changed**.
 4. Select a change to open its equipment and the combined before/current date range on the map and timeline.
@@ -347,7 +349,7 @@ comparison file identify equipment that the current SVG cannot resolve; such equ
 
 ## Reviewing notices
 
-**Review notices**, or the **Notices** details tab, opens a worklist for the full plan in the current schedule.
+**Review → Review notices**, or the **Notices** details tab, opens a worklist for the full plan in the current schedule.
 It includes overlapping measures on shared equipment, parallel circuits out at the same time, stations whose drawn
 connections are all out, and any applicable notices about removed stations with connections left behind. The tab badge
 continues to count notices for the current map/date view; the worklist explicitly shows its full-plan count.
@@ -369,7 +371,7 @@ error, never as an empty list of conflicts.
 
 ## Review before export
 
-**Export plan**, **SVG** and **PNG** first open **Review before export**. The review shows import errors, equipment
+**Export plan**, **Export SVG** and **Export PNG** in the **Export** menu first open **Review before export**. The review shows import errors, equipment
 that cannot be displayed, full-plan notices, notices not yet reviewed here and recorded MYOP open points.
 
 Import messages link to the affected table row or import details. **Review notices** opens the worklist;
@@ -443,7 +445,7 @@ program, for example after a restart or update: quit GridHorizon and reopen it w
 ## Plan as a table and network graph
 
 In planning, **Map · Table · Network graph** above the map switches what is in the middle. The same views also open
-through the buttons at the top in a window beside the application that can be moved, resized, maximised and closed
+through **Windows** at the top in a window beside the application that can be moved, resized, maximised and closed
 with **×** or Esc.
 
 ### Table

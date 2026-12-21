@@ -100,6 +100,26 @@ resources. [DOM baseline](../.ecc/benchmarks/europe-navigation-before.json) ·
 [CDP baseline](../.ecc/benchmarks/europe-navigation-native-before.json) ·
 [updated build and functional checks](../.ecc/benchmarks/europe-navigation-after.json).
 
+## Presented frames, zoomed in and at DPR 2
+
+rAF intervals and Long Tasks describe the main thread only. This comparison counts the frames Chrome reports as
+presented (`PipelineReporter` in a trace) and adds a view of one fifth of the network, where people work. Before is
+release 0.3.10. Input went through the Chrome DevTools Protocol; Chrome 158 headless, Apple M5, viewport 1600 × 1000,
+DPR 2, 658 highlight paths, names on. Before is one run; after shows the slowest task of two to four runs.
+
+| Input | Presented frames before → after | Longest main-thread task before → after |
+|---|---:|---:|
+| Separate wheel steps | 9 → 9 | 153 → 51 ms |
+| Trackpad zoom, full network | 97 → 95 | 143 → 74 ms |
+| Drag, full network | 151 → 134–173 | 147 → 78 ms |
+| Trackpad zoom, zoomed in | 93 → 94 | 138 → 55 ms |
+| Drag, zoomed in | 119 → 120 | 137 → below 50 ms |
+| Zoom buttons | 11 → 11 | 155 → 52 ms |
+
+A discarded attempt with a second, name-free copy of the SVG presented 14 instead of 93 frames for the same zoomed-in
+trackpad gesture: Chrome recomputed the layers of the whole map for every frame (`Layerize`, about 210 ms each).
+The rAF probes at the full view did not show this.
+
 ## Earlier compositing benchmark
 
 ### Environment and method
@@ -156,8 +176,12 @@ GPU and other browser allocations are excluded.
 ## Rendering strategy
 
 All navigation shares a 700 ms idle period. Dragging holds the preview through release. Imported name text and
-label drawing groups are classified once at mount. During movement they use `display: none`. At rest, the two
-stored visibility flags decide which categories render. The toolbar updates these same flags. Updating them
+label drawing groups are classified once at mount. During movement they use `display: none`. The switch is an
+attribute on each name (`map/names.ts`), not a selector on a common ancestor, which would restyle the whole tree.
+At rest the exact view is painted first. The names inside it follow in steps of 2,000 elements, interrupted by any
+new movement; names outside the view stay out of layout and paint. Names whose place cannot be read from plain
+coordinates (outlined or transformed ones) are always restored. The two stored visibility flags decide which
+categories return. The toolbar updates these same flags. Updating them
 preserves the scene geometry, highlight paths, equipment filters and selection.
 
 Maps with at least 2,000 selectable groups or 500,000 SVG characters keep a composited surface with a 25% margin
@@ -265,7 +289,7 @@ running can invalidate it.
 
 ## Remaining work
 
-Restoring thousands of names and repainting the exact viewport still produces visible pauses. Initial SVG
+The exact repaint and each step of names still take about 40–55 ms on the European fixture. Initial SVG
 mounting, overview generation, dense click picking and large overscan rebases also do work proportional to the
 drawing. The older load and click probes above quantify separate costs. Further comparisons should retain the
 same input sequences, physical canvas dimensions and post-release sampling window.

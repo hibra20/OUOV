@@ -98,7 +98,20 @@ header { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 16px; pa
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
 header .actions { margin-left: auto; justify-content: flex-end; }
 header :where(.button, .actions > button) { min-height: 38px; padding: 8px 14px; }
-header .group > button { min-height: 28px; padding: 4px 12px; }
+.header-menu { position: relative; }
+.header-menu > button { min-height: 38px; padding: 8px 12px 8px 15px; }
+.header-menu > button .icon { width: 13px; height: 13px; transition: transform var(--fast); }
+.header-menu > button[aria-expanded='true'] { background: var(--soft-white); }
+.header-menu > button[aria-expanded='true'] .icon { transform: rotate(180deg); }
+/* something in this category is switched on */
+.header-menu > button.active::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--deep-stone); }
+.header-menu-list { position: absolute; z-index: 70; top: calc(100% + 8px); right: 0; min-width: 250px; max-width: calc(100vw - 24px); padding: 6px; display: grid; gap: 2px; background: var(--pearl); border: 1px solid var(--soft-white); border-radius: 18px; box-shadow: 0 12px 32px var(--shade); }
+.header-menu-list > button { display: grid; justify-content: start; justify-items: start; gap: 1px; padding: 8px 32px 8px 12px; border-color: transparent; border-radius: 12px; background: transparent; box-shadow: none; text-align: left; transform: none; }
+.header-menu-list > button:hover, .header-menu-list > button:focus-visible { background: var(--tint); }
+.header-menu-list > button:focus-visible { outline-offset: -2px; }
+.header-menu-list b { font-size: 12.5px; font-weight: 650; }
+.header-menu-list small { font-weight: 500; }
+.header-menu-list > [aria-checked='true'] { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%2349443c' stroke-width='2'%3E%3Cpath d='m4 10 4 4 8-9'/%3E%3C/svg%3E") no-repeat right 10px center / 15px; }
 header button.problem-button { background: var(--error); border-color: transparent; color: var(--soft-white); }
 .alert { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 0 var(--gap) 10px; padding: 8px 10px 8px 18px; border-radius: var(--radius-sm); background: var(--error); color: var(--soft-white); font-weight: 600; box-shadow: var(--shadow-lift); }
 .alert button { width: 30px; padding: 0; background: transparent; border-color: rgb(250 249 247 / 45%); box-shadow: none; color: var(--soft-white); }
@@ -176,7 +189,7 @@ button.link.reset { display: flex; margin: 0 0 4px auto; }
 .map { flex: 1; position: relative; min-height: 120px; overflow: hidden; background: #fff; border: 1px solid var(--soft-white); border-radius: var(--radius-md); box-shadow: var(--shadow-surface); }
 .map-canvas { position: absolute; inset: 0; contain: paint; touch-action: none; } /* nothing of a map leaves its field */
 .map-surface { position: absolute; inset: 0; transform-origin: center; contain: paint; }
-.map-surface[data-moving] [data-map-name],
+.map-canvas [data-name-off], /* out of view, or a gesture is under way: see map/names.ts */
 .map-canvas [data-hide-station-names] [data-map-name="station"],
 .map-canvas [data-hide-line-names] [data-map-name="line"] { display: none !important; }
 .map-surface[data-overscan] { inset: -25%; will-change: transform; }

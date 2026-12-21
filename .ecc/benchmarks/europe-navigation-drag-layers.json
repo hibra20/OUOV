@@ -1,0 +1,2637 @@
+{
+  "environment": {
+    "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+    "hardwareConcurrency": 10,
+    "deviceMemoryGiB": 16,
+    "width": 1920,
+    "height": 1200,
+    "dpr": 1,
+    "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5, Unspecified Version)"
+  },
+  "method": "Production OUOV bundle. Synthetic pointer events use native painted targets; drag pointer capture is disabled only during synthetic drags. rAF intervals measure main-thread scheduling, not guaranteed displayed FPS. Application auxiliary hit queries exclude the harness target lookup. JS heap excludes native SVG/GPU allocations.",
+  "phases": [
+    {
+      "mode": "drag_full",
+      "configuration": {
+        "viewport": {
+          "width": 1920,
+          "height": 1200,
+          "dpr": 1
+        },
+        "canvas": {
+          "x": 297,
+          "y": 216.5,
+          "width": 1238,
+          "height": 628,
+          "top": 216.5,
+          "right": 1535,
+          "bottom": 844.5,
+          "left": 297
+        },
+        "viewbox": "473.72 512.5 5248.7 5722.34",
+        "mode": "Measures",
+        "overview_visible": true,
+        "highlights": 658,
+        "switches": [
+          {
+            "name": "Substation names",
+            "checked": true
+          },
+          {
+            "name": "Line and point names",
+            "checked": true
+          },
+          {
+            "name": "Outage4500",
+            "checked": true
+          },
+          {
+            "name": "×Decommissioning250",
+            "checked": true
+          },
+          {
+            "name": "Commissioning250",
+            "checked": true
+          },
+          {
+            "name": "Project50",
+            "checked": false
+          }
+        ]
+      },
+      "frame_intervals": {
+        "samples": 378,
+        "p50_ms": 16.700000000000728,
+        "p95_ms": 50.100000000000364,
+        "p99_ms": 166.70000000000073,
+        "max_ms": 183.39999999999964
+      },
+      "release_ms": 11518.452000000745,
+      "measured_ms": 12651.652,
+      "long_tasks": [
+        {
+          "offset_ms": 46.251999999627515,
+          "duration_ms": 58
+        },
+        {
+          "offset_ms": 104.75199999962751,
+          "duration_ms": 78
+        },
+        {
+          "offset_ms": 183.65200000000004,
+          "duration_ms": 179
+        },
+        {
+          "offset_ms": 1590.8520000011176,
+          "duration_ms": 50
+        },
+        {
+          "offset_ms": 1641.0520000003726,
+          "duration_ms": 50
+        },
+        {
+          "offset_ms": 1989.652,
+          "duration_ms": 71
+        },
+        {
+          "offset_ms": 2549.5520000003726,
+          "duration_ms": 50
+        },
+        {
+          "offset_ms": 3751.8520000011176,
+          "duration_ms": 160
+        },
+        {
+          "offset_ms": 3967.452000000745,
+          "duration_ms": 176
+        },
+        {
+          "offset_ms": 4389.952000000745,
+          "duration_ms": 50
+        },
+        {
+          "offset_ms": 4490.452000000745,
+          "duration_ms": 50
+        },
+        {
+          "offset_ms": 4590.452000000745,
+          "duration_ms": 50
+        },
+        {
+          "offset_ms": 4689.852000001118,
+          "duration_ms": 50
+        },
+        {
+          "offset_ms": 5329.052000000373,
+          "duration_ms": 50
+        },
+        {
+          "offset_ms": 5379.852000001118,
+          "duration_ms": 50
+        },
+        {
+          "offset_ms": 5529.7519999996275,
+          "duration_ms": 51
+        },
+        {
+          "offset_ms": 5630.052000000373,
+          "duration_ms": 50
+        },
+        {
+          "offset_ms": 5680.552000000373,
+          "duration_ms": 50
+        },
+        {
+          "offset_ms": 5731.152,
+          "duration_ms": 50
+        },
+        {
+          "offset_ms": 5782.052000000373,
+          "duration_ms": 69
+        },
+        {
+          "offset_ms": 6197.7519999996275,
+          "duration_ms": 50
+        },
+        {
+          "offset_ms": 6540.452000000745,
+          "duration_ms": 50
+        },
+        {
+          "offset_ms": 7551.452000000745,
+          "duration_ms": 172
+        },
+        {
+          "offset_ms": 7783.2519999996275,
+          "duration_ms": 169
+        },
+        {
+          "offset_ms": 7953.052000000373,
+          "duration_ms": 50
+        },
+        {
+          "offset_ms": 8102.952000000745,
+          "duration_ms": 50
+        },
+        {
+          "offset_ms": 8202.852000001118,
+          "duration_ms": 50
+        },
+        {
+          "offset_ms": 9572.452000000745,
+          "duration_ms": 75
+        },
+        {
+          "offset_ms": 9795.852000001118,
+          "duration_ms": 51
+        },
+        {
+          "offset_ms": 9847.452000000745,
+          "duration_ms": 50
+        },
+        {
+          "offset_ms": 9898.152,
+          "duration_ms": 50
+        },
+        {
+          "offset_ms": 11351.552000000373,
+          "duration_ms": 156
+        }
+      ],
+      "react_commits": 0
+    },
+    {
+      "mode": "drag_regional",
+      "configuration": {
+        "viewport": {
+          "width": 1920,
+          "height": 1200,
+          "dpr": 1
+        },
+        "canvas": {
+          "x": 297,
+          "y": 216.5,
+          "width": 1238,
+          "height": 628,
+          "top": 216.5,
+          "right": 1535,
+          "bottom": 844.5,
+          "left": 297
+        },
+        "viewbox": "1869.500849609375 3426.658822265625 1049.74 1144.468",
+        "mode": "Measures",
+        "overview_visible": true,
+        "highlights": 658,
+        "switches": [
+          {
+            "name": "Substation names",
+            "checked": true
+          },
+          {
+            "name": "Line and point names",
+            "checked": true
+          },
+          {
+            "name": "Outage4500",
+            "checked": true
+          },
+          {
+            "name": "×Decommissioning250",
+            "checked": true
+          },
+          {
+            "name": "Commissioning250",
+            "checked": true
+          },
+          {
+            "name": "Project50",
+            "checked": false
+          }
+        ]
+      },
+      "frame_intervals": {
+        "samples": 365,
+        "p50_ms": 16.799999999999272,
+        "p95_ms": 150,
+        "p99_ms": 249.90000000000146,
+        "max_ms": 266.7000000000007
+      },
+      "release_ms": 24855.842000000746,
+      "measured_ms": 25984.542,
+      "long_tasks": [
+        {
+          "offset_ms": 85.34200000074634,
+          "duration_ms": 276
+        },
+        {
+          "offset_ms": 362.0420000000013,
+          "duration_ms": 127
+        },
+        {
+          "offset_ms": 489.84200000074634,
+          "duration_ms": 126
+        },
+        {
+          "offset_ms": 616.6419999996288,
+          "duration_ms": 126
+        },
+        {
+          "offset_ms": 743.4420000003738,
+          "duration_ms": 128
+        },
+        {
+          "offset_ms": 871.5420000000013,
+          "duration_ms": 124
+        },
+        {
+          "offset_ms": 995.8420000007463,
+          "duration_ms": 128
+        },
+        {
+          "offset_ms": 1124.5420000000013,
+          "duration_ms": 127
+        },
+        {
+          "offset_ms": 1251.7420000011189,
+          "duration_ms": 120
+        },
+        {
+          "offset_ms": 1372.4420000003738,
+          "duration_ms": 125
+        },
+        {
+          "offset_ms": 1497.8420000007463,
+          "duration_ms": 125
+        },
+        {
+          "offset_ms": 1623.8420000007463,
+          "duration_ms": 126
+        },
+        {
+          "offset_ms": 1750.5420000000013,
+          "duration_ms": 127
+        },
+        {
+          "offset_ms": 1878.0420000000013,
+          "duration_ms": 123
+        },
+        {
+          "offset_ms": 2001.3420000007463,
+          "duration_ms": 126
+        },
+        {
+          "offset_ms": 2127.8420000007463,
+          "duration_ms": 126
+        },
+        {
+          "offset_ms": 2254.3420000007463,
+          "duration_ms": 126
+        },
+        {
+          "offset_ms": 2380.3420000007463,
+          "duration_ms": 126
+        },
+        {
+          "offset_ms": 2506.442000000374,
+          "duration_ms": 126
+        },
+        {
+          "offset_ms": 2633.1419999996288,
+          "duration_ms": 127
+        },
+        {
+          "offset_ms": 2760.242000001119,
+          "duration_ms": 126
+        },
+        {
+          "offset_ms": 2886.742000001119,
+          "duration_ms": 127
+        },
+        {
+          "offset_ms": 3013.942000000374,
+          "duration_ms": 127
+        },
+        {
+          "offset_ms": 3141.242000001119,
+          "duration_ms": 125
+        },
+        {
+          "offset_ms": 3267.242000001119,
+          "duration_ms": 125
+        },
+        {
+          "offset_ms": 3393.1419999996288,
+          "duration_ms": 126
+        },
+        {
+          "offset_ms": 3519.6419999996288,
+          "duration_ms": 126
+        },
+        {
+          "offset_ms": 3646.242000001119,
+          "duration_ms": 127
+        },
+        {
+          "offset_ms": 3773.442000000374,
+          "duration_ms": 127
+        },
+        {
+          "offset_ms": 3900.5420000000013,
+          "duration_ms": 127
+        },
+        {
+          "offset_ms": 4027.742000001119,
+          "duration_ms": 122
+        },
+        {
+          "offset_ms": 4150.342000000746,
+          "duration_ms": 122
+        },
+        {
+          "offset_ms": 4272.641999999629,
+          "duration_ms": 125
+        },
+        {
+          "offset_ms": 4398.342000000746,
+          "duration_ms": 128
+        },
+        {
+          "offset_ms": 4526.542000000001,
+          "duration_ms": 148
+        },
+        {
+          "offset_ms": 4675.442000000374,
+          "duration_ms": 127
+        },
+        {
+          "offset_ms": 4802.542000000001,
+          "duration_ms": 123
+        },
+        {
+          "offset_ms": 4925.842000000746,
+          "duration_ms": 126
+        },
+        {
+          "offset_ms": 5052.641999999629,
+          "duration_ms": 126
+        },
+        {
+          "offset_ms": 5179.141999999629,
+          "duration_ms": 121
+        },
+        {
+          "offset_ms": 5300.942000000374,
+          "duration_ms": 121
+        },
+        {
+          "offset_ms": 5422.542000000001,
+          "duration_ms": 125
+        },
+        {
+          "offset_ms": 5548.442000000374,
+          "duration_ms": 126
+        },
+        {
+          "offset_ms": 5675.042000000001,
+          "duration_ms": 122
+        },
+        {
+          "offset_ms": 5797.141999999629,
+          "duration_ms": 126
+        },
+        {
+          "offset_ms": 5923.542000000001,
+          "duration_ms": 126
+        },
+        {
+          "offset_ms": 6049.842000000746,
+          "duration_ms": 125
+        },
+        {
+          "offset_ms": 6175.742000001119,
+          "duration_ms": 127
+        },
+        {
+          "offset_ms": 6303.141999999629,
+          "duration_ms": 125
+        },
+        {
+          "offset_ms": 6429.141999999629,
+          "duration_ms": 126
+        },
+        {
+          "offset_ms": 6555.742000001119,
+          "duration_ms": 124
+        },
+        {
+          "offset_ms": 6679.842000000746,
+          "duration_ms": 125
+        },
+        {
+          "offset_ms": 6804.942000000374,
+          "duration_ms": 124
+        },
+        {
+          "offset_ms": 6929.742000001119,
+          "duration_ms": 124
+        },
+        {
+          "offset_ms": 7054.342000000746,
+          "duration_ms": 126
+        },
+        {
+          "offset_ms": 7885.141999999629,
+          "duration_ms": 242
+        },
+        {
+          "offset_ms": 8185.042000000001,
+          "duration_ms": 256
+        },
+        {
+          "offset_ms": 8442.042000000001,
+          "duration_ms": 128
+        },
+        {
+          "offset_ms": 8570.742000001119,
+          "duration_ms": 124
+        },
+        {
+          "offset_ms": 8695.742000001119,
+          "duration_ms": 127
+        },
+        {
+          "offset_ms": 8823.442000000374,
+          "duration_ms": 126
+        },
+        {
+          "offset_ms": 8950.442000000374,
+          "duration_ms": 126
+        },
+        {
+          "offset_ms": 9076.542000000001,
+          "duration_ms": 126
+        },
+        {
+          "offset_ms": 9203.242000001119,
+          "duration_ms": 121
+        },
+        {
+          "offset_ms": 9324.942000000374,
+          "duration_ms": 125
+        },
+        {
+          "offset_ms": 9450.242000001119,
+          "duration_ms": 125
+        },
+        {
+          "offset_ms": 9575.942000000374,
+          "duration_ms": 125
+        },
+        {
+          "offset_ms": 9701.742000001119,
+          "duration_ms": 126
+        },
+        {
+          "offset_ms": 9828.342000000746,
+          "duration_ms": 127
+        },
+        {
+          "offset_ms": 9955.842000000746,
+          "duration_ms": 127
+        },
+        {
+          "offset_ms": 10083.042000000001,
+          "duration_ms": 122
+        },
+        {
+          "offset_ms": 10205.242000001119,
+          "duration_ms": 125
+        },
+        {
+          "offset_ms": 10330.641999999629,
+          "duration_ms": 126
+        },
+        {
+          "offset_ms": 10457.141999999629,
+          "duration_ms": 126
+        },
+        {
+          "offset_ms": 10583.542000000001,
+          "duration_ms": 125
+        },
+        {
+          "offset_ms": 10709.542000000001,
+          "duration_ms": 126
+        },
+        {
+          "offset_ms": 10835.842000000746,
+          "duration_ms": 123
+        },
+        {
+          "offset_ms": 10959.742000001119,
+          "duration_ms": 127
+        },
+        {
+          "offset_ms": 11086.942000000374,
+          "duration_ms": 126
+        },
+        {
+          "offset_ms": 11213.342000000746,
+          "duration_ms": 126
+        },
+        {
+          "offset_ms": 11340.141999999629,
+          "duration_ms": 127
+        },
+        {
+          "offset_ms": 11467.342000000746,
+          "duration_ms": 126
+        },
+        {
+          "offset_ms": 11594.141999999629,
+          "duration_ms": 127
+        },
+        {
+          "offset_ms": 11721.342000000746,
+          "duration_ms": 128
+        },
+        {
+          "offset_ms": 11849.842000000746,
+          "duration_ms": 127
+        },
+        {
+          "offset_ms": 11977.842000000746,
+          "duration_ms": 128
+        },
+        {
+          "offset_ms": 12106.141999999629,
+          "duration_ms": 127
+        },
+        {
+          "offset_ms": 12233.342000000746,
+          "duration_ms": 126
+        },
+        {
+          "offset_ms": 12359.842000000746,
+          "duration_ms": 126
+        },
+        {
+          "offset_ms": 12486.342000000746,
+          "duration_ms": 126
+        },
+        {
+          "offset_ms": 12613.042000000001,
+          "duration_ms": 152
+        },
+        {
+          "offset_ms": 12765.442000000374,
+          "duration_ms": 126
+        },
+        {
+          "offset_ms": 12891.942000000374,
+          "duration_ms": 123
+        },
+        {
+          "offset_ms": 13015.342000000746,
+          "duration_ms": 127
+        },
+        {
+          "offset_ms": 13142.742000001119,
+          "duration_ms": 126
+        },
+        {
+          "offset_ms": 13269.442000000374,
+          "duration_ms": 121
+        },
+        {
+          "offset_ms": 13391.141999999629,
+          "duration_ms": 121
+        },
+        {
+          "offset_ms": 13512.742000001119,
+          "duration_ms": 126
+        },
+        {
+          "offset_ms": 13638.742000001119,
+          "duration_ms": 183
+        },
+        {
+          "offset_ms": 13821.942000000374,
+          "duration_ms": 181
+        },
+        {
+          "offset_ms": 14003.042000000001,
+          "duration_ms": 157
+        },
+        {
+          "offset_ms": 14160.641999999629,
+          "duration_ms": 157
+        },
+        {
+          "offset_ms": 14317.742000001119,
+          "duration_ms": 156
+        },
+        {
+          "offset_ms": 14474.742000001119,
+          "duration_ms": 157
+        },
+        {
+          "offset_ms": 14631.942000000374,
+          "duration_ms": 125
+        },
+        {
+          "offset_ms": 14757.542000000001,
+          "duration_ms": 124
+        },
+        {
+          "offset_ms": 14882.141999999629,
+          "duration_ms": 127
+        },
+        {
+          "offset_ms": 15009.542000000001,
+          "duration_ms": 126
+        },
+        {
+          "offset_ms": 15136.042000000001,
+          "duration_ms": 127
+        },
+        {
+          "offset_ms": 15263.442000000374,
+          "duration_ms": 126
+        },
+        {
+          "offset_ms": 15390.042000000001,
+          "duration_ms": 123
+        },
+        {
+          "offset_ms": 16218.141999999629,
+          "duration_ms": 246
+        },
+        {
+          "offset_ms": 16518.042,
+          "duration_ms": 256
+        },
+        {
+          "offset_ms": 16774.64199999963,
+          "duration_ms": 125
+        },
+        {
+          "offset_ms": 16900.042,
+          "duration_ms": 125
+        },
+        {
+          "offset_ms": 17026.042,
+          "duration_ms": 126
+        },
+        {
+          "offset_ms": 17152.64199999963,
+          "duration_ms": 128
+        },
+        {
+          "offset_ms": 17280.842000000746,
+          "duration_ms": 126
+        },
+        {
+          "offset_ms": 17407.14199999963,
+          "duration_ms": 126
+        },
+        {
+          "offset_ms": 17533.442000000374,
+          "duration_ms": 126
+        },
+        {
+          "offset_ms": 17659.842000000746,
+          "duration_ms": 127
+        },
+        {
+          "offset_ms": 17787.14199999963,
+          "duration_ms": 125
+        },
+        {
+          "offset_ms": 17912.64199999963,
+          "duration_ms": 126
+        },
+        {
+          "offset_ms": 18039.64199999963,
+          "duration_ms": 126
+        },
+        {
+          "offset_ms": 18165.942000000374,
+          "duration_ms": 127
+        },
+        {
+          "offset_ms": 18293.24200000112,
+          "duration_ms": 121
+        },
+        {
+          "offset_ms": 18414.942000000374,
+          "duration_ms": 122
+        },
+        {
+          "offset_ms": 18537.542,
+          "duration_ms": 134
+        },
+        {
+          "offset_ms": 18672.24200000112,
+          "duration_ms": 127
+        },
+        {
+          "offset_ms": 18799.542,
+          "duration_ms": 126
+        },
+        {
+          "offset_ms": 18926.042,
+          "duration_ms": 126
+        },
+        {
+          "offset_ms": 19052.842000000746,
+          "duration_ms": 126
+        },
+        {
+          "offset_ms": 19179.24200000112,
+          "duration_ms": 126
+        },
+        {
+          "offset_ms": 19306.042,
+          "duration_ms": 122
+        },
+        {
+          "offset_ms": 19428.342000000746,
+          "duration_ms": 128
+        },
+        {
+          "offset_ms": 19556.942000000374,
+          "duration_ms": 126
+        },
+        {
+          "offset_ms": 19683.74200000112,
+          "duration_ms": 126
+        },
+        {
+          "offset_ms": 19810.842000000746,
+          "duration_ms": 127
+        },
+        {
+          "offset_ms": 19938.14199999963,
+          "duration_ms": 127
+        },
+        {
+          "offset_ms": 20065.74200000112,
+          "duration_ms": 126
+        },
+        {
+          "offset_ms": 20192.542,
+          "duration_ms": 127
+        },
+        {
+          "offset_ms": 20319.842000000746,
+          "duration_ms": 127
+        },
+        {
+          "offset_ms": 20447.342000000746,
+          "duration_ms": 126
+        },
+        {
+          "offset_ms": 20574.24200000112,
+          "duration_ms": 126
+        },
+        {
+          "offset_ms": 20700.74200000112,
+          "duration_ms": 126
+        },
+        {
+          "offset_ms": 20827.74200000112,
+          "duration_ms": 125
+        },
+        {
+          "offset_ms": 20953.14199999963,
+          "duration_ms": 160
+        },
+        {
+          "offset_ms": 21113.64199999963,
+          "duration_ms": 121
+        },
+        {
+          "offset_ms": 21235.042,
+          "duration_ms": 126
+        },
+        {
+          "offset_ms": 21361.14199999963,
+          "duration_ms": 125
+        },
+        {
+          "offset_ms": 21486.442000000374,
+          "duration_ms": 126
+        },
+        {
+          "offset_ms": 21612.74200000112,
+          "duration_ms": 158
+        },
+        {
+          "offset_ms": 21771.042,
+          "duration_ms": 158
+        },
+        {
+          "offset_ms": 21930.24200000112,
+          "duration_ms": 158
+        },
+        {
+          "offset_ms": 22088.24200000112,
+          "duration_ms": 158
+        },
+        {
+          "offset_ms": 22246.842000000746,
+          "duration_ms": 158
+        },
+        {
+          "offset_ms": 22404.942000000374,
+          "duration_ms": 158
+        },
+        {
+          "offset_ms": 22563.942000000374,
+          "duration_ms": 155
+        },
+        {
+          "offset_ms": 22719.14199999963,
+          "duration_ms": 126
+        },
+        {
+          "offset_ms": 22846.042,
+          "duration_ms": 126
+        },
+        {
+          "offset_ms": 22973.042,
+          "duration_ms": 125
+        },
+        {
+          "offset_ms": 23099.042,
+          "duration_ms": 126
+        },
+        {
+          "offset_ms": 23225.942000000374,
+          "duration_ms": 126
+        },
+        {
+          "offset_ms": 23352.64199999963,
+          "duration_ms": 123
+        },
+        {
+          "offset_ms": 23476.442000000374,
+          "duration_ms": 127
+        },
+        {
+          "offset_ms": 23604.14199999963,
+          "duration_ms": 122
+        },
+        {
+          "offset_ms": 23726.64199999963,
+          "duration_ms": 125
+        },
+        {
+          "offset_ms": 24567.74200000112,
+          "duration_ms": 277
+        }
+      ],
+      "react_commits": 0
+    },
+    {
+      "mode": "native_wheel_mouse",
+      "configuration": {
+        "viewport": {
+          "width": 1920,
+          "height": 1200,
+          "dpr": 1
+        },
+        "canvas": {
+          "x": 297,
+          "y": 216.5,
+          "width": 1238,
+          "height": 628,
+          "top": 216.5,
+          "right": 1535,
+          "bottom": 844.5,
+          "left": 297
+        },
+        "viewbox": "473.72 512.5 5248.7 5722.34",
+        "mode": "Measures",
+        "overview_visible": true,
+        "highlights": 658,
+        "switches": [
+          {
+            "name": "Substation names",
+            "checked": true
+          },
+          {
+            "name": "Line and point names",
+            "checked": true
+          },
+          {
+            "name": "Outage4500",
+            "checked": true
+          },
+          {
+            "name": "×Decommissioning250",
+            "checked": true
+          },
+          {
+            "name": "Commissioning250",
+            "checked": true
+          },
+          {
+            "name": "Project50",
+            "checked": false
+          }
+        ]
+      },
+      "frame_intervals": {
+        "samples": 188,
+        "p50_ms": 16.69999999999709,
+        "p95_ms": 33.200000000004366,
+        "p99_ms": 166.79999999999563,
+        "max_ms": 200
+      },
+      "release_ms": 2625.1780000011204,
+      "measured_ms": 3750.0779999996303,
+      "long_tasks": [
+        {
+          "offset_ms": 50.077999999630265,
+          "duration_ms": 214
+        },
+        {
+          "offset_ms": 533.4780000000028,
+          "duration_ms": 56
+        },
+        {
+          "offset_ms": 866.7780000007479,
+          "duration_ms": 59
+        },
+        {
+          "offset_ms": 1201.2780000007479,
+          "duration_ms": 57
+        },
+        {
+          "offset_ms": 1533.4780000000028,
+          "duration_ms": 57
+        },
+        {
+          "offset_ms": 1868.6780000011204,
+          "duration_ms": 57
+        },
+        {
+          "offset_ms": 2200.0779999996303,
+          "duration_ms": 59
+        },
+        {
+          "offset_ms": 2533.478000000003,
+          "duration_ms": 90
+        },
+        {
+          "offset_ms": 3250.1780000011204,
+          "duration_ms": 195
+        }
+      ],
+      "react_commits": 0
+    },
+    {
+      "mode": "native_buttons",
+      "configuration": {
+        "viewport": {
+          "width": 1920,
+          "height": 1200,
+          "dpr": 1
+        },
+        "canvas": {
+          "x": 297,
+          "y": 216.5,
+          "width": 1238,
+          "height": 628,
+          "top": 216.5,
+          "right": 1535,
+          "bottom": 844.5,
+          "left": 297
+        },
+        "viewbox": "473.72 512.5 5248.7 5722.34",
+        "mode": "Measures",
+        "overview_visible": true,
+        "highlights": 658,
+        "switches": [
+          {
+            "name": "Substation names",
+            "checked": true
+          },
+          {
+            "name": "Line and point names",
+            "checked": true
+          },
+          {
+            "name": "Outage4500",
+            "checked": true
+          },
+          {
+            "name": "×Decommissioning250",
+            "checked": true
+          },
+          {
+            "name": "Commissioning250",
+            "checked": true
+          },
+          {
+            "name": "Project50",
+            "checked": false
+          }
+        ]
+      },
+      "frame_intervals": {
+        "samples": 118,
+        "p50_ms": 16.69999999999709,
+        "p95_ms": 50,
+        "p99_ms": 166.70000000000437,
+        "max_ms": 233.29999999999563
+      },
+      "release_ms": 1529.0440000000017,
+      "measured_ms": 2650.3440000007467,
+      "long_tasks": [
+        {
+          "offset_ms": 60.844000000746746,
+          "duration_ms": 70
+        },
+        {
+          "offset_ms": 131.24400000111928,
+          "duration_ms": 84
+        },
+        {
+          "offset_ms": 215.44400000037422,
+          "duration_ms": 80
+        },
+        {
+          "offset_ms": 1453.6439999996292,
+          "duration_ms": 75
+        },
+        {
+          "offset_ms": 2150.3440000007467,
+          "duration_ms": 244
+        }
+      ],
+      "react_commits": 0
+    },
+    {
+      "mode": "native_pan",
+      "configuration": {
+        "viewport": {
+          "width": 1920,
+          "height": 1200,
+          "dpr": 1
+        },
+        "canvas": {
+          "x": 297,
+          "y": 216.5,
+          "width": 1238,
+          "height": 628,
+          "top": 216.5,
+          "right": 1535,
+          "bottom": 844.5,
+          "left": 297
+        },
+        "viewbox": "473.72 512.5 5248.7 5722.34",
+        "mode": "Measures",
+        "overview_visible": true,
+        "highlights": 658,
+        "switches": [
+          {
+            "name": "Substation names",
+            "checked": true
+          },
+          {
+            "name": "Line and point names",
+            "checked": true
+          },
+          {
+            "name": "Outage4500",
+            "checked": true
+          },
+          {
+            "name": "×Decommissioning250",
+            "checked": true
+          },
+          {
+            "name": "Commissioning250",
+            "checked": true
+          },
+          {
+            "name": "Project50",
+            "checked": false
+          }
+        ]
+      },
+      "frame_intervals": {
+        "samples": 113,
+        "p50_ms": 16.700000000004366,
+        "p95_ms": 50.10000000000582,
+        "p99_ms": 183.39999999999418,
+        "max_ms": 183.40000000000146
+      },
+      "release_ms": 2801.643999999629,
+      "measured_ms": 3933.8440000007467,
+      "long_tasks": [
+        {
+          "offset_ms": 28.044000000001688,
+          "duration_ms": 55
+        },
+        {
+          "offset_ms": 83.44400000037422,
+          "duration_ms": 73
+        },
+        {
+          "offset_ms": 200.44400000037422,
+          "duration_ms": 185
+        },
+        {
+          "offset_ms": 385.7440000011193,
+          "duration_ms": 52
+        },
+        {
+          "offset_ms": 537.3440000007467,
+          "duration_ms": 51
+        },
+        {
+          "offset_ms": 588.6439999996292,
+          "duration_ms": 52
+        },
+        {
+          "offset_ms": 640.8440000007467,
+          "duration_ms": 51
+        },
+        {
+          "offset_ms": 692.0440000000017,
+          "duration_ms": 51
+        },
+        {
+          "offset_ms": 743.3440000007467,
+          "duration_ms": 51
+        },
+        {
+          "offset_ms": 795.3440000007467,
+          "duration_ms": 50
+        },
+        {
+          "offset_ms": 846.1439999996292,
+          "duration_ms": 51
+        },
+        {
+          "offset_ms": 897.5440000000017,
+          "duration_ms": 51
+        },
+        {
+          "offset_ms": 948.7440000011193,
+          "duration_ms": 50
+        },
+        {
+          "offset_ms": 999.0440000000017,
+          "duration_ms": 50
+        },
+        {
+          "offset_ms": 1248.6439999996292,
+          "duration_ms": 51
+        },
+        {
+          "offset_ms": 1299.7440000011193,
+          "duration_ms": 50
+        },
+        {
+          "offset_ms": 1546.4440000003742,
+          "duration_ms": 50
+        },
+        {
+          "offset_ms": 1596.7440000011193,
+          "duration_ms": 50
+        },
+        {
+          "offset_ms": 1647.2440000011193,
+          "duration_ms": 50
+        },
+        {
+          "offset_ms": 1698.0440000000017,
+          "duration_ms": 51
+        },
+        {
+          "offset_ms": 1749.3440000007467,
+          "duration_ms": 50
+        },
+        {
+          "offset_ms": 1849.7440000011193,
+          "duration_ms": 50
+        },
+        {
+          "offset_ms": 2388.7440000011193,
+          "duration_ms": 51
+        },
+        {
+          "offset_ms": 2588.3440000007467,
+          "duration_ms": 50
+        },
+        {
+          "offset_ms": 2639.143999999629,
+          "duration_ms": 52
+        },
+        {
+          "offset_ms": 2691.7440000011193,
+          "duration_ms": 51
+        },
+        {
+          "offset_ms": 2743.0440000000017,
+          "duration_ms": 51
+        },
+        {
+          "offset_ms": 3500.5440000000017,
+          "duration_ms": 188
+        }
+      ],
+      "react_commits": 0
+    }
+  ],
+  "manual_open_at_ms": 1303.4000000003725,
+  "map_dom_ready_ms": 1686.4000000003725,
+  "map_two_frames_ms": 1890.699999999255,
+  "open_commits": 3,
+  "overview_bitmap_size": {
+    "width": 470,
+    "height": 512
+  },
+  "overview_ready_ms": 3545,
+  "svg": {
+    "equipment_groups": 33073,
+    "nodes": 79949,
+    "paths": 9901,
+    "geometry_characters": 14646570,
+    "source_viewbox": [
+      473.72,
+      512.5,
+      5248.7,
+      5722.34
+    ],
+    "canvas_width": 1238,
+    "canvas_height": 628
+  },
+  "boot": {
+    "home_ready_ms": 1219.7000000011176,
+    "home_lcp_ms": 1260,
+    "home_cls": 0.06383141704135471,
+    "long_tasks": [
+      {
+        "at": 1026.7000000011176,
+        "duration": 65
+      },
+      {
+        "at": 1303.0999999996275,
+        "duration": 1686
+      },
+      {
+        "at": 2989.800000000745,
+        "duration": 134
+      },
+      {
+        "at": 3324.9000000003725,
+        "duration": 105
+      },
+      {
+        "at": 3557.7000000011176,
+        "duration": 61
+      },
+      {
+        "at": 3631,
+        "duration": 1191
+      }
+    ],
+    "overview_loads": [
+      {
+        "tag": "SVG image",
+        "at": 4846.9000000003725
+      }
+    ],
+    "js_heap_bytes": 88877383
+  },
+  "resources": [
+    {
+      "path": "/assets/index-BImLqEvI.js",
+      "duration_ms": 18.799999998882413,
+      "encoded_bytes": 152893,
+      "decoded_bytes": 414169
+    },
+    {
+      "path": "/assets/index-DPUt2Ajr.css",
+      "duration_ms": 10.699999999254942,
+      "encoded_bytes": 15789,
+      "decoded_bytes": 56417
+    },
+    {
+      "path": "/api/settings",
+      "duration_ms": 2.700000001117587,
+      "encoded_bytes": 422,
+      "decoded_bytes": 422
+    },
+    {
+      "path": "/api/meta",
+      "duration_ms": 3.299999998882413,
+      "encoded_bytes": 297,
+      "decoded_bytes": 297
+    },
+    {
+      "path": "/assets/manrope-latin-BmzK5LJ9.woff2",
+      "duration_ms": 167.09999999962747,
+      "encoded_bytes": 24436,
+      "decoded_bytes": 24436
+    },
+    {
+      "path": "/api/map",
+      "duration_ms": 915,
+      "encoded_bytes": 10242088,
+      "decoded_bytes": 45485147
+    },
+    {
+      "path": "/api/settings",
+      "duration_ms": 240.59999999962747,
+      "encoded_bytes": 0,
+      "decoded_bytes": 0
+    },
+    {
+      "path": "/api/plan",
+      "duration_ms": 115.90000000037253,
+      "encoded_bytes": 824574,
+      "decoded_bytes": 4606156
+    },
+    {
+      "path": "/api/scene",
+      "duration_ms": 76.5,
+      "encoded_bytes": 23336,
+      "decoded_bytes": 94313
+    },
+    {
+      "path": "/api/settings",
+      "duration_ms": 2.599999999627471,
+      "encoded_bytes": 0,
+      "decoded_bytes": 0
+    },
+    {
+      "path": "/api/scene",
+      "duration_ms": 76.60000000149012,
+      "encoded_bytes": 23336,
+      "decoded_bytes": 94313
+    },
+    {
+      "path": "/api/settings",
+      "duration_ms": 5.399999998509884,
+      "encoded_bytes": 0,
+      "decoded_bytes": 0
+    },
+    {
+      "path": "/api/settings",
+      "duration_ms": 3.299999998882413,
+      "encoded_bytes": 0,
+      "decoded_bytes": 0
+    },
+    {
+      "path": "/api/settings",
+      "duration_ms": 3,
+      "encoded_bytes": 0,
+      "decoded_bytes": 0
+    },
+    {
+      "path": "/api/settings",
+      "duration_ms": 5,
+      "encoded_bytes": 0,
+      "decoded_bytes": 0
+    }
+  ],
+  "observed_interactions": [
+    {
+      "type": "pointerover",
+      "duration": 32
+    },
+    {
+      "type": "pointerenter",
+      "duration": 32
+    },
+    {
+      "type": "pointerenter",
+      "duration": 32
+    },
+    {
+      "type": "pointerenter",
+      "duration": 32
+    },
+    {
+      "type": "pointerenter",
+      "duration": 32
+    },
+    {
+      "type": "pointerenter",
+      "duration": 32
+    },
+    {
+      "type": "pointerenter",
+      "duration": 32
+    },
+    {
+      "type": "pointerenter",
+      "duration": 32
+    },
+    {
+      "type": "pointerenter",
+      "duration": 32
+    },
+    {
+      "type": "pointerenter",
+      "duration": 32
+    },
+    {
+      "type": "pointerenter",
+      "duration": 32
+    },
+    {
+      "type": "pointerenter",
+      "duration": 32
+    },
+    {
+      "type": "pointerenter",
+      "duration": 32
+    },
+    {
+      "type": "pointerenter",
+      "duration": 32
+    },
+    {
+      "type": "mouseover",
+      "duration": 32
+    },
+    {
+      "type": "pointerdown",
+      "duration": 200
+    },
+    {
+      "type": "mousedown",
+      "duration": 200
+    },
+    {
+      "type": "pointerout",
+      "duration": 208
+    },
+    {
+      "type": "pointerleave",
+      "duration": 208
+    },
+    {
+      "type": "pointerleave",
+      "duration": 208
+    },
+    {
+      "type": "pointerover",
+      "duration": 208
+    },
+    {
+      "type": "pointerenter",
+      "duration": 208
+    },
+    {
+      "type": "mouseout",
+      "duration": 208
+    },
+    {
+      "type": "mouseover",
+      "duration": 208
+    },
+    {
+      "type": "pointerup",
+      "duration": 40
+    },
+    {
+      "type": "mouseup",
+      "duration": 40
+    },
+    {
+      "type": "click",
+      "duration": 40
+    },
+    {
+      "type": "pointerover",
+      "duration": 96
+    },
+    {
+      "type": "pointerenter",
+      "duration": 96
+    },
+    {
+      "type": "pointerenter",
+      "duration": 96
+    },
+    {
+      "type": "mouseover",
+      "duration": 96
+    },
+    {
+      "type": "pointerdown",
+      "duration": 32
+    },
+    {
+      "type": "mousedown",
+      "duration": 32
+    },
+    {
+      "type": "pointerout",
+      "duration": 1392
+    },
+    {
+      "type": "pointerleave",
+      "duration": 1392
+    },
+    {
+      "type": "pointerleave",
+      "duration": 1392
+    },
+    {
+      "type": "pointerover",
+      "duration": 1392
+    },
+    {
+      "type": "pointerenter",
+      "duration": 1392
+    },
+    {
+      "type": "mouseout",
+      "duration": 1392
+    },
+    {
+      "type": "mouseover",
+      "duration": 1392
+    },
+    {
+      "type": "pointerup",
+      "duration": 1000
+    },
+    {
+      "type": "mouseup",
+      "duration": 1000
+    },
+    {
+      "type": "click",
+      "duration": 1000
+    },
+    {
+      "type": "pointerover",
+      "duration": 112
+    },
+    {
+      "type": "pointerenter",
+      "duration": 112
+    },
+    {
+      "type": "pointerenter",
+      "duration": 112
+    },
+    {
+      "type": "mouseover",
+      "duration": 112
+    },
+    {
+      "type": "pointerdown",
+      "duration": 32
+    },
+    {
+      "type": "mousedown",
+      "duration": 32
+    },
+    {
+      "type": "pointerout",
+      "duration": 200
+    },
+    {
+      "type": "pointerleave",
+      "duration": 200
+    },
+    {
+      "type": "pointerleave",
+      "duration": 200
+    },
+    {
+      "type": "pointerover",
+      "duration": 200
+    },
+    {
+      "type": "pointerenter",
+      "duration": 200
+    },
+    {
+      "type": "mouseout",
+      "duration": 200
+    },
+    {
+      "type": "mouseover",
+      "duration": 200
+    },
+    {
+      "type": "pointerup",
+      "duration": 40
+    },
+    {
+      "type": "mouseup",
+      "duration": 40
+    },
+    {
+      "type": "click",
+      "duration": 40
+    },
+    {
+      "type": "pointerover",
+      "duration": 56
+    },
+    {
+      "type": "pointerenter",
+      "duration": 56
+    },
+    {
+      "type": "pointerenter",
+      "duration": 56
+    },
+    {
+      "type": "mouseover",
+      "duration": 56
+    },
+    {
+      "type": "pointerout",
+      "duration": 32
+    },
+    {
+      "type": "pointerover",
+      "duration": 32
+    },
+    {
+      "type": "pointerenter",
+      "duration": 32
+    },
+    {
+      "type": "mouseout",
+      "duration": 32
+    },
+    {
+      "type": "mouseover",
+      "duration": 32
+    },
+    {
+      "type": "pointerdown",
+      "duration": 24
+    },
+    {
+      "type": "mousedown",
+      "duration": 24
+    },
+    {
+      "type": "pointerout",
+      "duration": 400
+    },
+    {
+      "type": "pointerleave",
+      "duration": 400
+    },
+    {
+      "type": "pointerleave",
+      "duration": 400
+    },
+    {
+      "type": "pointerleave",
+      "duration": 400
+    },
+    {
+      "type": "pointerover",
+      "duration": 400
+    },
+    {
+      "type": "pointerenter",
+      "duration": 400
+    },
+    {
+      "type": "mouseout",
+      "duration": 400
+    },
+    {
+      "type": "mouseover",
+      "duration": 400
+    },
+    {
+      "type": "pointerup",
+      "duration": 1088
+    },
+    {
+      "type": "mouseup",
+      "duration": 1088
+    },
+    {
+      "type": "click",
+      "duration": 1088
+    },
+    {
+      "type": "pointerover",
+      "duration": 104
+    },
+    {
+      "type": "pointerenter",
+      "duration": 104
+    },
+    {
+      "type": "pointerenter",
+      "duration": 104
+    },
+    {
+      "type": "pointerenter",
+      "duration": 104
+    },
+    {
+      "type": "mouseover",
+      "duration": 104
+    },
+    {
+      "type": "pointerdown",
+      "duration": 32
+    },
+    {
+      "type": "mousedown",
+      "duration": 32
+    },
+    {
+      "type": "pointerout",
+      "duration": 368
+    },
+    {
+      "type": "pointerleave",
+      "duration": 368
+    },
+    {
+      "type": "pointerleave",
+      "duration": 368
+    },
+    {
+      "type": "pointerleave",
+      "duration": 368
+    },
+    {
+      "type": "pointerover",
+      "duration": 368
+    },
+    {
+      "type": "pointerenter",
+      "duration": 368
+    },
+    {
+      "type": "mouseout",
+      "duration": 368
+    },
+    {
+      "type": "mouseover",
+      "duration": 368
+    },
+    {
+      "type": "pointerup",
+      "duration": 1120
+    },
+    {
+      "type": "mouseup",
+      "duration": 1120
+    },
+    {
+      "type": "click",
+      "duration": 1120
+    },
+    {
+      "type": "pointerover",
+      "duration": 152
+    },
+    {
+      "type": "pointerenter",
+      "duration": 152
+    },
+    {
+      "type": "pointerenter",
+      "duration": 152
+    },
+    {
+      "type": "pointerenter",
+      "duration": 152
+    },
+    {
+      "type": "mouseover",
+      "duration": 152
+    },
+    {
+      "type": "pointerdown",
+      "duration": 32
+    },
+    {
+      "type": "mousedown",
+      "duration": 32
+    },
+    {
+      "type": "pointerout",
+      "duration": 360
+    },
+    {
+      "type": "pointerleave",
+      "duration": 360
+    },
+    {
+      "type": "pointerleave",
+      "duration": 360
+    },
+    {
+      "type": "pointerleave",
+      "duration": 360
+    },
+    {
+      "type": "pointerover",
+      "duration": 360
+    },
+    {
+      "type": "pointerenter",
+      "duration": 360
+    },
+    {
+      "type": "mouseout",
+      "duration": 360
+    },
+    {
+      "type": "mouseover",
+      "duration": 360
+    },
+    {
+      "type": "pointerup",
+      "duration": 1128
+    },
+    {
+      "type": "mouseup",
+      "duration": 1128
+    },
+    {
+      "type": "click",
+      "duration": 1128
+    },
+    {
+      "type": "pointerout",
+      "duration": 16
+    },
+    {
+      "type": "pointerleave",
+      "duration": 16
+    },
+    {
+      "type": "pointerover",
+      "duration": 16
+    },
+    {
+      "type": "mouseout",
+      "duration": 16
+    },
+    {
+      "type": "mouseover",
+      "duration": 16
+    },
+    {
+      "type": "pointerout",
+      "duration": 256
+    },
+    {
+      "type": "pointerleave",
+      "duration": 256
+    },
+    {
+      "type": "pointerleave",
+      "duration": 256
+    },
+    {
+      "type": "pointerover",
+      "duration": 256
+    },
+    {
+      "type": "pointerenter",
+      "duration": 256
+    },
+    {
+      "type": "mouseout",
+      "duration": 256
+    },
+    {
+      "type": "mouseover",
+      "duration": 256
+    },
+    {
+      "type": "pointerover",
+      "duration": 56
+    },
+    {
+      "type": "pointerenter",
+      "duration": 56
+    },
+    {
+      "type": "pointerenter",
+      "duration": 56
+    },
+    {
+      "type": "pointerenter",
+      "duration": 56
+    },
+    {
+      "type": "mouseover",
+      "duration": 56
+    },
+    {
+      "type": "pointerout",
+      "duration": 160
+    },
+    {
+      "type": "pointerleave",
+      "duration": 160
+    },
+    {
+      "type": "pointerleave",
+      "duration": 160
+    },
+    {
+      "type": "pointerleave",
+      "duration": 160
+    },
+    {
+      "type": "pointerleave",
+      "duration": 160
+    },
+    {
+      "type": "pointerover",
+      "duration": 160
+    },
+    {
+      "type": "pointerenter",
+      "duration": 160
+    },
+    {
+      "type": "pointerenter",
+      "duration": 160
+    },
+    {
+      "type": "mouseout",
+      "duration": 160
+    },
+    {
+      "type": "mouseover",
+      "duration": 160
+    },
+    {
+      "type": "pointerdown",
+      "duration": 160
+    },
+    {
+      "type": "mousedown",
+      "duration": 160
+    },
+    {
+      "type": "pointerup",
+      "duration": 240
+    },
+    {
+      "type": "mouseup",
+      "duration": 240
+    },
+    {
+      "type": "click",
+      "duration": 240
+    },
+    {
+      "type": "pointerdown",
+      "duration": 64
+    },
+    {
+      "type": "mousedown",
+      "duration": 64
+    },
+    {
+      "type": "pointerup",
+      "duration": 64
+    },
+    {
+      "type": "mouseup",
+      "duration": 64
+    },
+    {
+      "type": "click",
+      "duration": 64
+    },
+    {
+      "type": "pointerdown",
+      "duration": 64
+    },
+    {
+      "type": "mousedown",
+      "duration": 64
+    },
+    {
+      "type": "pointerup",
+      "duration": 64
+    },
+    {
+      "type": "mouseup",
+      "duration": 64
+    },
+    {
+      "type": "click",
+      "duration": 64
+    },
+    {
+      "type": "pointerdown",
+      "duration": 64
+    },
+    {
+      "type": "mousedown",
+      "duration": 64
+    },
+    {
+      "type": "pointerup",
+      "duration": 64
+    },
+    {
+      "type": "mouseup",
+      "duration": 64
+    },
+    {
+      "type": "click",
+      "duration": 64
+    },
+    {
+      "type": "pointerout",
+      "duration": 64
+    },
+    {
+      "type": "pointerleave",
+      "duration": 64
+    },
+    {
+      "type": "pointerover",
+      "duration": 64
+    },
+    {
+      "type": "pointerenter",
+      "duration": 64
+    },
+    {
+      "type": "mouseout",
+      "duration": 64
+    },
+    {
+      "type": "mouseover",
+      "duration": 64
+    },
+    {
+      "type": "pointerdown",
+      "duration": 64
+    },
+    {
+      "type": "mousedown",
+      "duration": 64
+    },
+    {
+      "type": "pointerup",
+      "duration": 64
+    },
+    {
+      "type": "mouseup",
+      "duration": 64
+    },
+    {
+      "type": "click",
+      "duration": 64
+    },
+    {
+      "type": "pointerdown",
+      "duration": 64
+    },
+    {
+      "type": "mousedown",
+      "duration": 64
+    },
+    {
+      "type": "pointerup",
+      "duration": 64
+    },
+    {
+      "type": "mouseup",
+      "duration": 64
+    },
+    {
+      "type": "click",
+      "duration": 64
+    },
+    {
+      "type": "pointerdown",
+      "duration": 64
+    },
+    {
+      "type": "mousedown",
+      "duration": 64
+    },
+    {
+      "type": "pointerup",
+      "duration": 64
+    },
+    {
+      "type": "mouseup",
+      "duration": 64
+    },
+    {
+      "type": "click",
+      "duration": 64
+    },
+    {
+      "type": "pointerdown",
+      "duration": 88
+    },
+    {
+      "type": "mousedown",
+      "duration": 88
+    },
+    {
+      "type": "pointerup",
+      "duration": 88
+    },
+    {
+      "type": "mouseup",
+      "duration": 88
+    },
+    {
+      "type": "click",
+      "duration": 88
+    },
+    {
+      "type": "pointerout",
+      "duration": 208
+    },
+    {
+      "type": "pointerleave",
+      "duration": 208
+    },
+    {
+      "type": "pointerleave",
+      "duration": 208
+    },
+    {
+      "type": "pointerover",
+      "duration": 208
+    },
+    {
+      "type": "pointerenter",
+      "duration": 208
+    },
+    {
+      "type": "pointerenter",
+      "duration": 208
+    },
+    {
+      "type": "pointerenter",
+      "duration": 208
+    },
+    {
+      "type": "pointerenter",
+      "duration": 208
+    },
+    {
+      "type": "mouseout",
+      "duration": 208
+    },
+    {
+      "type": "mouseover",
+      "duration": 208
+    },
+    {
+      "type": "pointerdown",
+      "duration": 208
+    },
+    {
+      "type": "mousedown",
+      "duration": 208
+    },
+    {
+      "type": "pointerout",
+      "duration": 208
+    },
+    {
+      "type": "pointerleave",
+      "duration": 208
+    },
+    {
+      "type": "pointerover",
+      "duration": 208
+    },
+    {
+      "type": "pointerenter",
+      "duration": 208
+    },
+    {
+      "type": "pointerenter",
+      "duration": 208
+    },
+    {
+      "type": "pointerenter",
+      "duration": 208
+    },
+    {
+      "type": "pointerenter",
+      "duration": 208
+    },
+    {
+      "type": "pointerenter",
+      "duration": 208
+    },
+    {
+      "type": "pointerenter",
+      "duration": 208
+    },
+    {
+      "type": "mouseout",
+      "duration": 208
+    },
+    {
+      "type": "mouseover",
+      "duration": 208
+    },
+    {
+      "type": "pointerout",
+      "duration": 216
+    },
+    {
+      "type": "pointerleave",
+      "duration": 216
+    },
+    {
+      "type": "pointerleave",
+      "duration": 216
+    },
+    {
+      "type": "pointerleave",
+      "duration": 216
+    },
+    {
+      "type": "pointerleave",
+      "duration": 216
+    },
+    {
+      "type": "pointerleave",
+      "duration": 216
+    },
+    {
+      "type": "pointerleave",
+      "duration": 216
+    },
+    {
+      "type": "pointerleave",
+      "duration": 216
+    },
+    {
+      "type": "pointerleave",
+      "duration": 216
+    },
+    {
+      "type": "pointerover",
+      "duration": 216
+    },
+    {
+      "type": "pointerenter",
+      "duration": 216
+    },
+    {
+      "type": "mouseout",
+      "duration": 216
+    },
+    {
+      "type": "mouseover",
+      "duration": 216
+    },
+    {
+      "type": "pointerup",
+      "duration": 1000
+    },
+    {
+      "type": "mouseup",
+      "duration": 1000
+    },
+    {
+      "type": "click",
+      "duration": 1000
+    },
+    {
+      "type": "pointerover",
+      "duration": 56
+    },
+    {
+      "type": "pointerenter",
+      "duration": 56
+    },
+    {
+      "type": "pointerenter",
+      "duration": 56
+    },
+    {
+      "type": "pointerenter",
+      "duration": 56
+    },
+    {
+      "type": "mouseover",
+      "duration": 56
+    },
+    {
+      "type": "pointerout",
+      "duration": 88
+    },
+    {
+      "type": "pointerleave",
+      "duration": 88
+    },
+    {
+      "type": "pointerleave",
+      "duration": 88
+    },
+    {
+      "type": "pointerleave",
+      "duration": 88
+    },
+    {
+      "type": "pointerover",
+      "duration": 88
+    },
+    {
+      "type": "pointerenter",
+      "duration": 88
+    },
+    {
+      "type": "mouseout",
+      "duration": 88
+    },
+    {
+      "type": "mouseover",
+      "duration": 88
+    },
+    {
+      "type": "pointerover",
+      "duration": 264
+    },
+    {
+      "type": "pointerenter",
+      "duration": 264
+    },
+    {
+      "type": "pointerenter",
+      "duration": 264
+    },
+    {
+      "type": "pointerenter",
+      "duration": 264
+    },
+    {
+      "type": "mouseover",
+      "duration": 264
+    },
+    {
+      "type": "pointerover",
+      "duration": 384
+    },
+    {
+      "type": "pointerenter",
+      "duration": 384
+    },
+    {
+      "type": "pointerenter",
+      "duration": 384
+    },
+    {
+      "type": "pointerenter",
+      "duration": 384
+    },
+    {
+      "type": "mouseover",
+      "duration": 384
+    },
+    {
+      "type": "pointerout",
+      "duration": 264
+    },
+    {
+      "type": "pointerleave",
+      "duration": 264
+    },
+    {
+      "type": "pointerleave",
+      "duration": 264
+    },
+    {
+      "type": "pointerleave",
+      "duration": 264
+    },
+    {
+      "type": "pointerover",
+      "duration": 264
+    },
+    {
+      "type": "pointerenter",
+      "duration": 264
+    },
+    {
+      "type": "mouseout",
+      "duration": 264
+    },
+    {
+      "type": "mouseover",
+      "duration": 264
+    },
+    {
+      "type": "pointerover",
+      "duration": 112
+    },
+    {
+      "type": "pointerenter",
+      "duration": 112
+    },
+    {
+      "type": "mouseover",
+      "duration": 112
+    },
+    {
+      "type": "pointerover",
+      "duration": 160
+    },
+    {
+      "type": "pointerenter",
+      "duration": 160
+    },
+    {
+      "type": "pointerenter",
+      "duration": 160
+    },
+    {
+      "type": "pointerenter",
+      "duration": 160
+    },
+    {
+      "type": "mouseover",
+      "duration": 160
+    },
+    {
+      "type": "pointerout",
+      "duration": 56
+    },
+    {
+      "type": "pointerleave",
+      "duration": 56
+    },
+    {
+      "type": "pointerleave",
+      "duration": 56
+    },
+    {
+      "type": "pointerleave",
+      "duration": 56
+    },
+    {
+      "type": "pointerleave",
+      "duration": 56
+    },
+    {
+      "type": "pointerover",
+      "duration": 56
+    },
+    {
+      "type": "pointerenter",
+      "duration": 56
+    },
+    {
+      "type": "pointerenter",
+      "duration": 56
+    },
+    {
+      "type": "pointerenter",
+      "duration": 56
+    },
+    {
+      "type": "pointerenter",
+      "duration": 56
+    },
+    {
+      "type": "mouseout",
+      "duration": 56
+    },
+    {
+      "type": "mouseover",
+      "duration": 56
+    },
+    {
+      "type": "pointerover",
+      "duration": 1504
+    },
+    {
+      "type": "pointerenter",
+      "duration": 1504
+    },
+    {
+      "type": "pointerenter",
+      "duration": 1504
+    },
+    {
+      "type": "pointerenter",
+      "duration": 1504
+    },
+    {
+      "type": "pointerenter",
+      "duration": 1504
+    },
+    {
+      "type": "mouseover",
+      "duration": 1504
+    },
+    {
+      "type": "pointerout",
+      "duration": 144
+    },
+    {
+      "type": "pointerleave",
+      "duration": 144
+    },
+    {
+      "type": "pointerleave",
+      "duration": 144
+    },
+    {
+      "type": "pointerleave",
+      "duration": 144
+    },
+    {
+      "type": "pointerover",
+      "duration": 144
+    },
+    {
+      "type": "pointerenter",
+      "duration": 144
+    },
+    {
+      "type": "mouseout",
+      "duration": 144
+    },
+    {
+      "type": "mouseover",
+      "duration": 144
+    }
+  ],
+  "navigation": [
+    {
+      "ttfb_ms": 35.5,
+      "load_ms": 73.80000000074506
+    }
+  ],
+  "js_heap_bytes": 72284352,
+  "navigation_checks": {
+    "preview_anchor_error_px": 0.000022103038523068895,
+    "settled_anchor_error_px": 0.00003828137677155391,
+    "selected_station": "_d1d96f7c-f5d4-5520-a1c8-71828b7fdbfd",
+    "hover_title": "DE · relation/17591073-220 · 220 kV",
+    "panel_persistence_highlight_identity_overview": "passed"
+  }
+}

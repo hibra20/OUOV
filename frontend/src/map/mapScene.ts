@@ -175,7 +175,7 @@ function transformsAbove(node: Element, root: Element): string {
 /** The outline of one drawn shape, widened by `spread` on every side. */
 function band(shape: Element, spread: number, colour: string, root: Element): SVGElement {
   const copy = shape.cloneNode(false) as SVGElement;
-  for (const name of ['id', 'class', 'stroke-dasharray', 'opacity', 'transform']) copy.removeAttribute(name);
+  for (const name of ['id', 'class', 'stroke-dasharray', 'opacity', 'transform', 'data-name-off']) copy.removeAttribute(name);
   const fill = shape.getAttribute('fill');
   const filled = shape.localName !== 'line' && fill !== null && fill !== 'none';
   const own = filled ? 0 : Number(shape.getAttribute('stroke-width') || 0);
@@ -490,6 +490,7 @@ export function boundsOf(svg: Element, ids: string[]): Box | null {
   const inverse = screen?.inverse();
   for (const id of ids) {
     for (const shape of drawingRoots(svg, id).flatMap((root) => Array.from(root.querySelectorAll(DRAWABLE)))) {
+      if (shape.closest('[data-name-off]')) continue; // not laid out: it has no position to read
       const graphics = shape as SVGGraphicsElement;
       if (inverse && graphics.getBBox && graphics.getScreenCTM) {
         try {
@@ -546,7 +547,7 @@ export function exportSvg(svg: Element): { text: string; width: number; height: 
   for (const node of copy.querySelectorAll('[data-sources]')) node.removeAttribute('data-sources');
   for (const label of copy.querySelectorAll('[data-map-name]')) {
     if (svg.hasAttribute(`data-hide-${label.getAttribute('data-map-name')}-names`)) label.remove();
-    else label.removeAttribute('data-map-name');
+    else { label.removeAttribute('data-map-name'); label.removeAttribute('data-name-off'); }
   }
   copy.removeAttribute('data-hide-station-names');
   copy.removeAttribute('data-hide-line-names');

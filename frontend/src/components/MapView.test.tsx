@@ -87,10 +87,11 @@ describe('map hover', () => {
     for (let i = 0; i < 60; i++) { move(svg, i * 10, 50); advance(16); }
     expect(document.elementFromPoint).not.toHaveBeenCalled();
     advance(150);
-    expect(document.elementFromPoint).toHaveBeenCalledTimes(17);
+    advance(10); // the points are probed in several short tasks
+    expect(document.elementFromPoint).toHaveBeenCalledTimes(25);
     for (let i = 0; i < 20; i++) { move(svg, 590 + i % 3, 50); advance(16); }
     advance(150);
-    expect(document.elementFromPoint).toHaveBeenCalledTimes(17);
+    expect(document.elementFromPoint).toHaveBeenCalledTimes(25);
     expect(tooltip().hidden).toBe(true);
   });
 
@@ -217,6 +218,21 @@ describe('map hover', () => {
     expect(surface.hasAttribute('data-moving')).toBe(false);
   });
 
+  it('names the element under a mouse that stays still after zooming', () => {
+    render();
+    const svg = svgRef.current!;
+    vi.mocked(document.elementsFromPoint).mockReturnValue([host.querySelector('#part path')!]);
+    vi.mocked(document.elementFromPoint).mockReturnValue(host.querySelector('#part path')!);
+    act(() => svg.dispatchEvent(new WheelEvent('wheel', { deltaY: -10, clientX: 45, clientY: 30 })));
+    advance(100);
+    act(() => svg.dispatchEvent(new MouseEvent('pointerleave'))); // the cover comes between mouse and SVG
+    advance(500);
+    expect(tooltip().hidden).toBe(true);
+    advance(300);
+    expect(tooltip().hidden).toBe(false);
+    expect(tooltip().querySelector('b')!.textContent).not.toBe('');
+  });
+
   it('commits large-map gestures before selecting and keeps exports free of preview state', () => {
     const many = new Map([...elements, ...Array.from({ length: 2000 }, (_, i) => {
       const e = item(`extra-${i}`, 'SK', `Circuit ${i}`); return [e.id, e] as const;
@@ -233,7 +249,7 @@ describe('map hover', () => {
     act(() => svg.dispatchEvent(new MouseEvent('pointerup', { clientX: 130, clientY: 70 })));
     expect(surface.hasAttribute('data-moving')).toBe(true);
     advance(700);
-    expect(svg.getAttribute('viewBox')).toBe('-60 -20 400 200');
+    expect(viewBoxOf(svg)).toEqual({ x: -60, y: -20, w: 400, h: 200 });
     expect(surface.hasAttribute('data-moving')).toBe(false);
     expect(select).not.toHaveBeenCalled();
     vi.mocked(document.elementsFromPoint).mockReturnValue([host.querySelector('#part path')!]);

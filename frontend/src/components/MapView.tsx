@@ -65,6 +65,7 @@ export function MapView({ map, caption, elements, scene, drawing, stationNames, 
 
   useEffect(() => {
     if (svgRef.current) setMapNames(svgRef.current, stationNames, lineNames);
+    interaction.current?.namesChanged();
   }, [ready, stationNames, lineNames, svgRef]);
 
   useEffect(() => {
